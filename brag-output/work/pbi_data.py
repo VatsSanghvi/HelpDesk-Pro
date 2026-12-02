@@ -3,6 +3,8 @@ T=json.load(open('feed.json'))
 for t in T:
     t['assigned_to']=t['assigned_to'] or 'Unassigned'
     t['priority_display']=t['priority'] or 'Not Yet Triaged'
+    # an emailed ticket has no category until triage; Power BI shows that as (Blank)
+    t['category']=t['category'] or '(Blank)'; t['subcategory']=t['subcategory'] or '(Blank)'
 def m(rows):
     n=len(rows); res=[r['resolution_time_hours'] for r in rows if r['resolution_time_hours'] is not None]
     return dict(total=n, open=sum(r['is_open'] for r in rows), resolved=sum(not r['is_open'] for r in rows),

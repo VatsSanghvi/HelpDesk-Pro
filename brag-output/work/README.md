@@ -1,72 +1,39 @@
-# /brag source assets — reuse this before re-capturing anything
+# Demo video source: reuse this before re-capturing anything
 
-This folder holds everything the demo video (`../brag.mp4`) was built from:
-real screenshots of the running app, the real Power BI feed data, and the
-scripts that composite and render them. **If you want to tweak the video —
-change text, timing, colors, add a scene — edit `comp.html` and re-render.
-You almost never need to re-run the app or Playwright.**
+This folder holds everything `../brag.mp4` is built from: real screenshots of the running app (the triage-board redesign), the Power BI feed it was cut with, and the scripts that composite and render it. **To change the video (copy, timing, colours, a scene), edit `comp.html` and re-render.** You only need the running app again for a screen or state that isn't in `shots/`.
 
-## What's here (committed, ~16MB)
+## What's here
 
-- `shots/` — real Playwright screenshots of the running Django app (seeded
-  demo data, 2× DPR): dashboard, ticket list, ticket detail, user list,
-  login, pending/mine/create pages, and `shots/type/000.png`–`031.png`
-  (32 frames of the "Raise New Ticket" form being filled in live).
-- `feed.json` — the real payload from `/api/v1/powerbi/tickets/` at the
-  time of capture (32 tickets).
-- `pbi_data.py` / `pbi_data.json` — recomputes the Power BI measures
-  (SLA compliance, breaches, per-category/per-agent rollups, etc.) from
-  `feed.json` in the same logic as the semantic model's DAX. Re-run with
-  `python3 pbi_data.py` if you edit the aggregation logic.
-- `comp.html` — the actual video "recipe": a pure-function-of-time HTML/JS
-  composition that lays out every scene (cold open, ticket, SLA, dashboard,
-  the 4 Power BI pages, architecture, capabilities, insight, end card),
-  reading `shots/*` and `pbi_data.json`. Scene timings are listed in
-  `../brag-plan.md`.
-  **This is the file to edit for almost any change** (copy, colors, timing,
-  camera moves, which Power BI page shows what).
-- `render.js` — headless-Chromium renderer (30.6s @ 30fps). `node render.js stills "1.2,5.4"`
-  dumps preview JPEGs at given timestamps (fast, for checking a change);
-  `node render.js video` renders the whole cut to `video_noaudio.mp4` (frame-by-
-  frame PNG capture piped into ffmpeg).
-- `net.js` — routes the CDN URLs the app's templates reference (Chart.js,
-  Bootstrap, jQuery, Tabler icons, Google Fonts) to local files during
-  capture/render, since this sandbox's egress proxy blocks those CDNs.
-- `music.py` — synthesizes the soundtrack + SFX from scratch (numpy, no
-  external samples) to `music.wav` in a few seconds.
-- `capture.js` / `capture2.js` — the Playwright scripts that produced
-  `shots/`. Only re-run these if you need a **different screen or a new
-  interaction** that isn't already captured (see below).
+- `shots/`: Playwright captures at 2× pixel density, 1600px-wide CSS viewport, from `capture.js`:
+  - `type/000.png`–`032.png`: James Wilson (Viewer) filling in Raise New Ticket for TKT000033 (1200px viewport, so the form never scrolls).
+  - `triage/0.png`–`3.png`: Alex Thompson (Admin) triaging it: empty → High → Priya Nair → hovering Approve.
+  - `tickets.png`, `dashboard.png`, `viewer_dash.png`, `email_ticket.png`, `inbox.png`, `transfer.png`, `users.png`, `detail7.png`, `after_submit.png`, `triaged.png`: full pages.
+  - `boxes.json`: positions (CSS px) of the rows, columns, panels and buttons the camera frames.
+- `feed.json`: the `/api/v1/powerbi/tickets/` payload at capture time (33 tickets).
+- `pbi_data.py` → `pbi_data.json`: the Power BI measures recomputed from `feed.json` with the semantic model's DAX logic.
+- `comp.html`: the video itself, a pure-function-of-time HTML/JS composition (scene timings are in `../brag-plan.md`). It uses the app's own font file and the colour tokens from `DESIGN.md`.
+- `render.js`: the headless-Chromium renderer. `node render.js stills "1.2,5.4"` writes preview JPEGs; `node render.js video` writes `video_noaudio.mp4`.
+- `music.py`: synthesizes the soundtrack and the two UI clicks to `music.wav` (numpy, no samples).
+- `sheet.py`: builds a contact sheet from rendered stills, for checking a change.
 
-## Rebuilding the video from what's already here (no app, no Playwright)
+## Rebuild the video from what's here (no app needed)
 
 ```bash
 cd brag-output/work
-mkdir -p cdn && cd cdn && npm init -y >/dev/null && \
-  npm i chart.js@4.4.1 bootstrap@4.3.1 jquery@3.5.1 popper.js@1.14.7 @tabler/icons-webfont && cd ..
 ln -sf "$(python3 -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')" /usr/local/bin/ffmpeg
-(cd ../.. && python3 -m http.server 8123 --bind 127.0.0.1 &)  # serve the REPO ROOT (comp.html loads static/css/main.css)
-python3 music.py                                        # -> music.wav (~3s)
-NODE_PATH=$(npm root -g) node render.js video            # -> video_noaudio.mp4 (~6 min for 918 frames)
+(cd ../.. && python3 -m http.server 8123 --bind 127.0.0.1 &)   # serve the repo root (comp.html loads static/fonts)
+python3 music.py                                                # -> music.wav
+NODE_PATH=$(npm root -g) node render.js video                   # -> video_noaudio.mp4 (918 frames)
 ffmpeg -y -i video_noaudio.mp4 -i music.wav \
   -filter_complex "[1:a]loudnorm=I=-14:TP=-1.5:LRA=7,aresample=48000[a]" \
   -map 0:v -map "[a]" -c:v copy -c:a aac -b:a 192k -movflags +faststart -shortest ../brag.mp4
-ffmpeg -y -i ../brag.mp4 -frames:v 1 -q:v 2 ../brag.jpg   # poster = frame 0 (designed as a settled frame)
+ffmpeg -y -i ../brag.mp4 -frames:v 1 -q:v 2 ../brag.jpg          # poster = frame 0, a settled frame
 ```
 
-(`net.js` needs `chromium` from Playwright and pulls Google Fonts through
-the sandbox proxy on first run; both already worked in this environment.)
+## Re-capturing (new screen, new data, new flow)
 
-## When you DO need to re-capture (new screen, new data, new flow)
-
-Only needed if the change requires a screen/state that isn't in `shots/`
-yet (e.g. a different ticket, a new page, a Manager-role view). Then:
-
-1. Run the app locally with seeded demo data (see repo root README for
-   `manage.py seed_data` and login credentials).
-2. Adjust `capture.js` / `capture2.js` (they're short, ~40 lines each) to
-   hit the new URL/state and add the screenshot(s) to `shots/`.
-3. Re-run `pbi_data.py` if the underlying ticket data changed.
-4. Edit `comp.html` to reference the new shot, then re-render as above.
-
-This keeps re-capture as the exception, not the default, for future edits.
+1. Seed and start the app with mail printed to the console instead of sent:
+   `python manage.py migrate && python manage.py seed_data && python manage.py seed_data --retime`, then `runserver` with `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`.
+2. For the email scenes, pass a raw message to `vats.inbound.process_message` (known sender → ticket, unknown sender → held in Emails to review).
+3. Run `node capture.js`. It raises TKT000033, triages it, captures every screen, and rewrites `shots/boxes.json`.
+4. Re-fetch `feed.json` from `/api/v1/powerbi/tickets/?key=…`, run `python3 pbi_data.py`, check the insight copy in `comp.html` still matches, then re-render.

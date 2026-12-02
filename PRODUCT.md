@@ -72,7 +72,7 @@ and Excel export, a REST API, and a Power BI report.
 
 - Seeded demo dataset for a fictional company, Vats Financial Services
   (`python manage.py seed_data`): 5 categories, 9 users, about 30 tickets.
-- 30-second demo video and stills: `brag-output/`.
+- 30-second demo video of the triage-board interface, with its shot plan and source captures: `brag-output/`.
 - Before and after screenshots of the previous redesign: `docs/ui-before/`,
   `docs/ui-after/`.
 - No customers, testimonials, benchmarks or published pricing exist. Future

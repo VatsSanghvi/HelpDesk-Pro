@@ -4,7 +4,7 @@ const mode=process.argv[2]||'stills'; const FPS=30, DUR=30.6;
   const html=fs.readFileSync('comp.html','utf8').replace('__PBI__',fs.readFileSync('pbi_data.json','utf8'));
   fs.writeFileSync('comp_built.html',html);
   const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1});
-  await require('./net')(ctx); const p=await ctx.newPage();
+  const p=await ctx.newPage();
   p.on('console',m=>console.log('console:',m.text())); p.on('pageerror',e=>console.log('ERR',e.message));
   await p.goto('http://localhost:8123/brag-output/work/comp_built.html',{waitUntil:'networkidle'}); await p.evaluate(()=>window.ready); await p.waitForTimeout(500);
   if(mode==='stills'){

@@ -5,27 +5,27 @@
   "cards": [
    [
     "Total Tickets",
-    32,
+    33,
     "0"
    ],
    [
     "Open Tickets",
-    19,
+    20,
     "0"
    ],
    [
     "High Priority Open",
-    5,
+    6,
     "0"
    ],
    [
     "SLA Compliance %",
-    0.625,
+    0.9393939393939394,
     "%"
    ],
    [
     "Avg Resolution Time (Hrs)",
-    24.285714285714285,
+    20.5,
     "h"
    ]
   ],
@@ -35,24 +35,24 @@
     "title": "Ticket Volume Over Time",
     "d": [
      [
-      "w/c 24 Aug",
-      5
+      "w/c 02 Nov",
+      2
      ],
      [
-      "w/c 31 Aug",
+      "w/c 09 Nov",
+      3
+     ],
+     [
+      "w/c 16 Nov",
       4
      ],
      [
-      "w/c 07 Sep",
-      13
-     ],
-     [
-      "w/c 14 Sep",
-      6
-     ],
-     [
-      "w/c 21 Sep",
+      "w/c 23 Nov",
       4
+     ],
+     [
+      "w/c 30 Nov",
+      20
      ]
     ]
    },
@@ -62,7 +62,7 @@
     "d": [
      [
       "High",
-      12
+      13
      ],
      [
       "Moderate",
@@ -96,7 +96,7 @@
      ],
      [
       "Assigned",
-      4
+      5
      ],
      [
       "Scoping",
@@ -120,23 +120,23 @@
     "d": [
      [
       "Hardware",
-      31.2
-     ],
-     [
-      "Network & Connectivity",
-      23.5
-     ],
-     [
-      "Security & Access",
-      22.8
-     ],
-     [
-      "Data & Reporting",
-      20.0
+      38.8
      ],
      [
       "Software & Applications",
-      19.0
+      34.4
+     ],
+     [
+      "Security & Access",
+      4.9
+     ],
+     [
+      "Data & Reporting",
+      3.8
+     ],
+     [
+      "Network & Connectivity",
+      2.6
      ]
     ],
     "w": 400
@@ -162,68 +162,20 @@
     ],
     "rows": [
      [
-      "TKT000002",
-      "Floor 12 shared printer showing offline",
-      "Moderate",
-      "In Progress",
-      "Michael Ross",
-      696.33
-     ],
-     [
-      "TKT000027",
-      "New employee cannot connect to VPN \u2014 certificate error",
-      "Not Yet Triaged",
-      "Pending",
-      "Unassigned",
-      696.33
-     ],
-     [
       "TKT000031",
       "Company tablet battery draining in 2 hours",
       "Low",
       "Rejected",
       "Unassigned",
-      624.33
+      310.72
      ],
      [
-      "TKT000005",
-      "Bloomberg Terminal freezing during market hours",
-      "High",
-      "In Progress",
-      "Michael Ross",
-      480.33
-     ],
-     [
-      "TKT000003",
-      "Company iPhone not receiving MFA codes",
-      "High",
-      "Assigned",
-      "Priya Nair",
-      456.33
-     ],
-     [
-      "TKT000011",
-      "Cisco AnyConnect VPN dropping connection every hour",
+      "TKT000002",
+      "Floor 12 shared printer showing offline",
       "Moderate",
       "In Progress",
-      "Sarah Chen",
-      456.33
-     ],
-     [
-      "TKT000015",
-      "Unable to access client portal \u2014 firewall blocking",
-      "Not Yet Triaged",
-      "Pending",
-      "Unassigned",
-      456.33
-     ],
-     [
-      "TKT000023",
-      "Request for read access to Policy Admin database",
-      "Not Yet Triaged",
-      "Pending",
-      "Unassigned",
-      408.33
+      "Michael Ross",
+      31.3
      ],
      [
       "TKT000030",
@@ -231,71 +183,15 @@
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      408.33
+      27.1
      ],
      [
-      "TKT000022",
-      "Excel macro not running \u2014 security policy blocking it",
-      "High",
-      "Scoping",
-      "Priya Nair",
-      384.33
-     ],
-     [
-      "TKT000010",
-      "Bloomberg license expired \u2014 cannot log in",
+      "TKT000027",
+      "New employee cannot connect to VPN \u2014 certificate error",
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      360.33
-     ],
-     [
-      "TKT000014",
-      "WiFi very slow on floor 9 \u2014 connectivity issues",
-      "Moderate",
-      "Scoping",
-      "Sarah Chen",
-      336.33
-     ],
-     [
-      "TKT000007",
-      "Unable to generate Q4 client reports in Salesforce",
-      "High",
-      "Scoping",
-      "Sarah Chen",
-      216.33
-     ],
-     [
-      "TKT000019",
-      "Need read access to Actuarial pricing models folder",
-      "Low",
-      "Assigned",
-      "Priya Nair",
-      144.33
-     ],
-     [
-      "TKT000024",
-      "Need 5-year historical claims data export for actuarial review",
-      "Moderate",
-      "In Progress",
-      "Sarah Chen",
-      144.33
-     ],
-     [
-      "TKT000008",
-      "Cannot post journal entries in SAP \u2014 authorization error",
-      "High",
-      "Assigned",
-      "Michael Ross",
-      96.33
-     ],
-     [
-      "TKT000025",
-      "OneDrive sync stopped \u2014 5GB of files not syncing",
-      "Low",
-      "Assigned",
-      "Michael Ross",
-      72.33
+      21.1
      ],
      [
       "TKT000017",
@@ -303,15 +199,127 @@
       "Moderate",
       "In Progress",
       "Sarah Chen",
-      24.33
+      13.3
      ],
      [
-      "TKT000032",
-      "Laptop not turning on after Windows update",
+      "TKT000024",
+      "Need 5-year historical claims data export for actuarial review",
+      "Moderate",
+      "In Progress",
+      "Sarah Chen",
+      9.22
+     ],
+     [
+      "TKT000019",
+      "Need read access to Actuarial pricing models folder",
+      "Low",
+      "Assigned",
+      "Priya Nair",
+      8.74
+     ],
+     [
+      "TKT000011",
+      "Cisco AnyConnect VPN dropping connection every hour",
+      "Moderate",
+      "In Progress",
+      "Sarah Chen",
+      7.3
+     ],
+     [
+      "TKT000025",
+      "OneDrive sync stopped \u2014 5GB of files not syncing",
+      "Low",
+      "Assigned",
+      "Michael Ross",
+      5.86
+     ],
+     [
+      "TKT000014",
+      "WiFi very slow on floor 9 \u2014 connectivity issues",
+      "Moderate",
+      "Scoping",
+      "Sarah Chen",
+      4.9
+     ],
+     [
+      "TKT000008",
+      "Cannot post journal entries in SAP \u2014 authorization error",
+      "High",
+      "Assigned",
+      "Michael Ross",
+      4.5
+     ],
+     [
+      "TKT000005",
+      "Bloomberg Terminal freezing during market hours",
+      "High",
+      "In Progress",
+      "Michael Ross",
+      3.46
+     ],
+     [
+      "TKT000022",
+      "Excel macro not running \u2014 security policy blocking it",
+      "High",
+      "Scoping",
+      "Priya Nair",
+      3.22
+     ],
+     [
+      "TKT000003",
+      "Company iPhone not receiving MFA codes",
+      "High",
+      "Assigned",
+      "Priya Nair",
+      2.58
+     ],
+     [
+      "TKT000023",
+      "Request for read access to Policy Admin database",
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      0.01
+      2.43
+     ],
+     [
+      "TKT000007",
+      "Unable to generate Q4 client reports in Salesforce",
+      "High",
+      "Scoping",
+      "Sarah Chen",
+      1.9
+     ],
+     [
+      "TKT000015",
+      "Unable to access client portal \u2014 firewall blocking",
+      "Not Yet Triaged",
+      "Pending",
+      "Unassigned",
+      1.27
+     ],
+     [
+      "TKT000010",
+      "Bloomberg license expired \u2014 cannot log in",
+      "Not Yet Triaged",
+      "Pending",
+      "Unassigned",
+      0.68
+     ],
+     [
+      "TKT000032",
+      "Outlook keeps asking for my password",
+      "Not Yet Triaged",
+      "Pending",
+      "Unassigned",
+      0.07
+     ],
+     [
+      "TKT000033",
+      "Laptop won't start after last night's update",
+      "High",
+      "Assigned",
+      "Priya Nair",
+      0.03
      ]
     ],
     "w": 816
@@ -324,27 +332,27 @@
   "cards": [
    [
     "SLA Compliance %",
-    0.625,
+    0.9393939393939394,
     "%"
    ],
    [
     "SLA Breaches",
-    12,
+    2,
     "0"
    ],
    [
     "Open Tickets",
-    19,
+    20,
     "0"
    ],
    [
     "High Priority Open",
-    5,
+    6,
     "0"
    ],
    [
     "Avg Resolution Time (Hrs)",
-    24.285714285714285,
+    20.5,
     "h"
    ]
   ],
@@ -354,24 +362,24 @@
     "title": "SLA Breaches Over Time",
     "d": [
      [
-      "w/c 24 Aug",
-      1
+      "w/c 02 Nov",
+      0
      ],
      [
-      "w/c 31 Aug",
-      1
+      "w/c 09 Nov",
+      0
      ],
      [
-      "w/c 07 Sep",
-      4
+      "w/c 16 Nov",
+      0
      ],
      [
-      "w/c 14 Sep",
-      3
+      "w/c 23 Nov",
+      0
      ],
      [
-      "w/c 21 Sep",
-      3
+      "w/c 30 Nov",
+      2
      ]
     ]
    },
@@ -381,23 +389,11 @@
     "d": [
      [
       "Hardware",
-      3
-     ],
-     [
-      "Data & Reporting",
-      3
+      1
      ],
      [
       "Software & Applications",
-      2
-     ],
-     [
-      "Network & Connectivity",
-      2
-     ],
-     [
-      "Security & Access",
-      2
+      1
      ]
     ]
    },
@@ -406,16 +402,8 @@
     "title": "SLA Breaches by Assignee",
     "d": [
      [
-      "Sarah Chen",
-      5
-     ],
-     [
       "Michael Ross",
-      4
-     ],
-     [
-      "Priya Nair",
-      3
+      2
      ]
     ]
    }
@@ -442,88 +430,8 @@
       "Moderate",
       "In Progress",
       "Michael Ross",
-      "29/08/2026 07:57",
-      696.33
-     ],
-     [
-      "TKT000005",
-      "Bloomberg Terminal freezing during market hours",
-      "Hardware",
-      "High",
-      "In Progress",
-      "Michael Ross",
-      "06/09/2026 11:57",
-      480.33
-     ],
-     [
-      "TKT000003",
-      "Company iPhone not receiving MFA codes",
-      "Hardware",
-      "High",
-      "Assigned",
-      "Priya Nair",
-      "07/09/2026 11:57",
-      456.33
-     ],
-     [
-      "TKT000011",
-      "Cisco AnyConnect VPN dropping connection every hour",
-      "Network & Connectivity",
-      "Moderate",
-      "In Progress",
-      "Sarah Chen",
-      "08/09/2026 07:57",
-      456.33
-     ],
-     [
-      "TKT000022",
-      "Excel macro not running \u2014 security policy blocking it",
-      "Data & Reporting",
-      "High",
-      "Scoping",
-      "Priya Nair",
-      "10/09/2026 11:57",
-      384.33
-     ],
-     [
-      "TKT000014",
-      "WiFi very slow on floor 9 \u2014 connectivity issues",
-      "Network & Connectivity",
-      "Moderate",
-      "Scoping",
-      "Sarah Chen",
-      "13/09/2026 07:57",
-      336.33
-     ],
-     [
-      "TKT000007",
-      "Unable to generate Q4 client reports in Salesforce",
-      "Software & Applications",
-      "High",
-      "Scoping",
-      "Sarah Chen",
-      "17/09/2026 11:57",
-      216.33
-     ],
-     [
-      "TKT000019",
-      "Need read access to Actuarial pricing models folder",
-      "Security & Access",
-      "Low",
-      "Assigned",
-      "Priya Nair",
-      "23/09/2026 07:57",
-      144.33
-     ],
-     [
-      "TKT000024",
-      "Need 5-year historical claims data export for actuarial review",
-      "Data & Reporting",
-      "Moderate",
-      "In Progress",
-      "Sarah Chen",
-      "21/09/2026 07:57",
-      144.33
+      "01/12/2026 21:56",
+      31.3
      ],
      [
       "TKT000008",
@@ -532,28 +440,8 @@
       "High",
       "Assigned",
       "Michael Ross",
-      "22/09/2026 11:57",
-      96.33
-     ],
-     [
-      "TKT000025",
-      "OneDrive sync stopped \u2014 5GB of files not syncing",
-      "Data & Reporting",
-      "Low",
-      "Assigned",
-      "Michael Ross",
-      "26/09/2026 07:57",
-      72.33
-     ],
-     [
-      "TKT000017",
-      "New hire Aisha Malik needs system access by Monday",
-      "Security & Access",
-      "Moderate",
-      "In Progress",
-      "Sarah Chen",
-      "26/09/2026 07:57",
-      24.33
+      "02/12/2026 04:44",
+      4.5
      ]
     ],
     "w": 1232
@@ -566,12 +454,12 @@
   "cards": [
    [
     "Total Tickets",
-    32,
+    33,
     "0"
    ],
    [
     "Open Tickets",
-    19,
+    20,
     "0"
    ],
    [
@@ -581,12 +469,12 @@
    ],
    [
     "SLA Compliance %",
-    0.625,
+    0.9393939393939394,
     "%"
    ],
    [
     "Avg Resolution Time (Hrs)",
-    24.285714285714285,
+    20.5,
     "h"
    ]
   ],
@@ -644,23 +532,23 @@
     "d": [
      [
       "Hardware",
-      31.2
-     ],
-     [
-      "Network & Connectivity",
-      23.5
-     ],
-     [
-      "Security & Access",
-      22.8
-     ],
-     [
-      "Data & Reporting",
-      20.0
+      38.8
      ],
      [
       "Software & Applications",
-      19.0
+      34.4
+     ],
+     [
+      "Security & Access",
+      4.9
+     ],
+     [
+      "Data & Reporting",
+      3.8
+     ],
+     [
+      "Network & Connectivity",
+      2.6
      ]
     ],
     "w": 608
@@ -680,11 +568,19 @@
     ],
     "rows": [
      [
+      "(Blank)",
+      "(Blank)",
+      1,
+      1,
+      0,
+      ""
+     ],
+     [
       "Data & Reporting",
       "Data Export Requests",
       1,
       1,
-      1,
+      0,
       ""
      ],
      [
@@ -700,7 +596,7 @@
       "Excel & Macros",
       1,
       1,
-      1,
+      0,
       ""
      ],
      [
@@ -709,14 +605,14 @@
       2,
       1,
       0,
-      "20.0 hrs"
+      "3.8 hrs"
      ],
      [
       "Data & Reporting",
       "SharePoint & OneDrive",
       1,
       1,
-      1,
+      0,
       ""
      ],
      [
@@ -725,15 +621,15 @@
       3,
       1,
       0,
-      "31.0 hrs"
+      "5.6 hrs"
      ],
      [
       "Hardware",
       "Mobile Devices",
       2,
       2,
-      1,
-      "42.0 hrs"
+      0,
+      "93.6 hrs"
      ],
      [
       "Hardware",
@@ -741,7 +637,7 @@
       1,
       0,
       0,
-      "21.0 hrs"
+      "50.4 hrs"
      ],
      [
       "Hardware",
@@ -756,7 +652,7 @@
       "Trading Terminals",
       1,
       1,
-      1,
+      0,
       ""
      ],
      [
@@ -765,7 +661,7 @@
       1,
       0,
       0,
-      "36.0 hrs"
+      "2.0 hrs"
      ],
      [
       "Network & Connectivity",
@@ -780,7 +676,7 @@
       "VPN & Remote Access",
       2,
       2,
-      1,
+      0,
       ""
      ],
      [
@@ -789,14 +685,14 @@
       1,
       0,
       0,
-      "11.0 hrs"
+      "3.2 hrs"
      ],
      [
       "Network & Connectivity",
       "WiFi & LAN",
       1,
       1,
-      1,
+      0,
       ""
      ],
      [
@@ -805,14 +701,14 @@
       2,
       0,
       0,
-      "20.5 hrs"
+      "3.0 hrs"
      ],
      [
       "Security & Access",
       "Data Access Permissions",
       1,
       1,
-      1,
+      0,
       ""
      ],
      [
@@ -821,14 +717,14 @@
       1,
       0,
       0,
-      "41.0 hrs"
+      "6.4 hrs"
      ],
      [
       "Security & Access",
       "New User Provisioning",
       1,
       1,
-      1,
+      0,
       ""
      ],
      [
@@ -837,7 +733,7 @@
       1,
       0,
       0,
-      "9.0 hrs"
+      "7.2 hrs"
      ],
      [
       "Software & Applications",
@@ -853,7 +749,7 @@
       1,
       0,
       0,
-      "7.0 hrs"
+      "31.2 hrs"
      ],
      [
       "Software & Applications",
@@ -861,7 +757,7 @@
       2,
       0,
       0,
-      "25.0 hrs"
+      "36.0 hrs"
      ],
      [
       "Software & Applications",
@@ -876,7 +772,7 @@
       "Salesforce CRM",
       1,
       1,
-      1,
+      0,
       ""
      ]
     ],
@@ -890,12 +786,12 @@
   "cards": [
    [
     "Total Tickets",
-    32,
+    33,
     "0"
    ],
    [
     "Open Tickets",
-    19,
+    20,
     "0"
    ],
    [
@@ -905,12 +801,12 @@
    ],
    [
     "SLA Compliance %",
-    0.625,
+    0.9393939393939394,
     "%"
    ],
    [
     "Avg Resolution Time (Hrs)",
-    24.285714285714285,
+    20.5,
     "h"
    ]
   ],
@@ -925,14 +821,14 @@
       4
      ],
      [
+      "Priya Nair",
+      4,
+      5
+     ],
+     [
       "Michael Ross",
       4,
       4
-     ],
-     [
-      "Priya Nair",
-      3,
-      5
      ],
      [
       "Unassigned",
@@ -952,19 +848,19 @@
     "d": [
      [
       "Unassigned",
-      42.0
-     ],
-     [
-      "Michael Ross",
-      31.0
+      93.6
      ],
      [
       "Sarah Chen",
-      26.5
+      27.4
      ],
      [
       "Priya Nair",
       13.6
+     ],
+     [
+      "Michael Ross",
+      3.9
      ]
     ],
     "w": 608
@@ -991,18 +887,18 @@
       8,
       4,
       4,
-      4,
-      "50.0%",
-      "31.0 hrs"
+      2,
+      "75.0%",
+      "3.9 hrs"
      ],
      [
       "Priya Nair",
       "Manager",
-      8,
-      3,
+      9,
+      4,
       5,
-      3,
-      "62.5%",
+      0,
+      "100.0%",
       "13.6 hrs"
      ],
      [
@@ -1011,9 +907,9 @@
       9,
       5,
       4,
-      5,
-      "44.4%",
-      "26.5 hrs"
+      0,
+      "100.0%",
+      "27.4 hrs"
      ],
      [
       "Unassigned",
@@ -1023,7 +919,7 @@
       0,
       0,
       "100.0%",
-      "42.0 hrs"
+      "93.6 hrs"
      ]
     ],
     "w": 1232

@@ -1,4 +1,4 @@
-# Soundtrack for the v2 cut (30.6s, 100 BPM, beat = 0.6s), synthesized from scratch.
+# Soundtrack for the v3 cut (30.6s, 100 BPM, beat = 0.6s), synthesized from scratch.
 # Sections follow the edit: stabs on the cold-open cuts -> light groove -> lift at Power BI
 # -> breakdown under the insight -> resolves on F under the end card. No samples, no booms.
 import numpy as np, wave
@@ -94,8 +94,8 @@ at(bass(29,3.4,0.2),27.0,music)
 for m,dt in [(65,0),(69,0.07),(72,0.14),(76,0.21)]: b_=bell(m,0.05); at(b_,27.0+dt,music); at(b_,27.0+dt,send)
 # gentle lift into the resolve
 n=int(0.8*SR); tt=np.arange(n)/SR; x=noise(n); at(((x-lpf(x,1800))*(tt/0.8)**2)*0.022,26.2,sfx)
-# the one UI click: Submit
-at(click(0.09),3.9,sfx); at(click(0.03),3.9,send)
+# the two UI clicks that prove the workflow: Submit, then Approve
+for tc in (3.9,6.6): at(click(0.09),tc,sfx); at(click(0.03),tc,send)
 # soft whooshes, peaking on the major transitions only
 for tw,g in [(13.2,0.045),(18.0,0.04),(24.0,0.028),(27.0,0.035)]:
     w=whoosh(0.7,g); at(w,tw-0.35,sfx); at(w*0.8,tw-0.35,send)

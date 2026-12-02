@@ -1,185 +1,162 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
-<!-- HelpDesk Pro demo v2 — 30.6s @ 100 BPM (beat = 0.6s). Pure function of time: window.render(t).
-     Story: cold open → ticket → logged → SLA → dashboard → Power BI → architecture → capabilities → insight → end card. -->
-<link rel="stylesheet" href="../../static/css/main.css?v=3">
+<!-- HelpDesk Pro demo v3 — 30.6s @ 100 BPM (beat = 0.6s). Pure function of time: window.render(t).
+     Built on the triage-board redesign and its design system (DESIGN.md): theatre-green room, ink text,
+     one typeface, sentence case, red/amber/green reserved for urgency.
+     Story: cold open → raise → triage → the board → dashboard → Power BI → architecture → capabilities → insight → end. -->
 <style>
-  html,body{margin:0;padding:0;background:#0F172A;overflow:hidden}
-  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:'Inter',sans-serif;
-    background: radial-gradient(1400px 700px at 18% -12%, #134E4A 0%, transparent 60%),
-                linear-gradient(150deg, #0F172A 0%, #1E293B 58%, #0F766E 150%);}
-  #glow{position:absolute;width:1000px;height:1000px;border-radius:50%;left:0;top:0;
-    background:radial-gradient(circle, rgba(20,184,166,.14) 0%, rgba(20,184,166,0) 65%);pointer-events:none}
+  @font-face{font-family:'Atkinson Hyperlegible Next';src:url('../../static/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2-variations');font-weight:200 800;font-style:normal}
+  @font-face{font-family:'Atkinson Hyperlegible Next';src:url('../../static/fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2') format('woff2-variations');font-weight:200 800;font-style:normal;unicode-range:U+0100-024F,U+1E00-1EFF}
+  :root{--green:#0d5a41;--green-wash:#e2f0e9;--room:#d5e6dc;--room-ink:#17382b;--ink:#0f211a;--ink-2:#3a4d44;--ink-3:#55675e;
+    --ground:#e9f1ec;--head:#f4f8f6;--panel-edge:#94ad9f;--paper:#fff;--rule:#d3e0d8;--rule-strong:#b3c7bb;--p1:#c5162a;--p2:#e39a00;--p3:#22774a}
+  html,body{margin:0;padding:0;background:var(--ground);overflow:hidden}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:'Atkinson Hyperlegible Next',sans-serif;color:var(--ink);
+    background:radial-gradient(1300px 760px at 14% -8%, #f6faf8 0%, rgba(246,250,248,0) 62%), linear-gradient(160deg,#eef5f1 0%,#e3eee8 46%,#d5e6dc 100%)}
+  #glow{position:absolute;width:1100px;height:1100px;border-radius:50%;left:0;top:0;background:radial-gradient(circle,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 64%);pointer-events:none}
   .anim{will-change:opacity,transform}
-  /* editorial column */
-  .col{position:absolute;left:96px;width:520px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center}
-  .kicker{font-family:'JetBrains Mono',monospace;font-size:15px;font-weight:600;letter-spacing:.16em;text-transform:uppercase;color:#5EEAD4;margin-bottom:18px}
-  .h{color:#fff;font-weight:800;font-size:52px;line-height:1.08;letter-spacing:-0.032em}
-  .h .t{color:#5EEAD4}
-  .sub{color:#CBD5E1;font-weight:500;font-size:22px;line-height:1.4;letter-spacing:-0.005em;margin-top:22px}
-  .chips{display:flex;gap:10px;margin-top:26px;flex-wrap:wrap}
-  .chip{display:inline-flex;align-items:center;gap:8px;padding:9px 16px 9px 12px;border-radius:999px;background:rgba(15,23,42,.55);
-    border:1px solid rgba(94,234,212,.35);color:#E2E8F0;font-weight:600;font-size:19px}
-  .chip .ms{font-family:'Material Symbols Outlined';font-size:22px;color:#5EEAD4;font-variation-settings:'FILL' 0,'wght' 500,'GRAD' 0,'opsz' 24;line-height:1}
-  .prio{display:flex;gap:18px;margin-top:26px;align-items:center}
-  .prio .p{display:flex;align-items:center;gap:10px;color:#E2E8F0;font-weight:700;font-size:22px}
-  .prio .sbadge{font-size:17px;padding:5px 12px;gap:6px}
-  .prio .sbadge::before{font-size:19px !important}
-  .steps{margin-top:34px;display:flex;flex-direction:column;gap:6px}
-  .step{display:flex;align-items:baseline;gap:14px;padding:11px 0 11px 18px;border-left:3px solid rgba(148,163,184,.25)}
-  .step .n{font-weight:700;font-size:23px;color:#7B8BA3;letter-spacing:-0.01em;white-space:nowrap}
-  .step .d{font-weight:500;font-size:17px;color:#5B6B82;white-space:nowrap}
-  .step.on{border-left-color:#14B8A6}
-  .step.on .n{color:#fff}
-  .step.on .d{color:#99F6E4}
-  .big{font-weight:800;font-size:150px;line-height:.95;letter-spacing:-0.05em;color:#5EEAD4}
-  .bigl{color:#fff;font-weight:800;font-size:44px;letter-spacing:-0.03em;margin-top:6px}
-  /* app window */
-  #win{position:absolute;left:648px;top:182px;width:1208px;height:716px;border-radius:14px;overflow:hidden;transform-origin:0 0;
-    box-shadow:0 30px 70px rgba(2,6,23,.5),0 8px 22px rgba(2,6,23,.3),0 0 0 1px rgba(148,163,184,.18);background:#fff}
-  #bar{position:absolute;left:0;top:0;right:0;height:36px;background:#E2E8F0;display:flex;align-items:center;padding-left:15px;gap:7px;z-index:6}
-  #bar .d{width:11px;height:11px;border-radius:50%}
-  #url{position:absolute;left:50%;top:7px;transform:translateX(-50%);height:22px;min-width:420px;padding:0 14px;border-radius:6px;background:#fff;color:#475569;
-    font:500 12.5px/22px 'Inter';text-align:center;box-shadow:0 1px 2px rgba(15,23,42,.08);white-space:nowrap}
-  #view{position:absolute;left:0;top:36px;width:1208px;height:680px;overflow:hidden;background:#F8FAFC}
+  .v-col{position:absolute;left:96px;width:520px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center}
+  .v-kick{font-size:19px;font-weight:700;color:var(--green);margin-bottom:16px}
+  .v-h{color:var(--ink);font-weight:700;font-size:54px;line-height:1.06;letter-spacing:-0.028em}
+  .v-h .t{color:var(--green)}
+  .v-sub{color:var(--ink-2);font-weight:400;font-size:23px;line-height:1.4;margin-top:22px}
+  .v-prio{display:flex;flex-direction:column;gap:12px;margin-top:28px}
+  .v-p{display:flex;align-items:center;gap:14px;font-size:23px}
+  .v-sq{width:34px;height:34px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
+  .v-p b{font-weight:700;width:118px}
+  .v-p span.h{color:var(--ink-2)}
+  .v-steps{margin-top:32px;display:flex;flex-direction:column;gap:4px}
+  .v-step{display:flex;align-items:baseline;gap:14px;padding:11px 0 11px 18px;border-left:3px solid var(--rule-strong)}
+  .v-step .n{font-weight:700;font-size:24px;color:var(--ink-3);white-space:nowrap}
+  .v-step .d{font-size:18px;color:var(--ink-3);white-space:nowrap}
+  .v-step.on{border-left-color:var(--green)}
+  .v-step.on .n{color:var(--ink)} .v-step.on .d{color:var(--green)}
+  .v-big{font-weight:700;font-size:150px;line-height:.95;letter-spacing:-0.045em;color:var(--green);font-variant-numeric:tabular-nums}
+  .v-bigl{color:var(--ink);font-weight:700;font-size:44px;letter-spacing:-0.025em;margin-top:8px}
+  /* the app window: flat paper with the panel edge, one floating shadow */
+  #win{position:absolute;left:648px;top:182px;width:1208px;height:716px;border-radius:10px;overflow:hidden;transform-origin:0 0;background:var(--paper);
+    box-shadow:0 0 0 1px var(--panel-edge),0 2px 6px rgba(15,33,26,.08),0 34px 64px -26px rgba(15,33,26,.38)}
+  #bar{position:absolute;left:0;top:0;right:0;height:36px;background:var(--head);border-bottom:1px solid var(--rule-strong);display:flex;align-items:center;padding-left:15px;gap:7px;z-index:6;box-sizing:border-box}
+  #bar .d{width:11px;height:11px;border-radius:50%;background:var(--rule-strong)}
+  #url{position:absolute;left:50%;top:6px;transform:translateX(-50%);height:23px;min-width:420px;padding:0 14px;border-radius:6px;background:var(--paper);border:1px solid var(--rule);color:var(--ink-2);
+    font:400 13px/23px 'Atkinson Hyperlegible Next';text-align:center;white-space:nowrap;box-sizing:border-box}
+  #view{position:absolute;left:0;top:36px;width:1208px;height:680px;overflow:hidden;background:var(--ground)}
   .layer{position:absolute;left:0;top:0;width:1600px;transform-origin:0 0;will-change:transform}
   .layer>img{display:block;width:1600px}
   .crop{position:absolute;overflow:hidden}
   .crop>img{position:absolute;width:1600px;max-width:none}
-  #spot{position:absolute;border-radius:10px;border:2px solid #14B8A6;box-shadow:0 0 0 4000px rgba(15,23,42,.52);pointer-events:none;z-index:4}
-  .ring{position:absolute;border:2px solid #14B8A6;border-radius:10px;background:rgba(20,184,166,.06);box-shadow:0 0 0 5px rgba(20,184,166,.14);pointer-events:none;z-index:4}
-  #cursor{position:absolute;left:0;top:0;width:30px;height:30px;z-index:40;pointer-events:none;filter:drop-shadow(0 3px 6px rgba(0,0,0,.35))}
-  #ripple{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;border:2px solid #14B8A6;z-index:39;pointer-events:none}
-  /* power bi rebuild (layout + theme from powerbi/…Report) */
+  #spot{position:absolute;border-radius:8px;border:2px solid var(--green);box-shadow:0 0 0 4000px rgba(15,33,26,.46);pointer-events:none;z-index:4}
+  .ring{position:absolute;border:2px solid var(--green);border-radius:8px;box-shadow:0 0 0 5px rgba(13,90,65,.16);pointer-events:none;z-index:4}
+  #cursor{position:absolute;left:0;top:0;width:30px;height:30px;z-index:40;pointer-events:none;filter:drop-shadow(0 3px 5px rgba(15,33,26,.3))}
+  #ripple{position:absolute;left:0;top:0;width:22px;height:22px;border-radius:50%;border:2px solid var(--green);z-index:39;pointer-events:none}
+  /* power bi rebuild (layout + theme from powerbi/…Report; the report keeps its own dark theme) */
   #pbiWrap{position:absolute;inset:0;background:#12191E;overflow:hidden}
-  #pbi{position:absolute;left:0;top:0;width:1280px;height:720px;background:#12191E;transform-origin:0 0;font-family:'Segoe UI','Inter',sans-serif;color:#BBE1FA;overflow:hidden}
+  #pbi{position:absolute;left:0;top:0;width:1280px;height:720px;background:#12191E;transform-origin:0 0;font-family:'Segoe UI','Atkinson Hyperlegible Next',sans-serif;color:#BBE1FA;overflow:hidden}
   .pv{position:absolute;box-sizing:border-box;background:#1B262C;border:1px solid #2E6A96;border-radius:8px;box-shadow:2px 3px 10px rgba(0,0,0,.4);overflow:hidden}
   .pv .ttl{position:absolute;left:11px;top:8px;font-size:14px;font-weight:600;color:#BBE1FA;white-space:nowrap}
   .slc .lab{position:absolute;left:11px;top:9px;font-size:12.5px;font-weight:600;color:#BBE1FA}
   .slc .dd{position:absolute;left:11px;right:11px;bottom:12px;height:28px;border:1px solid #2E6A96;border-radius:4px;font-size:12.5px;line-height:28px;padding-left:9px;color:#8FB8D6}
   .kc{position:absolute;top:10px;bottom:10px;box-sizing:border-box;padding-left:18px;border-left:4px solid #3282B8}
-  .kc .v{font-size:42px;font-weight:300;color:#BBE1FA;letter-spacing:-0.01em;margin-top:16px;white-space:nowrap}
+  .kc .v{font-size:42px;font-weight:300;color:#BBE1FA;margin-top:16px;white-space:nowrap}
   .kc .l{font-size:12.5px;color:#8FB8D6;margin-top:5px;white-space:nowrap}
   table.pt{position:absolute;left:8px;right:8px;top:34px;border-collapse:collapse;font-size:12px;width:calc(100% - 16px);table-layout:fixed}
   table.pt th{background:#0F4C75;color:#BBE1FA;font-weight:600;text-align:left;padding:4px 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   table.pt td{padding:3px 7px;color:#BBE1FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom:1px solid #22323C}
   table.pt tr:nth-child(even) td{background:#16222A}
   #tabs{position:absolute;left:0;right:0;bottom:0;height:24px;background:#0D1418;border-top:1px solid #2E6A96;display:flex;padding-left:10px;z-index:5}
-  #tabs .tb{font:600 12px/24px 'Segoe UI','Inter';color:#6E93AE;padding:0 16px;border-top:2px solid transparent;margin-top:-1px}
+  #tabs .tb{font:600 12px/24px 'Segoe UI','Atkinson Hyperlegible Next';color:#6E93AE;padding:0 16px;border-top:2px solid transparent;margin-top:-1px}
   #tabs .tb.on{color:#BBE1FA;border-top-color:#3282B8;background:#1B262C}
   /* architecture */
-  .node{position:absolute;top:430px;width:330px;height:196px;box-sizing:border-box;border-radius:16px;background:rgba(15,23,42,.72);
-    border:1px solid rgba(94,234,212,.32);box-shadow:0 18px 40px rgba(2,6,23,.35);padding:30px 28px}
-  .node .ix{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600;color:#5EEAD4;letter-spacing:.12em}
-  .node .nt{color:#fff;font-weight:800;font-size:38px;letter-spacing:-0.03em;margin-top:16px}
-  .node .nd{font-family:'JetBrains Mono',monospace;font-size:14.5px;color:#94A3B8;margin-top:12px;white-space:nowrap}
-  #n4lab{position:absolute;left:1494px;top:430px;width:330px;height:196px;border-radius:16px;overflow:hidden;pointer-events:none;z-index:12;
-    box-shadow:inset 0 0 0 1px rgba(94,234,212,.45)}
-  #n4lab .g{position:absolute;left:0;right:0;bottom:0;height:118px;background:linear-gradient(180deg,rgba(15,23,42,0) 0%,rgba(15,23,42,.94) 30%,rgba(15,23,42,.97) 100%)}
-  #n4lab .tx{position:absolute;left:28px;bottom:22px}
-  #n4lab .ix{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:600;color:#5EEAD4;letter-spacing:.12em}
-  #n4lab .nt{color:#fff;font-weight:800;font-size:38px;letter-spacing:-0.03em;margin-top:6px}
-  #n4lab .nd{font-family:'JetBrains Mono',monospace;font-size:14.5px;color:#CBD5E1;margin-top:6px}
-  #archsub{position:absolute;left:96px;top:690px;color:#CBD5E1;font-weight:500;font-size:24px}
-  #archsub b{color:#5EEAD4;font-weight:600}
-  #archk{position:absolute;left:96px;top:330px}
-  #archh{position:absolute;left:96px;top:362px;color:#fff;font-weight:800;font-size:40px;letter-spacing:-0.03em}
+  .node{position:absolute;top:430px;width:330px;height:196px;box-sizing:border-box;border-radius:10px;background:var(--paper);border:1px solid var(--panel-edge);padding:30px 28px}
+  .node .ix{font-size:16px;font-weight:700;color:var(--green);font-variant-numeric:tabular-nums}
+  .node .nt{color:var(--ink);font-weight:700;font-size:38px;letter-spacing:-0.025em;margin-top:14px}
+  .node .nd{font-size:16px;color:var(--ink-3);margin-top:10px;white-space:nowrap}
+  #n4lab{position:absolute;left:1494px;top:430px;width:330px;height:196px;border-radius:10px;overflow:hidden;pointer-events:none;z-index:12;box-shadow:inset 0 0 0 1px var(--panel-edge)}
+  #n4lab .g{position:absolute;left:0;right:0;bottom:0;height:112px;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.96) 30%,#fff 100%)}
+  #n4lab .tx{position:absolute;left:28px;bottom:20px}
+  #n4lab .nt{color:var(--ink);font-weight:700;font-size:38px;letter-spacing:-0.025em}
+  #n4lab .nd{font-size:16px;color:var(--ink-3);margin-top:6px}
+  #archsub{position:absolute;left:96px;top:690px;color:var(--ink-2);font-size:24px}
+  #archsub b{color:var(--green);font-weight:700}
   /* capabilities */
-  .cap{position:absolute;top:410px;width:412px;height:372px;border-radius:16px;overflow:hidden;background:rgba(15,23,42,.72);
-    border:1px solid rgba(148,163,184,.2);box-shadow:0 18px 40px rgba(2,6,23,.35)}
-  .cap .img{position:absolute;left:0;top:0;width:412px;height:246px;background:#F8FAFC;overflow:hidden}
-  .cap .ct{position:absolute;left:26px;top:270px;color:#fff;font-weight:800;font-size:27px;letter-spacing:-0.02em}
-  .cap .cd{position:absolute;left:26px;top:314px;color:#94A3B8;font-weight:500;font-size:17px}
+  .cap{position:absolute;top:410px;width:412px;height:372px;box-sizing:border-box;border-radius:10px;overflow:hidden;background:var(--paper);border:1px solid var(--panel-edge)}
+  .cap .img{position:absolute;left:0;top:0;width:410px;height:246px;background:var(--ground);border-bottom:1px solid var(--rule-strong);overflow:hidden}
+  .cap .ct{position:absolute;left:26px;top:270px;color:var(--ink);font-weight:700;font-size:27px;letter-spacing:-0.015em}
+  .cap .cd{position:absolute;left:26px;top:314px;color:var(--ink-3);font-size:18px}
   /* end card */
-  .center{position:absolute;left:0;right:0;text-align:center}
-  .logo-box{width:112px;height:112px;border-radius:28px;background:linear-gradient(135deg,#0F766E 0%,#14B8A6 100%);
-    display:flex;align-items:center;justify-content:center;box-shadow:0 20px 50px rgba(20,184,166,.3), inset 0 1px 0 rgba(255,255,255,.25)}
-  .logo-box .ni{font-family:'Material Symbols Outlined';font-size:62px;color:#fff;font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 48;line-height:1}
-  .brand{color:#fff;font-weight:800;font-size:124px;letter-spacing:-0.045em;line-height:1}
-  .stack{color:#94A3B8;font-weight:600;font-size:30px;letter-spacing:.01em}
-  .stack b{color:#5EEAD4;font-weight:600}
-  .repo{display:inline-block;font-family:'JetBrains Mono',monospace;font-weight:600;font-size:30px;color:#E2E8F0;
-    padding:14px 28px;border-radius:14px;background:rgba(15,23,42,.55);border:1px solid rgba(94,234,212,.35)}
+  .v-center{position:absolute;left:0;right:0;text-align:center}
+  #emark{position:absolute;left:904px;top:236px;width:112px;height:112px;color:var(--green)}
+  .v-brand{color:var(--ink);font-weight:700;font-size:124px;letter-spacing:-0.04em;line-height:1}
+  .v-stack{color:var(--ink-2);font-weight:600;font-size:30px}
+  .v-stack b{color:var(--green);font-weight:700}
+  .v-repo{display:inline-block;font-weight:700;font-size:30px;color:var(--ink);padding:14px 28px;border-radius:8px;background:var(--paper);border:1px solid var(--panel-edge);font-variant-numeric:tabular-nums}
 </style></head>
 <body>
 <div id="stage">
   <div id="glow"></div>
 
   <!-- A · cold open (fully visible at frame 0: this frame is the poster) -->
-  <div class="col">
-    <div class="kicker anim" data-in="-1" data-out="1.2" data-fo="0.12">HelpDesk Pro</div>
-    <div class="h anim" data-in="-1" data-out="1.2" data-fo="0.12">IT support,<br><span class="t">connected.</span></div>
+  <div class="v-col">
+    <div class="v-kick anim" data-in="-1" data-out="1.2" data-fo="0.12">HelpDesk Pro</div>
+    <div class="v-h anim" data-in="-1" data-out="1.2" data-fo="0.12">Every IT ticket,<br><span class="t">on the clock.</span></div>
   </div>
-  <!-- B · ticket -->
-  <div class="col">
-    <div class="kicker anim" data-in="1.25" data-out="4.2">Viewer · New ticket</div>
-    <div class="h anim" data-in="1.3" data-out="4.2">Something broke?</div>
-    <div class="h anim" data-in="1.8" data-out="4.2"><span class="t">Raise a ticket.</span></div>
+  <!-- B · raise -->
+  <div class="v-col">
+    <div class="v-kick anim" data-in="1.25" data-out="4.2">Employee · new ticket</div>
+    <div class="v-h anim" data-in="1.3" data-out="4.2">Something broke?</div>
+    <div class="v-h anim" data-in="1.75" data-out="4.2"><span class="t">Raise a ticket.</span></div>
+    <div class="v-sub anim" data-in="2.35" data-out="4.2">Or just email the support mailbox.</div>
   </div>
-  <!-- C · logged -->
-  <div class="col">
-    <div class="kicker anim" data-in="4.25" data-out="7.2">Ticket queue</div>
-    <div class="h anim" data-in="4.3" data-out="7.2">Logged <span class="t">instantly.</span></div>
-    <div class="chips">
-      <div class="chip anim" data-in="5.0" data-out="7.2"><span class="ms">shield_person</span>Role-based</div>
-      <div class="chip anim" data-in="5.2" data-out="7.2"><span class="ms">history</span>Audited</div>
-      <div class="chip anim" data-in="5.4" data-out="7.2"><span class="ms">notifications</span>Notified</div>
+  <!-- C · triage -->
+  <div class="v-col">
+    <div class="v-kick anim" data-in="4.25" data-out="7.2">Admin · triage</div>
+    <div class="v-h anim" data-in="4.3" data-out="7.2">Set the priority.</div>
+    <div class="v-h anim" data-in="4.75" data-out="7.2"><span class="t">The clock starts.</span></div>
+    <div class="v-prio">
+      <div class="v-p anim" data-in="5.1"  data-out="7.2"><span class="v-sq" style="background:var(--p1);color:#fff">1</span><b>High</b><span class="h">resolved within 4 hours</span></div>
+      <div class="v-p anim" data-in="5.25" data-out="7.2"><span class="v-sq" style="background:var(--p2);color:var(--ink)">2</span><b>Moderate</b><span class="h">within 24 hours</span></div>
+      <div class="v-p anim" data-in="5.4"  data-out="7.2"><span class="v-sq" style="background:var(--p3);color:#fff">3</span><b>Low</b><span class="h">within 72 hours</span></div>
     </div>
   </div>
-  <!-- D · SLA -->
-  <div class="col">
-    <div class="kicker anim" data-in="7.25" data-out="10.2">SLA tracking</div>
-    <div class="h anim" data-in="7.3" data-out="10.2">Every ticket gets an <span class="t">SLA clock.</span></div>
-    <div class="prio">
-      <div class="p anim" data-in="7.9"  data-out="10.2"><span class="sbadge pbadge-High">High</span>4h</div>
-      <div class="p anim" data-in="8.05" data-out="10.2"><span class="sbadge pbadge-Moderate">Moderate</span>24h</div>
-      <div class="p anim" data-in="8.2"  data-out="10.2"><span class="sbadge pbadge-Low">Low</span>72h</div>
-    </div>
+  <!-- D · the board -->
+  <div class="v-col">
+    <div class="v-kick anim" data-in="7.25" data-out="10.2">Ticket board</div>
+    <div class="v-h anim" data-in="7.3" data-out="10.2">Every open ticket <span class="t">carries a clock.</span></div>
+    <div class="v-sub anim" data-in="8.0" data-out="10.2">On time, then amber, then late, said in plain words.</div>
   </div>
   <!-- E · dashboard -->
-  <div class="col">
-    <div class="kicker anim" data-in="10.3" data-out="13.2">Dashboard</div>
-    <div class="h anim" data-in="10.35" data-out="13.2">Live visibility for the <span class="t">support team.</span></div>
-    <div class="sub anim" data-in="10.8" data-out="13.2">KPIs, volume and priority mix at a glance.</div>
+  <div class="v-col">
+    <div class="v-kick anim" data-in="10.3" data-out="13.2">Dashboard</div>
+    <div class="v-h anim" data-in="10.35" data-out="13.2">The worst news, <span class="t">first.</span></div>
+    <div class="v-sub anim" data-in="10.9" data-out="13.2">Workload and turnaround time for each person, right beside it.</div>
   </div>
   <!-- F · Power BI -->
-  <div class="col">
-    <div class="kicker anim" data-in="13.25" data-out="18.05">Power BI · 4 pages</div>
-    <div class="h anim" data-in="13.3" data-out="18.05">From tickets to <span class="t">decisions.</span></div>
-    <div class="steps">
-      <div class="step anim" id="st0" data-in="13.55" data-out="18.05"><span class="n">Overview</span><span class="d">volume &amp; priority</span></div>
-      <div class="step anim" id="st1" data-in="13.65" data-out="18.05"><span class="n">SLA &amp; Aging</span><span class="d">breaches &amp; age</span></div>
-      <div class="step anim" id="st2" data-in="13.75" data-out="18.05"><span class="n">Category Deep-Dive</span><span class="d">root causes</span></div>
-      <div class="step anim" id="st3" data-in="13.85" data-out="18.05"><span class="n">Agent Workload</span><span class="d">team capacity</span></div>
+  <div class="v-col">
+    <div class="v-kick anim" data-in="13.25" data-out="18.05">Power BI · four pages</div>
+    <div class="v-h anim" data-in="13.3" data-out="18.05">From tickets to <span class="t">decisions.</span></div>
+    <div class="v-steps">
+      <div class="v-step anim" id="st0" data-in="13.55" data-out="18.05"><span class="n">Overview</span><span class="d">volume and priority</span></div>
+      <div class="v-step anim" id="st1" data-in="13.65" data-out="18.05"><span class="n">SLA &amp; Aging</span><span class="d">breaches and age</span></div>
+      <div class="v-step anim" id="st2" data-in="13.75" data-out="18.05"><span class="n">Category Deep-Dive</span><span class="d">root causes</span></div>
+      <div class="v-step anim" id="st3" data-in="13.85" data-out="18.05"><span class="n">Agent Workload</span><span class="d">team capacity</span></div>
     </div>
   </div>
   <!-- I · insight -->
-  <div class="col">
-    <div class="kicker anim" data-in="24.1" data-out="27.0">Insight · SLA &amp; Aging</div>
-    <div class="big anim" id="bigNum" data-in="24.15" data-out="27.0">62.5%</div>
-    <div class="bigl anim" data-in="24.3" data-out="27.0">SLA compliance</div>
-    <div class="sub anim" data-in="24.75" data-out="27.0">12 of 32 tickets breached their SLA.</div>
+  <div class="v-col">
+    <div class="v-kick anim" data-in="24.1" data-out="27.0">Insight · SLA &amp; Aging</div>
+    <div class="v-big anim" id="bigNum" data-in="24.15" data-out="27.0">93.9%</div>
+    <div class="v-bigl anim" data-in="24.3" data-out="27.0">SLA compliance</div>
+    <div class="v-sub anim" data-in="24.75" data-out="27.0">Both breached tickets sit in one agent's queue.</div>
   </div>
 
   <!-- the app window -->
   <div id="win">
-    <div id="bar"><div class="d" style="background:#F87171"></div><div class="d" style="background:#FBBF24"></div><div class="d" style="background:#34D399"></div><div id="url"></div></div>
+    <div id="bar"><div class="d"></div><div class="d"></div><div class="d"></div><div id="url"></div></div>
     <div id="view">
-      <div class="layer" id="Ltype"></div>
-      <div class="layer" id="Lafter"><img src="shots/after_submit.png"></div>
+      <div class="layer" id="Ltype" style="height:1200px"></div>
+      <div class="layer" id="Ltri" style="height:900px"></div>
       <div class="layer" id="Ltick"><img src="shots/tickets.png"></div>
-      <div class="layer" id="Ldash" style="height:1632px">
-        <img src="shots/dashboard.png">
-        <!-- the empty first-response / CSAT row is left out: seed data has none -->
-        <div style="position:absolute;left:262px;top:66px;width:1338px;height:1566px;background:#F8FAFC"></div>
-        <div style="position:absolute;left:0;top:0;width:262px;height:1632px;background:#F8FAFC"></div>
-        <div class="crop dk" style="left:269px;top:76px;width:330px;height:158px"><img src="shots/dashboard.png" style="left:-269px;top:-76px"></div>
-        <div class="crop dk" style="left:599px;top:76px;width:330px;height:158px"><img src="shots/dashboard.png" style="left:-599px;top:-76px"></div>
-        <div class="crop dk" style="left:929px;top:76px;width:331px;height:158px"><img src="shots/dashboard.png" style="left:-929px;top:-76px"></div>
-        <div class="crop dk" style="left:1260px;top:76px;width:330px;height:158px"><img src="shots/dashboard.png" style="left:-1260px;top:-76px"></div>
-        <div class="crop" id="dCharts" style="left:269px;top:234px;width:1321px;height:338px"><img src="shots/dashboard.png" style="left:-269px;top:-400px"></div>
-        <div class="crop" id="dCat" style="left:269px;top:572px;width:1321px;height:338px"><img src="shots/dashboard.png" style="left:-269px;top:-738px"></div>
-      </div>
+      <div class="layer" id="Ldash"><img src="shots/dashboard.png"></div>
+      <div class="layer" id="Lview"><img src="shots/viewer_dash.png"></div>
       <div id="pbiWrap"><div id="pbi"></div><div id="tabs"></div></div>
       <div id="spot"></div>
       <div class="ring" id="ringA"></div>
@@ -188,8 +165,8 @@
 
   <!-- G · architecture -->
   <div id="arch" style="position:absolute;inset:0">
-    <div class="kicker anim" id="archk" data-in="18.25" data-out="99">How the data flows</div>
-    <div class="node anim" id="n1" data-in="18.35" data-out="99" style="left:96px"><div class="ix">01</div><div class="nt">Django</div><div class="nd">tickets · SLA · roles</div></div>
+    <div class="v-kick anim" id="archk" data-in="18.25" data-out="99" style="position:absolute;left:96px;top:330px">How the data flows</div>
+    <div class="node anim" id="n1" data-in="18.35" data-out="99" style="left:96px"><div class="ix">01</div><div class="nt">Django</div><div class="nd">tickets · SLA clock · email intake</div></div>
     <div class="node anim" id="n2" data-in="18.6" data-out="99" style="left:562px"><div class="ix">02</div><div class="nt">REST API</div><div class="nd">/api/v1/powerbi/tickets/</div></div>
     <div class="node anim" id="n3" data-in="18.85" data-out="99" style="left:1028px"><div class="ix">03</div><div class="nt">Power Query</div><div class="nd">Json.Document(Web.Contents…)</div></div>
     <svg id="conn" width="1920" height="1080" style="position:absolute;left:0;top:0;overflow:visible"></svg>
@@ -197,45 +174,38 @@
     <div id="archsub" class="anim" data-in="19.35" data-out="99">Flat JSON feed <b>·</b> key-authenticated <b>·</b> refreshed by Power BI</div>
   </div>
 
-  <!-- H · capabilities -->
+  <!-- H · capabilities (each image is a crop of the real app) -->
   <div id="caps" style="position:absolute;inset:0">
-    <div class="kicker anim" data-in="21.2" data-out="23.95" style="position:absolute;left:96px;top:250px">Capabilities</div>
-    <div class="h anim" data-in="21.22" data-out="23.95" style="position:absolute;left:96px;top:284px">Built for <span class="t">real operations.</span></div>
+    <div class="v-kick anim" data-in="21.2" data-out="23.95" style="position:absolute;left:96px;top:250px">Capabilities</div>
+    <div class="v-h anim" data-in="21.22" data-out="23.95" style="position:absolute;left:96px;top:284px">Built for <span class="t">real operations.</span></div>
     <div class="cap anim" data-in="21.34" data-out="23.95" data-dy="50" style="left:96px">
-      <div class="img"><div class="crop" style="left:0;top:0;width:510px;height:295px;transform:scale(.808);transform-origin:0 0"><img src="shots/users.png" style="left:-1030px;top:-200px"></div></div>
-      <div class="ct">Role-based access</div><div class="cd">Admin · Manager · Viewer</div></div>
+      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:46px;width:410px;height:150px"><img src="shots/email_ticket.png" style="left:-1150px;top:-452px"></div></div>
+      <div class="ct">Tickets by email</div><div class="cd">Known senders become tickets</div></div>
     <div class="cap anim" data-in="21.46" data-out="23.95" data-dy="50" style="left:532px">
-      <div class="img"><div class="crop" style="left:0;top:0;width:523px;height:305px;transform:scale(.788);transform-origin:0 0"><img src="shots/detail8.png" style="left:-1054px;top:-176px"></div></div>
-      <div class="ct">Full audit trail</div><div class="cd">Every status change logged</div></div>
+      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:4px;width:520px;height:300px;transform:scale(.79);transform-origin:0 0"><img src="shots/viewer_dash.png" style="left:-40px;top:-300px"></div></div>
+      <div class="ct">Role-based views</div><div class="cd">Admin, Manager and Viewer</div></div>
     <div class="cap anim" data-in="21.58" data-out="23.95" data-dy="50" style="left:968px">
-      <div class="img" style="background:#EFF6FF">
-        <div style="position:absolute;left:0;right:0;top:44px;display:flex;justify-content:center;gap:26px;align-items:center">
-          <div style="width:92px;height:92px;border-radius:22px;background:#fff;box-shadow:0 4px 14px rgba(15,23,42,.1);display:flex;align-items:center;justify-content:center"><span style="font-family:'Material Symbols Outlined';font-size:52px;color:#0F766E;font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 48">mail</span></div>
-          <div style="width:92px;height:92px;border-radius:22px;background:#fff;box-shadow:0 4px 14px rgba(15,23,42,.1);display:flex;align-items:center;justify-content:center"><img src="shots/whatsapp_160.png" style="width:56px;height:56px"></div>
-        </div>
-        <div class="crop" style="left:14px;top:168px;width:852px;height:88px;transform:scale(.451);transform-origin:0 0;border-radius:8px"><img src="shots/create.png" style="left:-504px;top:-626px"></div>
-      </div>
-      <div class="ct">Email + WhatsApp alerts</div><div class="cd">Gmail SMTP · Twilio</div></div>
+      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:30px;width:700px;height:220px;transform:scale(.586);transform-origin:0 0"><img src="shots/transfer.png" style="left:-45px;top:-222px"></div></div>
+      <div class="ct">Transfer with a reason</div><div class="cd">New owner and requester emailed</div></div>
     <div class="cap anim" data-in="21.7" data-out="23.95" data-dy="50" style="left:1404px">
-      <div class="img"><div class="crop" style="left:41px;top:78px;width:174px;height:48px;transform:scale(1.9);transform-origin:0 0"><img src="shots/tickets.png" style="left:-1410px;top:-79px"></div></div>
-      <div class="ct">CSV &amp; Excel export</div><div class="cd">One click, with filters</div></div>
+      <div class="img"><div class="crop" style="left:21px;top:73px;width:230px;height:62px;transform:scale(1.6);transform-origin:0 0"><img src="shots/tickets.png" style="left:-1340px;top:-98px"></div></div>
+      <div class="ct">CSV and Excel export</div><div class="cd">One click, with filters</div></div>
   </div>
 
   <!-- J · end card -->
-  <div id="end" class="center" style="top:0;height:1080px">
-    <div id="elogo" class="logo-box" style="position:absolute;left:904px;top:238px"><span class="ni">confirmation_number</span></div>
-    <div id="ebrand" class="brand center" style="top:392px">HelpDesk Pro</div>
-    <div id="estack" class="stack center" style="top:560px"><b>Django</b> · REST API · <b>Power BI</b> · SLA Tracking</div>
-    <div id="erepo" class="center" style="top:664px"><span class="repo">github.com/VatsSanghvi/HelpDesk-Pro</span></div>
+  <div id="end" class="v-center" style="top:0;height:1080px">
+    <svg id="emark" viewBox="0 0 28 28"><rect width="28" height="28" rx="7" fill="currentColor"/><path d="M7.5 8h13a2 2 0 0 1 2 2v1.9a2.1 2.1 0 0 0 0 4.2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-1.9a2.1 2.1 0 0 0 0-4.2V10a2 2 0 0 1 2-2z" fill="#fff"/><path d="M10.4 14.3l2.5 2.4 4.8-5.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div id="ebrand" class="v-brand v-center" style="top:390px">HelpDesk Pro</div>
+    <div id="estack" class="v-stack v-center" style="top:556px"><b>Django</b> · REST API · <b>Power BI</b> · SLA tracking</div>
+    <div id="erepo" class="v-center" style="top:660px"><span class="v-repo">github.com/VatsSanghvi/HelpDesk-Pro</span></div>
   </div>
 
   <div id="ripple"></div>
-  <svg id="cursor" viewBox="0 0 24 24"><path d="M4 2.5 L4 19.5 L8.6 15.3 L11.6 22 L14.6 20.7 L11.7 14.2 L18 14.2 Z" fill="#0F172A" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  <svg id="cursor" viewBox="0 0 24 24"><path d="M4 2.5 L4 19.5 L8.6 15.3 L11.6 22 L14.6 20.7 L11.7 14.2 L18 14.2 Z" fill="#0f211a" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
 </div>
 
 <script>
 const PBI = __PBI__;
-// ---------- helpers ----------
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const seg=(t,a,b)=>clamp((t-a)/(b-a));
 const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
@@ -244,7 +214,6 @@ const lerp=(a,b,x)=>a+(b-a)*x;
 const $=id=>document.getElementById(id);
 const WX=648, WY=182, WW=1208, BAR=36, VH=680, S0=WW/1600, PS=WW/1280;
 
-// data-in / data-out driven fades (ease-out rise in, quick fade out; no elastic motion)
 const ANIM=[...document.querySelectorAll('.anim')].map(el=>({el,tin:+el.dataset.in,tout:+el.dataset.out,dy:+(el.dataset.dy||14),fo:+(el.dataset.fo||0.2)}));
 function runAnims(t){
   for(const a of ANIM){
@@ -258,7 +227,6 @@ function cam(keys,t){
   for(let i=0;i<keys.length-1;i++){const a=keys[i],b=keys[i+1]; if(t<=b[0]){const x=eio(seg(t,a[0],b[0]));return [lerp(a[1],b[1],x),lerp(a[2],b[2],x),lerp(a[3],b[3],x)];}}
   return keys[keys.length-1].slice(1);
 }
-// place a 1600-wide capture in the view; returns mappers to view and stage coords
 function place(layer,imgH,c,dx=0){
   const s=S0*c[2]; let tx=WW/2-c[0]*s, ty=VH/2-c[1]*s;
   tx=Math.min(0,Math.max(WW-1600*s,tx)); ty=Math.min(0,Math.max(VH-imgH*s,ty));
@@ -283,6 +251,7 @@ const DC=['#3282B8','#BBE1FA','#5E9FCB','#8FC4E4','#4A8FC2'];
 function chartSVG(v,w,h,p){
   const d=v.d; let s=`<svg width="${w}" height="${h}" style="position:absolute;left:0;top:0">`;
   const top=38,bot=h-8;
+  if(!d.length){ return s+`<text x="${w/2}" y="${h/2+8}" fill="#6E93AE" font-size="12" text-anchor="middle">(Blank)</text></svg>`; }
   if(v.t==='col'||v.t==='col2'){
     const L=36,R=w-12,B=bot-20; const n=d.length; const max=Math.max(...d.map(r=>Math.max(r[1],r[2]||0)))*1.18||1;
     for(let g=0;g<=3;g++){const y=B-(B-top-12)*g/3; s+=`<line x1="${L}" x2="${R}" y1="${y}" y2="${y}" stroke="#2A3B47"/><text x="${L-7}" y="${y+4}" fill="#8FB8D6" font-size="11" text-anchor="end">${Math.round(max*g/3)}</text>`;}
@@ -331,7 +300,7 @@ function drawPBI(pi,t0,t,{count=false,dur=0.55,stag=0.08}={}){
   const pg=PBI[pi]; const p=x=>clamp((t-t0-x)/dur);
   const key=pi+'|'+(t-t0>2.5?'done':t.toFixed(3))+'|'+count; if(key===pbiKey) return; pbiKey=key;
   let h=`<div style="position:absolute;left:0;top:0;width:1280px;height:52px;background:#0F4C75"></div>
-    <div style="position:absolute;left:24px;top:11px;font-size:22px;font-weight:600;color:#BBE1FA;letter-spacing:-.01em">${pg.title}</div>`;
+    <div style="position:absolute;left:24px;top:11px;font-size:22px;font-weight:600;color:#BBE1FA">${pg.title}</div>`;
   ['Created','Category','Priority','Status','Assigned to'].forEach((n,i)=>{h+=`<div class="pv slc" style="left:${24+248*i}px;top:60px;width:236px;height:80px"><div class="lab">${n}</div><div class="dd">All</div></div>`;});
   const cp=count?eout(p(0)):1;
   h+=`<div class="pv" style="left:24px;top:148px;width:1232px;height:124px">`;
@@ -348,57 +317,59 @@ function drawPBI(pi,t0,t,{count=false,dur=0.55,stag=0.08}={}){
   $('tabs').innerHTML=PBI.map((q,j)=>`<div class="tb ${j===pi?'on':''}">${q.name}</div>`).join('');
 }
 
-// typing frames: 32 real captures stacked; only one visible at a time
-$('Ltype').innerHTML=Array.from({length:32},(_,i)=>`<img src="shots/type/${String(i).padStart(3,'0')}.png" style="position:absolute;left:0;top:0;width:1600px;opacity:${i?0:1}">`).join('')+'<div style="width:1600px;height:900px"></div>';
-const TYPE=[...document.querySelectorAll('#Ltype img')];
-function typeFrame(t){ // compressed: dropdowns already chosen, title then description, then the submit hover state
+// stacked real captures: 33 typing frames, 4 triage frames; one visible at a time
+const stack=(id,n,dir,h)=>{$(id).innerHTML=Array.from({length:n},(_,i)=>`<img src="shots/${dir}/${dir==='type'?String(i).padStart(3,'0'):i}.png" style="position:absolute;left:0;top:0;width:1600px;opacity:${i?0:1}">`).join('')+`<div style="width:1600px;height:${h}px"></div>`; return [...document.querySelectorAll('#'+id+' img')];};
+const TYPE=stack('Ltype',33,'type',1200), TRI=stack('Ltri',4,'triage',900);
+function typeFrame(t){ // compressed: dropdowns already chosen, then title, then description, then the submit hover
   if(t<1.35) return 2;
   if(t<2.5) return 3+Math.min(14,Math.floor((t-1.35)/1.15*15));
-  if(t<3.35) return 18+Math.min(12,Math.floor((t-2.5)/0.85*13));
-  return 31;
+  if(t<3.35) return 18+Math.min(13,Math.floor((t-2.5)/0.85*14));
+  return 32;
 }
-// connectors for the architecture strip
+const triFrame=t=>t<4.75?0:t<5.35?1:t<6.0?2:3;
 const CONN=[[426,562,18.5],[892,1028,18.75],[1358,1494,19.0]]; const CY=528;
-
-const LAYERS=['Ltype','Lafter','Ltick','Ldash'];
+const LAYERS=['Ltype','Ltri','Ltick','Ldash','Lview'];
 const PAGES=[13.2,14.4,15.6,16.8];
 
 window.render=function(t){
-  $('glow').style.transform=`translate(${lerp(-250,700,t/30.6)}px,${lerp(-380,120,t/30.6)}px)`;
+  $('glow').style.transform=`translate(${lerp(-300,700,t/30.6)}px,${lerp(-420,80,t/30.6)}px)`;
   runAnims(t);
-  // reset window contents
   LAYERS.forEach(id=>{$(id).style.opacity=0;$(id).style.visibility='hidden';});
   $('pbiWrap').style.visibility='hidden'; box($('spot'),[0,0],[0,0],0); box($('ringA'),[0,0],[0,0],0);
   let url='', cur=null, click=null;
 
-  // ---------- window content by scene ----------
   if(t<1.2){ // A · cold-open montage, hard cuts on 8th notes
     const k=Math.floor(t/0.3), u=(t%0.3)/0.3;
-    if(k===0){ url='Power BI Desktop — Ticketing Project Power BI File.pbip'; drawPBI(0,-100,t); pbiPlace([640,360,1.0+0.03*u]); }
-    else if(k===1){ url='localhost:8000/'; place($('Ldash'),1632,[930,150,1.22+0.04*u]); setDash(99); }
-    else if(k===2){ url='localhost:8000/ticket_list/'; place($('Ltick'),1320,[1420,430,2.3+0.07*u]); }
-    else { url='localhost:8000/ticket_list/'; place($('Lafter'),900,[862,200,1.35+0.05*u]); }
+    if(k===0){ url='localhost:8000/'; place($('Ldash'),2090,[640,330,1.3+0.04*u]); }
+    else if(k===1){ url='localhost:8000/ticket_list/'; place($('Ltick'),2066,[1360,600,2.0+0.06*u]); }
+    else if(k===2){ url='Power BI Desktop — Ticketing Project Power BI File.pbip'; drawPBI(0,-100,t); pbiPlace([640,360,1.0+0.03*u]); }
+    else { url='localhost:8000/'; place($('Lview'),1106,[560,420,1.4+0.04*u]); }
   } else if(t<4.2){ // B · raise a ticket
     url='localhost:8000/ticket_create/';
     const k=typeFrame(t); TYPE.forEach((im,i)=>im.style.opacity=i===k?1:0);
-    const P=place($('Ltype'),900,cam([[1.2,930,400,1.35],[4.2,930,402,1.4]],t));
-    const btn=P.st(1282,574), start=[btn[0]-70,btn[1]-46];
-    if(t>3.35){ const g=eio(seg(t,3.45,3.8)); cur=[lerp(start[0],btn[0],g),lerp(start[1],btn[1],g)]; cur.op=seg(t,3.35,3.5); }
+    const P=place($('Ltype'),1200,cam([[1.2,640,470,1.3],[2.6,640,560,1.3],[3.45,640,690,1.3],[4.2,640,700,1.33]],t));
+    const btn=P.st(832,992), start=[btn[0]-70,btn[1]-46];
+    if(t>3.4){ const g=eio(seg(t,3.5,3.8)); cur=[lerp(start[0],btn[0],g),lerp(start[1],btn[1],g)]; cur.op=seg(t,3.4,3.55); }
     if(t>=3.9) click=[t-3.9,...btn];
-  } else if(t<7.2){ // C · logged instantly
-    url='localhost:8000/ticket_list/';
-    const P=place($('Lafter'),900,cam([[4.2,875,300,1.3],[7.2,880,300,1.33]],t));
-    box($('ringA'),P.v(284,304),P.v(1578,364),eout(seg(t,4.5,4.85)),4);
-  } else if(t<10.6){ // D · SLA clock (zoom match from C, then push into the SLA column)
+  } else if(t<7.2){ // C · triage: priority, assignee, approve
+    url='localhost:8000/ticket_approve/33';
+    const k=triFrame(t); TRI.forEach((im,i)=>im.style.opacity=i===k?1:0);
+    const P=place($('Ltri'),900,cam([[4.2,800,450,1.0],[7.2,800,450,1.0]],t));
+    box($('ringA'),P.v(963,461),P.v(1536,704),eout(seg(t,5.0,5.35))*(1-seg(t,5.95,6.1)),4);
+    const btn=P.st(817,881), start=[btn[0]-74,btn[1]-50];
+    if(t>6.05){ const g=eio(seg(t,6.15,6.45)); cur=[lerp(start[0],btn[0],g),lerp(start[1],btn[1],g)]; cur.op=seg(t,6.05,6.2)*(1-seg(t,7.0,7.15)); }
+    if(t>=6.6) click=[t-6.6,...btn];
+  } else if(t<10.6){ // D · the board: push into the clocks, spotlight, then the new ticket's clock
     url='localhost:8000/ticket_list/';
     const x=eio(seg(t,10.2,10.6));
-    const P=place($('Ltick'),1320,cam([[7.2,875,300,1.3],[7.45,875,300,1.3],[8.35,1330,560,1.75],[10.2,1340,585,1.8]],t),-WW*x);
-    box($('spot'),P.v(1390,254),P.v(1584,1180),eout(seg(t,8.45,8.8))*(1-seg(t,10.05,10.2)));
-    if(t>=10.2){ place($('Ldash'),1632,[932,300,1.2],WW*(1-x)); setDash(t); }
-  } else if(t<13.2){ // E · dashboard
+    const P=place($('Ltick'),2066,cam([[7.2,800,450,1.05],[7.45,800,450,1.05],[8.4,1300,760,1.6],[10.2,1310,780,1.65]],t),-WW*x);
+    box($('spot'),P.v(1186,372),P.v(1566,2066),eout(seg(t,8.45,8.8))*(1-seg(t,10.05,10.2)));
+    box($('ringA'),P.v(1194,954),P.v(1559,1027),eout(seg(t,9.0,9.35))*(1-seg(t,10.05,10.2)),2);
+    if(t>=10.2) place($('Ldash'),2090,[800,300,1.0],WW*(1-x));
+  } else if(t<13.2){ // E · dashboard: the headline sentence, then workload and turnaround
     url='localhost:8000/';
-    const P=place($('Ldash'),1632,cam([[10.6,932,300,1.2],[13.2,944,300,1.23]],t)); setDash(t);
-    box($('ringA'),P.v(1268,82),P.v(1584,222),eout(seg(t,11.9,12.25)),0);
+    const P=place($('Ldash'),2090,cam([[10.6,800,300,1.0],[11.7,800,300,1.02],[12.5,1300,960,1.45],[13.2,1310,970,1.48]],t));
+    box($('ringA'),P.v(1128,776),P.v(1560,1113),eout(seg(t,12.5,12.85)),2);
   } else if(t<18.0){ // F · Power BI, match cuts between the four pages
     url='Power BI Desktop — Ticketing Project Power BI File.pbip';
     let pi=0; PAGES.forEach((s,i)=>{if(t>=s)pi=i;});
@@ -408,64 +379,53 @@ window.render=function(t){
   } else if(t<21.4){ // G · window becomes the Power BI node
     url='Power BI Desktop — Ticketing Project Power BI File.pbip';
     drawPBI(3,-100,t); pbiPlace([640,360,1.04]);
-  } else if(t>=24.0&&t<27.35){ // I · insight
+  } else if(t>=24.0&&t<27.35){ // I · insight: the KPI cards, then whose queue the breaches sit in
     url='Power BI Desktop — Ticketing Project Power BI File.pbip';
     drawPBI(1,-100,t);
-    const v=pbiPlace(cam([[24.0,400,225,1.6],[25.35,400,225,1.62],[26.3,640,600,1.35],[27.35,650,605,1.37]],t));
+    const v=pbiPlace(cam([[24.0,400,225,1.6],[25.35,400,225,1.62],[26.3,900,470,1.3],[27.35,905,475,1.32]],t));
     box($('ringA'),v(36,156),v(520,264),eout(seg(t,24.55,24.9))*(1-seg(t,25.3,25.5)),0);
-    box($('spot'),v(26,488),v(1254,694),eout(seg(t,26.2,26.5)),0);
+    box($('spot'),v(856,280),v(1256,478),eout(seg(t,26.2,26.5)),0);
   }
   $('url').textContent=url;
 
-  // ---------- window placement ----------
-  const W=$('win'); let op=1, tf='none', rad=14;
-  if(t>=18.0&&t<21.4){ // shrink into node 04
-    const g=eio(seg(t,18.0,18.45)), s=lerp(1,330/1208,g);
-    const up=eio(seg(t,20.9,21.15)); op=1-up;
-    tf=`translate(${lerp(0,1494-WX,g)}px,${lerp(0,430-WY,g)-up*40}px) scale(${s})`; rad=lerp(14,16/(330/1208),g);
-  } else if(t>=21.4&&t<24.0){ op=0; }
-  else if(t>=24.0&&t<27.35){ const g=eout(seg(t,24.0,24.45)), o=eio(seg(t,27.0,27.35));
-    op=Math.min(seg(t,24.0,24.2)*1.0+0.0,1)*(1-o); tf=`translateX(${(1-g)*260}px) scale(${1-0.03*o})`; }
+  // window placement
+  const W=$('win'); let op=1, tf='none', rad=10;
+  if(t>=18.0&&t<21.4){ const g=eio(seg(t,18.0,18.45)), s=lerp(1,330/1208,g); const up=eio(seg(t,20.9,21.15)); op=1-up;
+    tf=`translate(${lerp(0,1494-WX,g)}px,${lerp(0,430-WY,g)-up*40}px) scale(${s})`; rad=lerp(10,10/(330/1208),g); }
+  else if(t>=21.4&&t<24.0){ op=0; }
+  else if(t>=24.0&&t<27.35){ const g=eout(seg(t,24.0,24.45)), o=eio(seg(t,27.0,27.35)); op=seg(t,24.0,24.2)*(1-o); tf=`translateX(${(1-g)*260}px) scale(${1-0.03*o})`; }
   else if(t>=27.35) op=0;
   W.style.opacity=op; W.style.visibility=op>0.001?'visible':'hidden'; W.style.transform=tf; W.style.borderRadius=rad+'px';
 
-  // ---------- architecture connectors + beat-synced pulses ----------
+  // architecture connectors + beat-synced pulses
   const A=$('arch'); const aOut=eio(seg(t,20.9,21.15));
   A.style.visibility=(t>18.2&&t<21.2)?'visible':'hidden'; A.style.opacity=1-aOut; A.style.transform=`translateY(${-40*aOut}px)`;
-  if(t>18.2&&t<21.4){
-    let s='<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#14B8A6"/></marker></defs>';
+  if(t>18.2&&t<21.2){
+    let s='<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0d5a41"/></marker></defs>';
     CONN.forEach(([x0,x1,ts],i)=>{const g=eio(seg(t,ts,ts+0.25)); if(g<=0) return;
-      const xe=lerp(x0+6,x1-8,g); s+=`<line x1="${x0+6}" y1="${CY}" x2="${xe}" y2="${CY}" stroke="#14B8A6" stroke-width="2.5" ${g>0.98?'marker-end="url(#ah)"':''}/>`;
-      if(t>19.3){const ph=((t-19.3)/0.6+i*0.33)%1; const px=lerp(x0+10,x1-14,eio(ph)); s+=`<circle cx="${px}" cy="${CY}" r="5" fill="#5EEAD4" opacity="${Math.sin(Math.PI*ph)}"/>`;}
+      const xe=lerp(x0+6,x1-8,g); s+=`<line x1="${x0+6}" y1="${CY}" x2="${xe}" y2="${CY}" stroke="#0d5a41" stroke-width="2.5" ${g>0.98?'marker-end="url(#ah)"':''}/>`;
+      if(t>19.3){const ph=((t-19.3)/0.6+i*0.33)%1; const px=lerp(x0+10,x1-14,eio(ph)); s+=`<circle cx="${px}" cy="${CY}" r="5" fill="#0d5a41" opacity="${Math.sin(Math.PI*ph)}"/>`;}
     });
     $('conn').innerHTML=s;
   }
-  // ---------- capabilities ----------
   $('caps').style.visibility=(t>21.0&&t<24.0)?'visible':'hidden';
   if(t>21.0&&t<24.0) $('caps').style.transform=`translateY(${-6*seg(t,21.7,24.0)}px)`;
-  // ---------- insight count-up ----------
-  if(t>24.0&&t<27.0){ const c=eout(seg(t,24.15,24.95)); $('bigNum').textContent=(62.5*c).toFixed(1)+'%'; }
-  // ---------- end card ----------
+  if(t>24.0&&t<27.0){ const c=eout(seg(t,24.15,24.95)); $('bigNum').textContent=(93.9*c).toFixed(1)+'%'; }
+  // end card
   const E=$('end'); const eOn=t>27.2; E.style.visibility=eOn?'visible':'hidden';
-  if(eOn){ const drift=1+0.02*seg(t,27.8,30.6); E.style.transform=`scale(${drift})`;
+  if(eOn){ E.style.transform=`scale(${1+0.02*seg(t,27.8,30.6)})`;
     const f=(id,a,dy)=>{const g=eout(seg(t,a,a+0.45)); $(id).style.opacity=g; $(id).style.transform=`translateY(${(1-g)*dy}px)`;};
-    f('elogo',27.25,14); f('ebrand',27.4,22); f('estack',27.6,16); f('erepo',27.75,16);
-    const lg=eout(seg(t,27.25,27.7)); $('elogo').style.transform=`translateY(${(1-lg)*14}px) scale(${0.9+0.1*lg})`;
+    f('ebrand',27.4,22); f('estack',27.6,16); f('erepo',27.75,16);
+    const lg=eout(seg(t,27.25,27.7)); $('emark').style.opacity=lg; $('emark').style.transform=`translateY(${(1-lg)*14}px) scale(${0.9+0.1*lg})`;
   }
-  // ---------- cursor (only for the submit click) ----------
+  // cursor: only for the two clicks that prove the workflow (submit, approve)
   const cEl=$('cursor'), rEl=$('ripple');
   if(cur){ const pr=click?1-0.12*Math.sin(Math.PI*clamp(click[0]/0.15)):1; cEl.style.opacity=cur.op??1;
     cEl.style.transform=`translate(${cur[0]-5}px,${cur[1]-4}px) scale(${pr})`; } else cEl.style.opacity=0;
   if(click&&click[0]<0.3){ const q=click[0]/0.3; rEl.style.opacity=(1-q)*0.9;
     rEl.style.transform=`translate(${click[1]-11}px,${click[2]-11}px) scale(${1+q*0.6})`; } else rEl.style.opacity=0;
 };
-// dashboard entrance: KPI tiles stagger, then the chart rows rise in
-function setDash(t){
-  document.querySelectorAll('#Ldash .dk').forEach((el,i)=>{const g=eout(seg(t,10.55+i*0.1,10.95+i*0.1)); el.style.opacity=g; el.style.transform=`translateY(${(1-g)*18}px)`;});
-  [['dCharts',10.95],['dCat',11.15]].forEach(([id,a])=>{const g=eout(seg(t,a,a+0.45)); $(id).style.opacity=g; $(id).style.transform=`translateY(${(1-g)*24}px)`;});
-}
-window.ready=Promise.all([document.fonts.load('800 52px Inter'),document.fonts.load('500 20px Inter'),document.fonts.load('600 20px Inter'),document.fonts.load('300 20px Inter'),
-  document.fonts.load('600 16px "JetBrains Mono"'),document.fonts.load('40px "Material Symbols Outlined"','confirmation_number shield_person history notifications mail keyboard_double_arrow_up drag_handle keyboard_arrow_down'),
-  ...[...document.images].map(i=>i.decode().catch(()=>{}))]);
+window.ready=Promise.all([document.fonts.load('700 54px "Atkinson Hyperlegible Next"'),document.fonts.load('400 22px "Atkinson Hyperlegible Next"'),
+  document.fonts.load('600 22px "Atkinson Hyperlegible Next"'),...[...document.images].map(i=>i.decode().catch(()=>{}))]);
 </script>
 </body></html>

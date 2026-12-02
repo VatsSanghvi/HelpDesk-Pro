@@ -1,28 +1,52 @@
-const { chromium } = require('playwright');
-const B = 'http://localhost:8000';
-async function session(b, email){
-  const ctx = await b.newContext({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 });
-  await require('./net')(ctx); const p = await ctx.newPage();
-  await p.goto(B + '/login/', {waitUntil:'networkidle'}); await p.waitForTimeout(800);
-  if(email==='admin@vatsfinancial.com') await p.screenshot({ path: 'shots/login.png' });
-  await p.fill('input[name=username]', email); await p.fill('input[name=password]', 'VFS@2026Secure');
-  await Promise.all([p.waitForNavigation(), p.click('button[type=submit], input[type=submit]')]);
-  return p;
-}
-async function shot(p,u,n,full){ await p.goto(B+u,{waitUntil:'networkidle'}); await p.evaluate(()=>document.fonts.ready); await p.waitForTimeout(2500); await p.screenshot({path:`shots/${n}.png`,fullPage:!!full}); console.log(n,p.url()); }
-(async () => {
-  const b = await chromium.launch();
-  const p = await session(b,'admin@vatsfinancial.com');
-  await shot(p,'/','dashboard',true);
-  await shot(p,'/ticket_list/','tickets',true);
-  const hrefs = await p.$$eval('a[href*="ticket_detail"]', as=>as.map(a=>a.getAttribute('href')+' | '+a.closest('tr')?.innerText.replace(/\s+/g,' ').slice(0,120)));
-  console.log(hrefs.slice(0,40).join('\n'));
-  await shot(p,'/ticket_list/Pending','pending',true);
-  await shot(p,'/ticket_detail/32','detail',true);
-  await shot(p,'/ticket_detail/8','detail8',true);
-  await shot(p,'/user_list/','users');
-  const v = await session(b,'james.wilson@vatsfinancial.com');
-  await shot(v,'/ticket_create/','create',true);
-  await shot(v,'/my_tickets/','mine',true);
-  await b.close();
-})();
+// Captures every screen the v3 video uses, from the running app (seeded demo data).
+const { chromium } = require('playwright'); const B='http://localhost:8000';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function login(b,e){const ctx=await b.newContext({viewport:{width:1600,height:900},deviceScaleFactor:2});const p=await ctx.newPage();
+ await p.goto(B+'/login/',{waitUntil:'networkidle'});await p.fill('input[name=username]',e);await p.fill('input[name=password]','VFS@2026Secure');
+ await Promise.all([p.waitForNavigation(),p.locator('form:has(input[name=password]) [type=submit]').click()]);return p;}
+async function full(p,u,n){await p.goto(B+u,{waitUntil:'networkidle'});await p.evaluate(()=>document.fonts.ready);await sleep(1600);await p.screenshot({path:`shots/${n}.png`,fullPage:true});await boxes(p,n);console.log(n,p.url());}
+const BOX={};
+// positions (css px, page coordinates) of the elements the camera frames
+async function boxes(p,n){BOX[n]=await p.evaluate(()=>{const r=e=>{if(!e)return null;const b=e.getBoundingClientRect();return [Math.round(b.left+scrollX),Math.round(b.top+scrollY),Math.round(b.right+scrollX),Math.round(b.bottom+scrollY)];};
+ const q=s=>r(document.querySelector(s)); const rowOf=t=>{const a=[...document.querySelectorAll('tr')].find(x=>x.textContent.includes(t));return r(a);};
+ const th=t=>{const a=[...document.querySelectorAll('th')].find(x=>x.textContent.trim().startsWith(t));return r(a);};
+ const panel=t=>{const h=[...document.querySelectorAll('h2,h3,.panel-title,.panel h2')].find(x=>x.textContent.trim().startsWith(t));return h?r(h.closest('section,.panel,article,div.panel')||h):null;};
+ const btn=t=>{const a=[...document.querySelectorAll('button,a.btn')].find(x=>x.textContent.trim().startsWith(t));return r(a);};
+ return {h1:q('h1'),alert:q('.alert, .messages, [role=alert]'),row33:rowOf('TKT000033'),row32:rowOf('TKT000032'),slaHead:th('SLA')||th('Time against'),
+  title:q('input[name=title]'),desc:q('textarea[name=problem_descp]'),cat:q('select[name=category]'),prio:q('select[name=priority]'),assignee:q('select[name=assigned_to]'),
+  submit:btn('Submit Ticket'),approve:btn('Approve & Assign'),csv:btn('CSV'),excel:btn('Excel'),transferBtn:btn('Transfer Ticket'),
+  commits:panel('What each priority'),workload:panel('Team workload'),triage:panel('Waiting for triage'),openPanel:panel('Open tickets'),charts:panel('Ticket volume'),
+  figures:q('.figures, .figures-row, dl.figures'),docH:document.documentElement.scrollHeight};});}
+(async()=>{const b=await chromium.launch();
+ // 1 · employee raises a ticket (typed, frame by frame)
+ const v=await login(b,'james.wilson@vatsfinancial.com'); await v.setViewportSize({width:1600,height:1200});
+ await v.goto(B+'/ticket_create/',{waitUntil:'networkidle'}); await v.evaluate(()=>document.fonts.ready); await sleep(1200);
+ let i=0; const snap=async()=>{await sleep(110);await v.screenshot({path:`shots/type/${String(i++).padStart(3,'0')}.png`});};
+ await boxes(v,'create'); await snap();
+ await v.selectOption('select[name=category]','1'); await sleep(1200); await snap();
+ const sub=await v.$eval('select[name=subcategory]',s=>{const o=[...s.options].find(o=>/Laptop/.test(o.text));return o&&o.value;}); await v.selectOption('select[name=subcategory]',sub); await sleep(800); await snap();
+ const title='Laptop won\'t start after last night\'s update'; await v.click('input[name=title]');
+ for(let k=3;k<=title.length+2;k+=3){await v.fill('input[name=title]',title.slice(0,k)); await snap();}
+ const desc='Black screen after the Windows update. Power light is on, but it never reaches the login screen.'; await v.click('textarea[name=problem_descp]');
+ for(let k=7;k<=desc.length+6;k+=7){await v.fill('textarea[name=problem_descp]',desc.slice(0,k)); await snap();}
+ const submit=v.locator('form:has(textarea[name=problem_descp]) button[type=submit]'); await submit.hover(); await snap();
+ console.log('type frames',i);
+ await Promise.all([v.waitForNavigation(),submit.click()]); await sleep(1500); await v.setViewportSize({width:1600,height:900}); await sleep(500); await v.screenshot({path:'shots/after_submit.png'}); await boxes(v,'after_submit'); console.log('after submit',v.url());
+ // 2 · admin triages it
+ const a=await login(b,'admin@vatsfinancial.com');
+ await a.goto(B+'/ticket_list/Pending',{waitUntil:'networkidle'});
+ const tid=await a.$$eval('a[href*="ticket_detail"]',(as,t)=>{const x=as.find(a=>a.textContent.includes(t));return x&&x.getAttribute('href').split('/').pop();},"Laptop won't start"); console.log('new ticket id',tid);
+ await a.goto(B+'/ticket_approve/'+tid,{waitUntil:'networkidle'}); await a.evaluate(()=>document.fonts.ready); await sleep(1200);
+ let j=0; const tsnap=async()=>{await sleep(150);await a.screenshot({path:`shots/triage/${j++}.png`});};
+ await boxes(a,'triage'); await tsnap();
+ await a.selectOption('select[name=priority]','High'); await tsnap();
+ await a.selectOption('select[name=assigned_to]','4'); await tsnap();
+ const ap=a.locator('form:has(select[name=priority]) button[type=submit]'); await ap.hover(); await tsnap();
+ await Promise.all([a.waitForNavigation(),ap.click()]); await sleep(1500); await a.evaluate(()=>document.fonts.ready); await sleep(1200);
+ await a.screenshot({path:'shots/triaged.png',fullPage:true}); await boxes(a,'triaged'); console.log('triaged',a.url());
+ // 3 · the board, dashboard and the rest
+ await full(a,'/ticket_list/','tickets'); await full(a,'/','dashboard'); await full(a,'/inbox/','inbox');
+ await full(a,'/user_list/','users'); await full(a,'/ticket_transfer/7','transfer'); await full(a,'/ticket_detail/7','detail7');
+ await full(a,'/ticket_detail/32','email_ticket');
+ await full(v,'/','viewer_dash');
+ require('fs').writeFileSync('shots/boxes.json',JSON.stringify(BOX,null,1)); await b.close();})();

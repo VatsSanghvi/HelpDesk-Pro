@@ -4,7 +4,7 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 
 [![HelpDesk Pro in 30 seconds](brag-output/brag.jpg)](brag-output/brag.mp4)
 
-**▶ [Watch the 30-second demo video](brag-output/brag.mp4)**: raising a ticket, SLA tracking, the live dashboard, all four Power BI pages, and how the data flows from Django to Power BI.
+**▶ [Watch the 30-second demo video](brag-output/brag.mp4)**: an employee raises a ticket, an Admin triages it and its SLA clock starts, the triage board and dashboard, all four Power BI pages, and how the data flows from Django to Power BI.
 
 > The Power BI report is stored in **PBIP format** — plain-text JSON, version-controlled in this repository alongside the Django source. Every visual, measure and theme change is reviewable as a diff.
 
@@ -230,8 +230,8 @@ python manage.py test
 │   ├── CHANGELOG.md               # Full version history
 │   ├── PROJECT_EVOLUTION.md       # Before/after/next summary table
 │   ├── ui-before/ ui-after/       # Before/after screenshots
-│   ├── report/                    # Project report (.docx source + exported .pdf)
-│   └── assets/                    # Project Demo.mp4
+│   └── report/                    # Project report (.docx source + exported .pdf)
+├── brag-output/                   # 30-second demo video, its shot plan, and the captures it is built from
 └── powerbi/
     └── Ticketing Project Power BI File.pbip   # Power BI report (PBIP, version-controlled)
 ```

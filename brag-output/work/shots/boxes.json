@@ -1,0 +1,510 @@
+{
+ "create": {
+  "h1": [
+   40,
+   142,
+   336,
+   184
+  ],
+  "alert": null,
+  "row33": null,
+  "row32": null,
+  "slaHead": null,
+  "title": [
+   67,
+   607,
+   902,
+   654
+  ],
+  "desc": [
+   67,
+   737,
+   902,
+   916
+  ],
+  "cat": [
+   67,
+   373,
+   473,
+   420
+  ],
+  "prio": null,
+  "assignee": null,
+  "submit": [
+   762,
+   971,
+   902,
+   1014
+  ],
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": null,
+  "docH": 1200
+ },
+ "after_submit": {
+  "h1": [
+   40,
+   186,
+   158,
+   227
+  ],
+  "alert": [
+   40,
+   90,
+   1560,
+   148
+  ],
+  "row33": [
+   41,
+   627,
+   1559,
+   700
+  ],
+  "row32": null,
+  "slaHead": [
+   1194,
+   393,
+   1559,
+   434
+  ],
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": [
+   40,
+   1102,
+   1560,
+   1181
+  ],
+  "docH": 1266
+ },
+ "triage": {
+  "h1": [
+   40,
+   142,
+   541,
+   184
+  ],
+  "alert": null,
+  "row33": null,
+  "row32": null,
+  "slaHead": null,
+  "title": null,
+  "desc": null,
+  "cat": [
+   67,
+   373,
+   902,
+   420
+  ],
+  "prio": [
+   67,
+   682,
+   902,
+   729
+  ],
+  "assignee": [
+   67,
+   785,
+   902,
+   832
+  ],
+  "submit": null,
+  "approve": [
+   733,
+   860,
+   902,
+   902
+  ],
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": [
+   963,
+   461,
+   1536,
+   704
+  ],
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": null,
+  "docH": 1014
+ },
+ "triaged": {
+  "h1": [
+   40,
+   108,
+   158,
+   150
+  ],
+  "alert": null,
+  "row33": [
+   41,
+   954,
+   1559,
+   1027
+  ],
+  "row32": null,
+  "slaHead": [
+   1194,
+   378,
+   1559,
+   421
+  ],
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": [
+   1354,
+   107,
+   1448,
+   150
+  ],
+  "excel": [
+   1457,
+   107,
+   1560,
+   150
+  ],
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": [
+   40,
+   1902,
+   1560,
+   1981
+  ],
+  "docH": 2066
+ },
+ "tickets": {
+  "h1": [
+   40,
+   108,
+   158,
+   150
+  ],
+  "alert": null,
+  "row33": [
+   41,
+   954,
+   1559,
+   1027
+  ],
+  "row32": null,
+  "slaHead": [
+   1194,
+   378,
+   1559,
+   421
+  ],
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": [
+   1354,
+   107,
+   1448,
+   150
+  ],
+  "excel": [
+   1457,
+   107,
+   1560,
+   150
+  ],
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": [
+   40,
+   1902,
+   1560,
+   1981
+  ],
+  "docH": 2066
+ },
+ "dashboard": {
+  "h1": [
+   40,
+   107,
+   638,
+   149
+  ],
+  "alert": null,
+  "row33": [
+   41,
+   854,
+   1093,
+   926
+  ],
+  "row32": null,
+  "slaHead": [
+   704,
+   281,
+   1093,
+   321
+  ],
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": null,
+  "workload": [
+   1128,
+   776,
+   1560,
+   1113
+  ],
+  "triage": [
+   1128,
+   217,
+   1560,
+   750
+  ],
+  "openPanel": [
+   40,
+   217,
+   1094,
+   976
+  ],
+  "charts": [
+   40,
+   1301,
+   1560,
+   2005
+  ],
+  "figures": [
+   40,
+   1147,
+   1560,
+   1275
+  ],
+  "docH": 2090
+ },
+ "inbox": {
+  "h1": [
+   40,
+   142,
+   955,
+   184
+  ],
+  "alert": null,
+  "row33": null,
+  "row32": null,
+  "slaHead": null,
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": null,
+  "docH": 900
+ },
+ "users": {
+  "h1": [
+   40,
+   108,
+   132,
+   150
+  ],
+  "alert": null,
+  "row33": null,
+  "row32": null,
+  "slaHead": null,
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": null,
+  "docH": 908
+ },
+ "transfer": {
+  "h1": [
+   40,
+   142,
+   613,
+   184
+  ],
+  "alert": null,
+  "row33": null,
+  "row32": null,
+  "slaHead": null,
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": [
+   67,
+   386,
+   932,
+   433
+  ],
+  "submit": null,
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": [
+   784,
+   695,
+   932,
+   738
+  ],
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": null,
+  "docH": 900
+ },
+ "detail7": {
+  "h1": [
+   40,
+   142,
+   862,
+   184
+  ],
+  "alert": null,
+  "row33": null,
+  "row32": null,
+  "slaHead": null,
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": null,
+  "docH": 1474
+ },
+ "email_ticket": {
+  "h1": [
+   40,
+   142,
+   671,
+   184
+  ],
+  "alert": null,
+  "row33": null,
+  "row32": null,
+  "slaHead": null,
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": null,
+  "docH": 1106
+ },
+ "viewer_dash": {
+  "h1": [
+   40,
+   107,
+   905,
+   149
+  ],
+  "alert": null,
+  "row33": null,
+  "row32": null,
+  "slaHead": null,
+  "title": null,
+  "desc": null,
+  "cat": null,
+  "prio": null,
+  "assignee": null,
+  "submit": null,
+  "approve": null,
+  "csv": null,
+  "excel": null,
+  "transferBtn": null,
+  "commits": null,
+  "workload": null,
+  "triage": null,
+  "openPanel": null,
+  "charts": null,
+  "figures": null,
+  "docH": 1106
+ }
+}

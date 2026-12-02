@@ -105,5 +105,4 @@ menu at the top.
 - Displayed times still add a fixed +5:30 offset (`get_created_at` and
   friends). A product sold outside one time zone needs a per-installation or
   per-user setting.
-- The 30-second demo video in the README shows the previous interface.
 - The email templates were not redesigned.
