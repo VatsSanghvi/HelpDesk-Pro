@@ -6,6 +6,7 @@ class CustomUserCreationForm(UserCreationForm):
     class Meta:
         model = User
         fields = ('email', 'first_name', 'last_name', 'phone_number','role')
+        labels = {'email': 'Email address', 'first_name': 'First name', 'last_name': 'Last name', 'phone_number': 'Phone number'}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -17,3 +18,4 @@ class CustomUserChangeForm(UserChangeForm):
     class Meta:
         model = User
         fields = ('email', 'first_name', 'last_name')
+        labels = {'email': 'Email address', 'first_name': 'First name', 'last_name': 'Last name'}

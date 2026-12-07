@@ -37,7 +37,7 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 
 ## 🖥 The interface
 
-The app is designed as a **triage board**. The room is a calm green so that red is unmissable, priority is a numbered square (1 High, 2 Moderate, 3 Low, dashed for Untriaged), and every open ticket carries a **waiting clock**: a banded track showing how much of its SLA window is used, with the marker moving into amber for the last quarter and red once the deadline has passed.
+The app is designed as a **triage board**. A deep theatre-green frame holds a lit, near-neutral board so that red is unmissable, priority is a numbered square (1 High, 2 Moderate, 3 Low, dashed for Untriaged), and every open ticket carries a **waiting clock**: a gauge that fills as its SLA window is used, sage while there is time, amber for the last quarter, solid red once the deadline has passed.
 
 - **Dashboard, per role.** The Admin's opens with one sentence ("3 tickets are past their SLA deadline"), then the open tickets ordered by urgency, the tickets waiting for triage, and team workload. A Manager sees the same for their own queue. An employee sees each of their tickets on a five-step progress line.
 - **Ticket list.** Status tabs with live counts, search, bulk actions, CSV and Excel export. On a narrow screen each row becomes a readable block instead of a table that scrolls sideways.

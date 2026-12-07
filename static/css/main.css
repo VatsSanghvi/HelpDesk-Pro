@@ -40,7 +40,13 @@
   --ink-2:      #3a4d44;
   --ink-3:      #55675e;
 
-  /* The room: band, selected states, tints */
+  /* The frame: a deep theatre green around the board */
+  --theatre:       #0f3d2e;
+  --theatre-hi:    #1b4d3b;
+  --theatre-edge:  #0a2c21;
+  --theatre-ink-2: #a9cbbb;
+
+  /* The room: selected states, chips, tints */
   --room:       #d5e6dc;
   --room-deep:  #bdd5c7;
   --room-edge:  #a9c6b6;
@@ -48,13 +54,13 @@
   --room-ink-2: #36574a;
 
   /* Surfaces */
-  --ground:     #e9f1ec;
+  --ground:     #edf0ee;
   --paper:      #ffffff;
-  --rule:       #d3e0d8;
-  --rule-strong:#b3c7bb;
-  --panel-edge: #94ad9f;
-  --head:       #f4f8f6;
-  --field-edge: #78938a;
+  --rule:       #dfe5e1;
+  --rule-strong:#c6d0ca;
+  --panel-edge: #b3c0b9;
+  --head:       #f6f8f7;
+  --field-edge: #7d918a;
 
   /* Action */
   --green:      #0d5a41;
@@ -71,9 +77,12 @@
   --p2-edge:    #edd08a;
   --p3:         #22774a;
 
-  /* Clock zones */
-  --zone-warn:  #ffe394;
-  --zone-over:  #f4aaa5;
+  /* Clock zones: pale for time still ahead, deep for time already used */
+  --zone-warn:  #ffeab0;
+  --zone-over:  #f9cfcb;
+  --zone-used:      #b5c8be;
+  --zone-warn-used: #efbb35;
+  --zone-over-used: #df5d55;
 
   --font: 'Atkinson Hyperlegible Next', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
@@ -137,6 +146,8 @@ table { border-collapse: collapse; width: 100%; }
 [hidden] { display: none !important; }
 
 :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: var(--r-sm); }
+/* On the dark frame the focus ring turns white so it stays visible. */
+.band :focus-visible, .auth-side :focus-visible { outline-color: #fff; }
 
 .i {
   width: 1.125rem; height: 1.125rem; flex: none;
@@ -165,10 +176,13 @@ table { border-collapse: collapse; width: 100%; }
 .skip:focus { top: 0.625rem; }
 
 /* ── 4. Band & menus ────────────────────────────────────────────── */
+/* The band is the board's frame: deep theatre green, so the page below reads
+   as one lit surface. The current page is a tab cut from the frame, the same
+   colour as the page it opens onto. */
 .band {
   position: sticky; top: 0; z-index: 50;
-  background: var(--room); color: var(--room-ink);
-  border-bottom: 1px solid var(--room-edge);
+  background: var(--theatre); color: #fff;
+  border-bottom: 1px solid var(--theatre-edge);
 }
 .band-inner {
   max-width: var(--page-max); margin: 0 auto; height: var(--band-h);
@@ -182,24 +196,30 @@ table { border-collapse: collapse; width: 100%; }
 }
 .brand:hover { color: var(--room-ink); }
 .mark { width: 2.125rem; height: 2.125rem; color: var(--green); flex: none; }
+.band .brand, .band .brand:hover { color: #fff; }
+/* On the frame the mark inverts: a white tile holding a green ticket. */
+.band .mark, .auth-side .mark { color: #fff; --mark-ticket: var(--theatre); }
 
-.nav { display: flex; align-items: center; gap: 0.25rem; }
+.nav { display: flex; align-items: stretch; gap: 0.25rem; align-self: stretch; padding-top: 0.75rem; }
 .nav-link {
   display: inline-flex; align-items: center; gap: 0.5rem;
-  height: 2.5rem; padding: 0 0.9375rem; border-radius: var(--r);
-  color: var(--room-ink); text-decoration: none; font-weight: 500; white-space: nowrap;
-  transition: background-color 150ms;
+  padding: 0 1rem; border-radius: var(--r-lg) var(--r-lg) 0 0;
+  color: var(--theatre-ink-2); text-decoration: none; font-weight: 600; white-space: nowrap;
+  transition: background-color 150ms, color 150ms;
 }
-.nav-link:hover { background: rgb(255 255 255 / 0.5); color: var(--room-ink); }
-.nav-link[aria-current="page"] { background: var(--paper); font-weight: 700; }
+.nav-link:hover { background: var(--theatre-hi); color: #fff; }
+.nav-link[aria-current="page"] { background: var(--ground); color: var(--ink); font-weight: 700; }
 .nav-count {
   font-size: var(--fs-xs); font-weight: 700; line-height: 1.25rem;
   padding: 0 0.4rem; border-radius: var(--r-sm);
-  background: var(--room-deep); color: var(--room-ink);
+  background: rgb(255 255 255 / 0.14); color: #fff;
 }
-.nav-link[aria-current="page"] .nav-count { background: var(--room); }
+.nav-link[aria-current="page"] .nav-count { background: var(--room); color: var(--room-ink); }
 
 .band-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
+/* The role's main action is the one light thing on the frame. */
+.band .btn-primary { background: #fff; color: var(--theatre); }
+.band .btn-primary:hover { background: var(--green-wash); color: var(--theatre); }
 
 .icon-btn {
   position: relative; display: inline-grid; place-items: center;
@@ -208,6 +228,9 @@ table { border-collapse: collapse; width: 100%; }
   transition: background-color 150ms;
 }
 .icon-btn:hover, .icon-btn[aria-expanded="true"] { background: rgb(255 255 255 / 0.55); }
+.band .icon-btn { color: #fff; }
+.band .icon-btn:hover, .band .icon-btn[aria-expanded="true"] { background: var(--theatre-hi); }
+.band .count-dot { box-shadow: 0 0 0 2px var(--theatre); }
 .count-dot {
   position: absolute; top: 0.125rem; right: 0.125rem;
   min-width: 1.0625rem; height: 1.0625rem; padding: 0 0.25rem;
@@ -238,8 +261,11 @@ table { border-collapse: collapse; width: 100%; }
   transition: background-color 150ms;
 }
 .user-btn:hover, .user-btn[aria-expanded="true"] { background: rgb(255 255 255 / 0.55); }
+.band .user-btn { color: #fff; }
+.band .user-btn:hover, .band .user-btn[aria-expanded="true"] { background: var(--theatre-hi); }
 .user-name { display: block; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .user-role { display: block; font-size: var(--fs-xs); color: var(--room-ink-2); line-height: 1.3; }
+.band .user-role { color: var(--theatre-ink-2); }
 
 .avatar {
   display: inline-grid; place-items: center; flex: none;
@@ -366,7 +392,8 @@ table { border-collapse: collapse; width: 100%; }
   padding: 0 0.45rem; border-radius: var(--r-sm);
   background: var(--room); color: var(--room-ink);
 }
-.panel-head { border-bottom: 1px solid var(--rule-strong); background: var(--head); }
+/* A panel opens with its title on the paper itself, over one hairline. */
+.panel-head { border-bottom: 1px solid var(--rule); }
 .panel > .panel-head:first-child, .split-col > .panel-head:first-child { border-radius: calc(var(--r-lg) - 1px) calc(var(--r-lg) - 1px) 0 0; }
 .split-col + .split-col > .panel-head:first-child { border-top-left-radius: 0; }
 .split-col:not(:last-child) > .panel-head:first-child { border-top-right-radius: 0; }
@@ -375,6 +402,7 @@ table { border-collapse: collapse; width: 100%; }
 .panel-head + .rows > li:first-child, .panel-head + .rows > .row:first-child { border-top: 0; }
 .panel-body { padding: 0 var(--inset) var(--inset); }
 .panel-body-top { padding-top: var(--inset); }
+.panel-head-split { border-top: 1px solid var(--rule); }
 .panel-foot { padding: 1rem var(--inset); border-top: 1px solid var(--rule); }
 .panel > .table-wrap:last-child, .panel > .rows:last-child { border-radius: 0 0 var(--r-lg) var(--r-lg); }
 
@@ -383,15 +411,15 @@ table { border-collapse: collapse; width: 100%; }
 .table th {
   text-align: left; white-space: nowrap;
   font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3);
-  padding: 0.5625rem 0.875rem; background: var(--head);
-  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule);
+  padding: 0.625rem 0.875rem; background: var(--paper);
+  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule-strong);
 }
 .table td { padding: 0.8125rem 0.875rem; border-bottom: 1px solid var(--rule); vertical-align: middle; }
 .table tbody tr:last-child td { border-bottom: 0; }
 .table th:first-child, .table td:first-child { padding-left: var(--inset); }
 .table th:last-child, .table td:last-child { padding-right: var(--inset); }
 .table tbody tr { transition: background-color 120ms; }
-.table tbody tr:hover { background: #f7fbf9; }
+.table tbody tr:hover { background: var(--head); }
 .table .col-check { width: 3.25rem; padding-right: 0; }
 .table .col-end { text-align: right; }
 .table .col-tight { width: 1%; white-space: nowrap; }
@@ -405,13 +433,15 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 /* The ticket table has fixed columns so the subject takes whatever is left,
    and the one-line summary under it is cut instead of widening the table. */
 .table-list { table-layout: fixed; }
-.table-list .w-prio { width: 9.5rem; }
-.table-list .w-status { width: 10rem; }
-.table-list .w-person { width: 13rem; }
-.table-list .w-date { width: 9.5rem; }
-.table-list .w-sla { width: 21.5rem; }
+.table-list .w-prio { width: 9rem; }
+.table-list .w-status { width: 9rem; }
+.table-list .w-person { width: 11.25rem; }
+.table-list .w-date { width: 8.5rem; }
+.table-list .w-sla { width: 20.5rem; }
 .t-meta-clip { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.table-list .clock { --track-w: 8.5rem; }
+.table-list .clock { --track-w: 7.5rem; }
+/* On the dashboard board the clock gives width back to the subject. */
+.table-board .clock { --track-w: 8rem; }
 .t-id { font-weight: 600; color: var(--ink-2); }
 
 .person { display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap; }
@@ -477,8 +507,22 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 }
 .track {
   position: relative; display: block; height: 0.875rem;
-  border: 1px solid var(--rule-strong); border-radius: 2px;
+  border: 1px solid var(--field-edge); border-radius: 2px;
   background: linear-gradient(to right, var(--paper) 0 56.25%, var(--zone-warn) 56.25% 75%, var(--zone-over) 75% 100%);
+}
+/* Time already used fills in with the deep shade of its zone, so the clock
+   reads as a gauge: sage while there is time, amber near the end, red once late.
+   The fill carries the whole track's bands, sized to the track, and is clipped
+   to the time used. */
+.track::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: var(--at, 0%);
+  background: linear-gradient(to right, var(--zone-used) 0 56.25%, var(--zone-warn-used) 56.25% 75%, var(--zone-over-used) 75% 100%)
+    left / calc(var(--track-w, 10rem) - 2px) 100% no-repeat;
+}
+/* The deadline: a notch above the track where the window ends. */
+.track::after {
+  content: ''; position: absolute; left: 75%; top: -5px; height: 4px; width: 2px; margin-left: -1px;
+  background: var(--p1);
 }
 .track-mark {
   position: absolute; top: -4px; bottom: -4px; left: var(--at, 0%);
@@ -562,7 +606,7 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 
 .bulk {
   display: flex; align-items: center; flex-wrap: wrap; gap: 0.625rem;
-  padding: 0.75rem var(--inset); background: var(--green-wash);
+  padding: 0.75rem var(--inset); background: var(--head);
   border-bottom: 1px solid var(--rule); border-radius: var(--r-lg) var(--r-lg) 0 0;
 }
 .bulk-label { font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem; }
@@ -585,7 +629,7 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 /* ── 13. Lists ──────────────────────────────────────────────────── */
 .rows > li, .rows > .row { border-top: 1px solid var(--rule); }
 .row-link { display: block; padding: 0.8125rem var(--inset); color: var(--ink); text-decoration: none; transition: background-color 120ms; }
-.row-link:hover { background: #f7fbf9; color: var(--ink); }
+.row-link:hover { background: var(--head); color: var(--ink); }
 .row-link:hover .row-title { color: var(--green); text-decoration: underline; }
 .row-title { display: block; font-weight: 700; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-meta { display: block; font-size: var(--fs-sm); color: var(--ink-3); }
@@ -759,24 +803,25 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
 /* ── 19. Sign-in ────────────────────────────────────────────────── */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .auth-side {
-  background: var(--room); color: var(--room-ink);
+  background: var(--theatre); color: #fff;
   padding: clamp(2rem, 3.5vw, 3.5rem) clamp(2rem, 5.5vw, 6.5rem); display: flex; flex-direction: column;
 }
-.auth-side .brand { font-size: 1.5rem; gap: 0.875rem; }
+.auth-side .brand, .auth-side .brand:hover { font-size: 1.5rem; gap: 0.875rem; color: #fff; }
 .auth-side .mark { width: 2.5rem; height: 2.5rem; }
 .auth-pitch { margin: auto 0; max-width: 42rem; padding: 3rem 0; }
 .auth-pitch h1 { font-size: clamp(2.5rem, 3.3vw, 3.75rem); line-height: 1.06; font-weight: 700; letter-spacing: -0.028em; }
-.auth-pitch p { margin-top: 1.25rem; font-size: 1.3125rem; line-height: 1.45; color: var(--room-ink-2); max-width: 44ch; text-wrap: pretty; }
-.auth-sample { margin-top: 3rem; background: var(--paper); border: 1px solid var(--room-edge); border-radius: var(--r-lg); }
+.auth-pitch p { margin-top: 1.25rem; font-size: 1.3125rem; line-height: 1.45; color: var(--theatre-ink-2); max-width: 44ch; text-wrap: pretty; }
+.auth-sample { margin-top: 3rem; background: var(--paper); color: var(--ink); border: 1px solid var(--theatre-edge); border-radius: var(--r-lg); }
 .auth-sample-row {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 1.125rem;
   padding: 1.0625rem 1.5rem; border-top: 1px solid var(--rule); color: var(--ink);
 }
 .auth-sample-row:first-of-type { border-top: 0; }
 .auth-sample-row .row-title { font-size: var(--fs-md); }
-.auth-sample .clock { --track-w: 9rem; }
+/* A fixed label column so the three tracks line up. */
+.auth-sample .clock { --track-w: 9rem; grid-template-columns: var(--track-w) 6.75rem; }
 .auth-sample-cap { padding: 0.75rem 1.5rem; border-top: 1px solid var(--rule); font-size: var(--fs-sm); color: var(--ink-3); }
-.auth-foot { font-size: var(--fs-sm); color: var(--room-ink-2); }
+.auth-foot { font-size: var(--fs-sm); color: var(--theatre-ink-2); }
 
 .auth-main { display: grid; place-items: center; padding: 2.5rem clamp(1.5rem, 4vw, 4rem); background: var(--paper); }
 .auth-form { width: 100%; max-width: 28rem; }
@@ -820,15 +865,26 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
 .tree .tree-n { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .tree .tree-kids { margin: 0 0 0.375rem 1rem; padding-left: 0.75rem; border-left: 1px solid var(--rule); }
 .tree .tree-leaf { display: flex; justify-content: space-between; gap: 1rem; padding: 0.1875rem 0; color: var(--ink-2); }
+/* A compact secondary table: one step down in size so a name never breaks. */
+.team-table { font-size: var(--fs-sm); }
+.team-table th { font-size: var(--fs-xs); }
 .team-table td, .team-table th { padding-top: 0.6875rem; padding-bottom: 0.6875rem; }
+.team-table .load-name { white-space: nowrap; }
+.team-table .load-late { display: block; margin-left: 0; font-size: var(--fs-xs); }
+/* Seven statuses in two columns keep the middle of the chart panel level with its neighbours. */
+.status-key { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.625rem 1.75rem; }
+/* Guidance that sits beside the work, not on it: text on the ground, no box. */
+.aside-plain { padding: 0.25rem 0.25rem 0; }
 .team-table td:not(:first-child):not(:last-child), .team-table th:not(:first-child):not(:last-child) { padding-left: 0.5rem; padding-right: 0.5rem; }
 
 /* ── 20. Motion ─────────────────────────────────────────────────── */
 /* One authored moment: on load each clock's marker travels from the start of
    its window to where the ticket stands. Everything else is state feedback. */
 @keyframes travel { from { left: 0%; } }
+@keyframes fill { from { width: 0%; } }
 @media (prefers-reduced-motion: no-preference) {
   .track-mark { animation: travel 900ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  .track::before { animation: fill 900ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
   .meter i { animation: grow 700ms var(--ease-out) both; transform-origin: left; }
   .menu-panel { animation: drop 160ms var(--ease-out); transform-origin: top right; }
 }
@@ -850,11 +906,11 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
   .nav {
     display: none; position: absolute; left: 0; right: 0; top: 100%;
     flex-direction: column; align-items: stretch; gap: 0.125rem;
-    padding: 0.5rem var(--gutter) 0.875rem; background: var(--room);
-    border-bottom: 1px solid var(--room-edge); box-shadow: 0 12px 20px -12px rgb(15 33 26 / 0.3);
+    padding: 0.5rem var(--gutter) 0.875rem; background: var(--theatre);
+    border-bottom: 1px solid var(--theatre-edge); box-shadow: 0 12px 20px -12px rgb(15 33 26 / 0.3);
   }
   .band[data-nav-open] .nav { display: flex; }
-  .nav-link { height: 2.75rem; }
+  .nav-link { height: 2.75rem; border-radius: var(--r); }
   .nav-count { margin-left: auto; }
   .hide-md { display: none !important; }
   .split { grid-template-columns: minmax(0, 1fr); }

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load ui_extras %}
-{% block title %}{% if object %}Edit User{% else %}Add User{% endif %}{% endblock %}
+{% block title %}{% if object %}Edit user{% else %}Add user{% endif %}{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 
 {% block body %}
@@ -13,13 +13,13 @@
 
 <div class="page-head">
   <div>
-    <h1>{% if object %}Edit User{% else %}Add New User{% endif %}</h1>
+    <h1>{% if object %}Edit user{% else %}Add a user{% endif %}</h1>
     <p class="lede">{% if object %}{{ object.email }}{% else %}Create an account and choose what this person can do.{% endif %}</p>
   </div>
 </div>
 
 <section class="panel" aria-labelledby="user-form-title">
-  <div class="panel-head"><h2 id="user-form-title">User Details</h2></div>
+  <div class="panel-head"><h2 id="user-form-title">User details</h2></div>
   <div class="panel-body">
     <form method="POST" class="form">
       {% csrf_token %}
@@ -39,7 +39,7 @@
 
       <div class="form-foot">
         <a class="btn btn-secondary" href="{% if object %}{% url 'profile' object.id %}{% else %}{% url 'user_list' %}{% endif %}">Cancel</a>
-        <button type="submit" class="btn btn-primary">{% if object %}Save Changes{% else %}Create User{% endif %}</button>
+        <button type="submit" class="btn btn-primary">{% if object %}Save changes{% else %}Create user{% endif %}</button>
       </div>
     </form>
   </div>

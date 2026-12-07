@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load ui_extras %}
-{% block title %}New Category{% endblock %}
+{% block title %}New category{% endblock %}
 {% block page_class %}page-narrow{% endblock %}
 
 {% block body %}
@@ -9,7 +9,7 @@
 
 <div class="page-head">
   <div>
-    <h1>New Category</h1>
+    <h1>New category</h1>
     <p class="lede">Create a new ticket category.</p>
   </div>
 </div>
@@ -27,7 +27,7 @@
       {% endfor %}
       <div class="form-foot">
         <a class="btn btn-secondary" href="{% url 'category_list' %}">Cancel</a>
-        <button type="submit" class="btn btn-primary">Create Category</button>
+        <button type="submit" class="btn btn-primary">Create category</button>
       </div>
     </form>
   </div>

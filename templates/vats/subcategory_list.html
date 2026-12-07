@@ -12,7 +12,7 @@
     <p class="lede">Subcategories</p>
   </div>
   <div class="page-actions">
-    <a class="btn btn-primary" href="{% url 'subcategory_create' category.id %}">{% icon 'plus' %}Add Subcategory</a>
+    <a class="btn btn-primary" href="{% url 'subcategory_create' category.id %}">{% icon 'plus' %}Add subcategory</a>
   </div>
 </div>
 
@@ -21,7 +21,7 @@
   <div class="table-wrap">
     <table class="table">
       <thead>
-        <tr><th>Subcategory Name</th><th>Details</th><th class="col-end"><span class="visually-hidden">Actions</span></th></tr>
+        <tr><th>Subcategory name</th><th>Details</th><th class="col-end"><span class="visually-hidden">Actions</span></th></tr>
       </thead>
       <tbody>
         {% for sub in subcategories %}
@@ -41,7 +41,7 @@
   <div class="empty">
     <h3>No subcategories yet</h3>
     <p>Subcategories narrow a ticket down, such as Laptop &amp; Desktop under Hardware.</p>
-    <a class="btn btn-primary" href="{% url 'subcategory_create' category.id %}">{% icon 'plus' %}Add Subcategory</a>
+    <a class="btn btn-primary" href="{% url 'subcategory_create' category.id %}">{% icon 'plus' %}Add subcategory</a>
   </div>
   {% endif %}
 </section>

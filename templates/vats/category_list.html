@@ -10,7 +10,7 @@
     <p class="lede">Manage ticket categories and subcategories.</p>
   </div>
   <div class="page-actions">
-    <a class="btn btn-primary" href="{% url 'category_create' %}">{% icon 'plus' %}Add Category</a>
+    <a class="btn btn-primary" href="{% url 'category_create' %}">{% icon 'plus' %}Add category</a>
   </div>
 </div>
 
@@ -20,9 +20,9 @@
     <table class="table">
       <thead>
         <tr>
-          <th>Category Name</th>
+          <th>Category name</th>
           <th>Subcategories</th>
-          <th>Total Tickets</th>
+          <th>Total tickets</th>
           <th class="col-end"><span class="visually-hidden">Actions</span></th>
         </tr>
       </thead>
@@ -34,7 +34,7 @@
           <td>{{ category.ticket_set.count }} tickets</td>
           <td class="col-end col-tight">
             <span class="row-actions">
-              <a class="btn btn-secondary btn-sm" href="{% url 'subcategory_create' category.id %}">{% icon 'plus' 'i-sm' %}Sub</a>
+              <a class="btn btn-secondary btn-sm" href="{% url 'subcategory_create' category.id %}">{% icon 'plus' 'i-sm' %}Subcategory</a>
               <a class="btn btn-danger btn-sm" href="{% url 'category_delete' category.id %}"
                  data-confirm="Delete category {{ category.name }}? Its {{ category.ticket_set.count }} tickets and its subcategories are deleted with it.">Delete</a>
             </span>
@@ -48,7 +48,7 @@
   <div class="empty">
     <h3>No categories yet</h3>
     <p>Categories are what people pick from when they raise a ticket, such as Hardware or Network.</p>
-    <a class="btn btn-primary" href="{% url 'category_create' %}">{% icon 'plus' %}Add Category</a>
+    <a class="btn btn-primary" href="{% url 'category_create' %}">{% icon 'plus' %}Add category</a>
   </div>
   {% endif %}
 </section>

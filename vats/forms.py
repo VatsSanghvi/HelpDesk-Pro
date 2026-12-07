@@ -25,6 +25,7 @@ class TicketForm(forms.ModelForm):
     class Meta:
         model = Ticket
         fields = ("category", "subcategory", "detail", "title","problem_descp")
+        labels = {'problem_descp': 'Problem description'}
         
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -75,6 +76,7 @@ class TicketUpdateForm(forms.ModelForm):
     class Meta:
         model = Ticket
         fields = ("category","subcategory", "detail", "title","problem_descp","created_by","status","assigned_to","priority")
+        labels = {'problem_descp': 'Problem description', 'created_by': 'Raised by', 'assigned_to': 'Assigned to'}
     
     def __init__(self, *args, **kwargs):
         super(TicketUpdateForm,self).__init__(*args, **kwargs)

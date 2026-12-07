@@ -18,7 +18,7 @@
   <section class="panel" aria-labelledby="mine-title">
     <div class="panel-head">
       <h2 id="mine-title">Your open tickets</h2>
-      <a class="panel-link" href="{% url 'ticket_list' %}">All My Tickets {% icon 'arrow-right' 'i-sm' %}</a>
+      <a class="panel-link" href="{% url 'ticket_list' %}">All my tickets {% icon 'arrow-right' 'i-sm' %}</a>
     </div>
     {% if my_open %}
     <ul class="rows">
@@ -51,22 +51,20 @@
     <div class="empty">
       <h3>Nothing open right now</h3>
       <p>When you raise a ticket it appears here, with each step it has reached.</p>
-      <a class="btn btn-primary" href="{% url 'ticket_create' %}">{% icon 'plus' %}Raise New Ticket</a>
+      <a class="btn btn-primary" href="{% url 'ticket_create' %}">{% icon 'plus' %}Raise a ticket</a>
     </div>
     {% endif %}
   </section>
 
   <aside class="stack">
-    <section class="panel aside-note">
-      <div class="panel-body panel-body-top">
-        <h2>What happens after you raise a ticket</h2>
-        <ol>
-          <li>An admin reviews it, sets its priority and assigns it to a manager.</li>
-          <li>You get an email confirmation and a WhatsApp notification.</li>
-          <li>The manager works on it. Every change of status is sent to you.</li>
-          <li>Once it is completed you can rate how it was handled.</li>
-        </ol>
-      </div>
+    <section class="aside-note aside-plain">
+      <h2>What happens after you raise a ticket</h2>
+      <ol>
+        <li>An admin reviews it, sets its priority and assigns it to a manager.</li>
+        <li>You get an email confirmation and a WhatsApp notification.</li>
+        <li>The manager works on it. Every change of status is sent to you.</li>
+        <li>Once it is completed you can rate how it was handled.</li>
+      </ol>
     </section>
 
     {% if my_closed %}
@@ -95,11 +93,11 @@
       <div class="panel-head">
         <h2 id="board-title">Open tickets</h2>
         <span class="panel-note">Most urgent first</span>
-        <a class="panel-link" href="{% url 'ticket_list' %}">{% if request.user.role == "Admin" %}All Tickets{% else %}All Assigned{% endif %} {% icon 'arrow-right' 'i-sm' %}</a>
+        <a class="panel-link" href="{% url 'ticket_list' %}">{% if request.user.role == "Admin" %}All tickets{% else %}All assigned{% endif %} {% icon 'arrow-right' 'i-sm' %}</a>
       </div>
       {% if board %}
       <div class="table-wrap">
-        <table class="table table-stack">
+        <table class="table table-stack table-board">
           <thead>
             <tr>
               <th>Priority</th>
@@ -114,7 +112,7 @@
               <td class="col-tight c-prio">{% include 'partials/priority.html' with priority=ticket.priority %}</td>
               <td class="c-main">
                 <a class="t-title" href="{% url 'ticket_detail' ticket.id %}">{{ ticket.title }}</a>
-                <span class="t-meta">{{ ticket.number }} · {{ ticket.category|default:"No category yet" }} · {{ ticket.status }}</span>
+                <span class="t-meta t-meta-clip">{{ ticket.number }} · {{ ticket.category|default:"No category yet" }} · {{ ticket.status }}</span>
               </td>
               {% if request.user.role == "Admin" %}
               <td class="c-person hide-sm nowrap">{{ ticket.assigned_to|display_name|default:"Unassigned" }}</td>
@@ -204,7 +202,7 @@
         {% endfor %}
       </ul>
       <div class="panel-foot">
-        <a class="btn btn-secondary btn-block" href="{% url 'my_tickets' %}">My Open Tickets</a>
+        <a class="btn btn-secondary btn-block" href="{% url 'my_tickets' %}">My open tickets</a>
       </div>
     </section>
     {% endif %}
@@ -250,7 +248,7 @@
     <div class="panel-body"><div class="bars" id="priority-bars"><p class="muted">Loading…</p></div></div>
     <div class="panel-head" style="border-top: 1px solid var(--rule);"><h2>Tickets by status</h2></div>
     <div class="panel-body">
-      <ul class="sla-key">
+      <ul class="sla-key status-key">
         {% for row in statuses %}
         <li><a href="{% url 'ticket_list_status' row.status %}" style="text-decoration: none;">{% include 'partials/status.html' with status=row.status %}</a><span class="stage-n" style="font-size: inherit;">{{ row.count }}</span></li>
         {% endfor %}

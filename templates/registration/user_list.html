@@ -9,7 +9,7 @@
     <h1>Users{% if role %}<span class="muted"> / {{ role }}s</span>{% endif %}</h1>
   </div>
   <div class="page-actions">
-    <a class="btn btn-primary" href="{% url 'user_create' %}">{% icon 'user-plus' %}Add User</a>
+    <a class="btn btn-primary" href="{% url 'user_create' %}">{% icon 'user-plus' %}Add user</a>
   </div>
 </div>
 
@@ -57,7 +57,7 @@
   <div class="empty">
     <h3>No users found</h3>
     <p>{% if role %}Nobody has the {{ role }} role yet.{% else %}Add the people who will raise and handle tickets.{% endif %}</p>
-    <a class="btn btn-primary" href="{% url 'user_create' %}">{% icon 'user-plus' %}Add User</a>
+    <a class="btn btn-primary" href="{% url 'user_create' %}">{% icon 'user-plus' %}Add user</a>
   </div>
   {% endif %}
 </section>
