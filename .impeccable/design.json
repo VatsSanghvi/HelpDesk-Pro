@@ -658,7 +658,7 @@
       "Do switch on fixed-width figures for any new column or counter where numbers line up.",
       "Do give every hover explanation a keyboard-focus equivalent, and honour reduced motion.",
       "Do keep assets self-hosted: the font, Chart.js and the icon sprite ship with the app, which makes no outside requests.",
-      "Do keep the role names Admin, Manager and Viewer and the existing labels as written."
+      "Do keep the role names (Admin, Manager, Viewer) and the status names (Pending, In Progress, Completed and the rest) capitalised, because they are names. Write every other label, button and heading in sentence case, and keep one name for an action through its flow: \"Raise a ticket\", then \"Raise ticket\", then \"Ticket raised.\""
     ],
     "donts": [
       "Don't build a dark sidebar, a row of separate white KPI cards, or coloured icon tiles. The owner rejected the stock admin template look.",

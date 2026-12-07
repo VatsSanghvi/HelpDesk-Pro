@@ -267,7 +267,7 @@ The triage scale. These three hues carry urgency and are not available for decor
 ### Named Rules
 **The Tabular Where It Lines Up Rule.** Fixed-width figures are switched on only where numbers align or change in place: tables, figures, clocks, ticket numbers, counts, pagers, timestamps. Running text keeps proportional figures.
 
-**The Sentence Head Rule.** Headings say what is true ("2 tickets are past their SLA deadline"), in sentence case. Nothing is set in capitals.
+**The Sentence Head Rule.** Headings say what is true ("2 tickets are past their SLA deadline"), in sentence case, and so do buttons, field labels and menu items ("Raise a ticket", "Email address", "Sign out"). Only names keep capitals: roles, statuses and SLA. Nothing is set in all capitals.
 
 ## Layout
 
@@ -368,7 +368,7 @@ Alerts are one bordered row: icon, message in 600, dismiss button. Success is gr
 - **Do** switch on fixed-width figures for any new column or counter where numbers line up.
 - **Do** give every hover explanation a keyboard-focus equivalent, and honour reduced motion.
 - **Do** keep assets self-hosted: the font, Chart.js and the icon sprite ship with the app, which makes no outside requests.
-- **Do** keep the role names Admin, Manager and Viewer and the existing labels as written.
+- **Do** keep the role names (Admin, Manager, Viewer) and the status names (Pending, In Progress, Completed and the rest) capitalised, because they are names. Write every other label, button and heading in sentence case, and keep one name for an action through its flow: "Raise a ticket", then "Raise ticket", then "Ticket raised."
 
 ### Don't:
 - **Don't** build a dark sidebar, a row of separate white KPI cards, or coloured icon tiles. The owner rejected the stock admin template look.
