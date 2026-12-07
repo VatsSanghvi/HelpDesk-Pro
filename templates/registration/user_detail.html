@@ -16,27 +16,27 @@
       <h1>{{ user_details|display_name }}</h1>
       <div class="ticket-meta" style="margin-top: 0.375rem;">
         <span class="role-tag role-{{ user_details.role|lower }}">{{ user_details.role }}</span>
-        {% if user_details.is_active %}<span class="state-on">Active Account</span>{% else %}<span class="state-off">Inactive</span>{% endif %}
+        {% if user_details.is_active %}<span class="state-on">Active account</span>{% else %}<span class="state-off">Inactive</span>{% endif %}
       </div>
     </div>
   </div>
   <div class="page-actions">
     <a class="btn btn-secondary" href="{% url 'profile_update' user_details.id %}">{% icon 'pencil' %}Edit</a>
     {% if user_details == request.user %}
-    <a class="btn btn-secondary" href="{% url 'password_change' %}">{% icon 'key-round' %}Change Password</a>
+    <a class="btn btn-secondary" href="{% url 'password_change' %}">{% icon 'key-round' %}Change password</a>
     {% endif %}
   </div>
 </div>
 
 <section class="panel" aria-labelledby="account-title">
-  <div class="panel-head"><h2 id="account-title">Account Details</h2></div>
+  <div class="panel-head"><h2 id="account-title">Account details</h2></div>
   <div class="panel-body">
     <dl class="facts">
-      <dt>Full Name</dt><dd>{{ user_details|display_name }}</dd>
+      <dt>Full name</dt><dd>{{ user_details|display_name }}</dd>
       <dt>Email</dt><dd>{{ user_details.email }}</dd>
-      <dt>Phone Number</dt><dd>{% if user_details.phone_number %}{{ user_details.phone_number }}{% else %}<span class="muted">Not provided</span>{% endif %}</dd>
+      <dt>Phone number</dt><dd>{% if user_details.phone_number %}{{ user_details.phone_number }}{% else %}<span class="muted">Not provided</span>{% endif %}</dd>
       <dt>Role</dt><dd>{{ user_details.role }}</dd>
-      <dt>Date Joined</dt><dd>{{ user_details.date_joined|date:"d M Y" }}</dd>
+      <dt>Date joined</dt><dd>{{ user_details.date_joined|date:"d M Y" }}</dd>
     </dl>
   </div>
 </section>

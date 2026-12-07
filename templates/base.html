@@ -35,7 +35,7 @@
 
     <div class="band-actions">
       {% if request.user.role == "Viewer" %}
-      <a class="btn btn-primary" href="{% url 'ticket_create' %}" aria-label="Raise New Ticket">{% icon 'plus' %}<span class="hide-sm" aria-hidden="true">Raise New Ticket</span></a>
+      <a class="btn btn-primary" href="{% url 'ticket_create' %}" aria-label="Raise a ticket">{% icon 'plus' %}<span class="hide-sm" aria-hidden="true">Raise a ticket</span></a>
       {% endif %}
 
       {# Real notifications, created from ticket events. An empty bell means nothing has happened. #}
@@ -75,11 +75,11 @@
           <span class="visually-hidden">Account menu</span>
         </button>
         <div class="menu-panel" id="user-panel" hidden>
-          <a class="menu-item" href="{% url 'profile' request.user.id %}">{% icon 'user' %}My Profile</a>
-          <a class="menu-item" href="{% url 'password_change' %}">{% icon 'key-round' %}Change Password</a>
+          <a class="menu-item" href="{% url 'profile' request.user.id %}">{% icon 'user' %}My profile</a>
+          <a class="menu-item" href="{% url 'password_change' %}">{% icon 'key-round' %}Change password</a>
           <form class="menu-sep" method="POST" action="{% url 'logout' %}">
             {% csrf_token %}
-            <button type="submit" class="menu-item">{% icon 'log-out' %}Logout</button>
+            <button type="submit" class="menu-item">{% icon 'log-out' %}Sign out</button>
           </form>
         </div>
       </div>

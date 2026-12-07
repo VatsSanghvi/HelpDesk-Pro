@@ -45,7 +45,7 @@
 
     {% if request.user.role == "Viewer" and ticket.created_by == request.user %}
       {% if ticket.status != "Completed" and ticket.status != "Cancelled" and ticket.status != "Rejected" %}
-        <a class="btn btn-danger" href="{% url 'ticket_cancel' ticket.id %}" data-confirm="Cancel {{ ticket.number }}? The IT team will stop working on it.">Cancel Ticket</a>
+        <a class="btn btn-danger" href="{% url 'ticket_cancel' ticket.id %}" data-confirm="Cancel {{ ticket.number }}? The IT team will stop working on it.">Cancel ticket</a>
       {% endif %}
     {% endif %}
   </div>
@@ -78,7 +78,7 @@
 
     {% if request.user.role == "Viewer" and ticket.created_by == request.user and ticket.status == "Completed" %}
     <section class="panel" aria-labelledby="rate-title">
-      <div class="panel-head"><h2 id="rate-title">Rate Your Support Experience</h2></div>
+      <div class="panel-head"><h2 id="rate-title">Rate how this was handled</h2></div>
       <div class="panel-body">
         {% if ticket.csat_rating %}
           <span class="stars" role="img" aria-label="{{ ticket.csat_rating }} out of 5">
@@ -103,7 +103,7 @@
               <textarea name="csat_feedback" id="csat-feedback" rows="2" style="height: 4.5rem;"></textarea>
             </div>
             <div class="form-foot" style="justify-content: flex-start;">
-              <button type="submit" class="btn btn-primary">Submit Rating</button>
+              <button type="submit" class="btn btn-primary">Send rating</button>
             </div>
           </form>
         {% endif %}
@@ -116,11 +116,11 @@
       <div class="panel-body">
         <form method="POST" class="composer">
           {% csrf_token %}
-          <label class="visually-hidden" for="work-note">Add Work Note</label>
+          <label class="visually-hidden" for="work-note">Add a work note</label>
           <textarea name="work_note" id="work-note" rows="3" required
                     placeholder="Add a note, comment, or update about this ticket"></textarea>
           <div class="composer-foot">
-            <button type="submit" class="btn btn-primary">{% icon 'send' %}Post Note</button>
+            <button type="submit" class="btn btn-primary">{% icon 'send' %}Post note</button>
           </div>
         </form>
 
@@ -173,31 +173,31 @@
 
   <aside class="stack">
     <section class="panel" aria-labelledby="details-title">
-      <div class="panel-head"><h2 id="details-title">Ticket Details</h2></div>
+      <div class="panel-head"><h2 id="details-title">Details</h2></div>
       <div class="panel-body">
         <dl class="facts">
           <dt>Category</dt><dd>{% if ticket.category %}{{ ticket.category }}{% else %}<span class="muted">Not set yet</span>{% endif %}</dd>
           <dt>Subcategory</dt><dd>{% if ticket.subcategory %}{{ ticket.subcategory }}{% else %}<span class="muted">Not set yet</span>{% endif %}</dd>
           {% if ticket.detail %}<dt>Detail</dt><dd>{{ ticket.detail }}</dd>{% endif %}
           {% if request.user.role != "Viewer" %}
-          <dt>Created By</dt>
+          <dt>Raised by</dt>
           <dd>{{ ticket.created_by|display_name }}<span class="sub">{{ ticket.created_by.email }}{% if ticket.source == "Email" %} · raised by email{% endif %}</span></dd>
           {% endif %}
-          <dt>Assigned To</dt>
+          <dt>Assigned to</dt>
           <dd>{% if ticket.assigned_to %}{{ ticket.assigned_to|display_name }}{% else %}<span class="muted">Unassigned</span>{% endif %}</dd>
-          <dt>Ticket Time</dt><dd>{{ ticket.get_created_at|date:"d M Y, H:i" }}<span class="sub">when it was raised</span></dd>
-          {% if ticket.assigned_at %}<dt>Assigned At</dt><dd>{{ ticket.get_assigned_at|date:"d M Y, H:i" }}</dd>{% endif %}
-          {% if ticket.first_response_at %}<dt>Start Time</dt><dd>{{ ticket.get_started_at|date:"d M Y, H:i" }}<span class="sub">when work began</span></dd>{% endif %}
-          <dt>Last Updated</dt><dd>{{ ticket.get_updated_at|date:"d M Y, H:i" }}</dd>
+          <dt>Raised at</dt><dd>{{ ticket.get_created_at|date:"d M Y, H:i" }}</dd>
+          {% if ticket.assigned_at %}<dt>Assigned at</dt><dd>{{ ticket.get_assigned_at|date:"d M Y, H:i" }}</dd>{% endif %}
+          {% if ticket.first_response_at %}<dt>Work started</dt><dd>{{ ticket.get_started_at|date:"d M Y, H:i" }}</dd>{% endif %}
+          <dt>Last updated</dt><dd>{{ ticket.get_updated_at|date:"d M Y, H:i" }}</dd>
           {% if ticket.due_by %}
-          <dt>SLA Due By</dt>
+          <dt>SLA due</dt>
           <dd>{{ ticket.get_due_by|date:"d M Y, H:i" }}{% if ticket.is_sla_breached %}<span class="sub" style="color: var(--p1); font-weight: 700;">Breached</span>{% endif %}</dd>
           {% endif %}
           {% if ticket.turnaround_text %}
-          <dt>Turnaround Time</dt><dd>{{ ticket.turnaround_text }}<span class="sub">working time from assignment to completion</span></dd>
+          <dt>Turnaround</dt><dd>{{ ticket.turnaround_text }}<span class="sub">working time from assignment to completion</span></dd>
           {% endif %}
           {% if ticket.csat_rating and request.user.role != "Viewer" %}
-          <dt>CSAT Rating</dt>
+          <dt>Rating</dt>
           <dd>
             <span class="stars" role="img" aria-label="{{ ticket.csat_rating }} out of 5">
               {% for i in "12345" %}{% if forloop.counter <= ticket.csat_rating %}{% icon 'star' 'is-on' %}{% else %}{% icon 'star' %}{% endif %}{% endfor %}

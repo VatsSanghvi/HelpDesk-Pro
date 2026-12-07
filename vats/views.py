@@ -61,7 +61,7 @@ def ticket_create(request):
                     kind="Assigned", ticket=ticket, actor=request.user,
                 )
             
-            messages.success(request, 'Your ticket has been created successfully.')
+            messages.success(request, 'Ticket raised. You will get an email each time its status changes.')
             
             send_ticket_mail(ticket, [request.user], 'New Ticket Generated',
                              'Your ticket has been created. An admin will review it and assign it.')
@@ -210,11 +210,11 @@ def my_tickets(request):
 
     if request.user.role == "Admin":
         tickets = Ticket.objects.filter(status='Pending')
-        title = 'My Tickets — Pending My Approval'
+        title = 'Waiting for your approval'
     else:
         tickets = role_scoped_tickets(request.user).exclude(status__in=closed_statuses)
-        title = ('My Tickets — Still Open' if request.user.role == "Viewer"
-                 else 'My Tickets — Open & Assigned to Me')
+        title = ('Your open tickets' if request.user.role == "Viewer"
+                 else 'Open and assigned to you')
 
     return render(
         request, 'vats/ticket_list.html',
@@ -276,7 +276,7 @@ def ticket_bulk_action(request):
         messages.success(request, f'{count} ticket(s) marked Completed.')
 
     else:
-        messages.warning(request, 'No valid bulk action was performed.')
+        messages.warning(request, 'Nothing changed. Tick at least one ticket and choose an action.')
 
     return redirect(next_view)
 
@@ -375,7 +375,7 @@ def ticket_approve(request, id):
 #     # context = {}
 #     # context['form'] = form
 #     # context['update_type'] = "Reject"
-#     messages.success(request, 'Ticket rejected successfully.')
+#     messages.success(request, 'Ticket rejected. The person who raised it has been told.')
             
 #     # html_message = render_to_string('vats/email_template.html')
 #     message = EmailMessage('Your tickit has been rejected due to lack of information. Kindly provide more information in detail if your problem is still not', request.user.email, ticket.created_by)
@@ -397,7 +397,7 @@ def ticket_reject(request,id):
     )
     send_ticket_mail(ticket, [ticket.created_by], 'Your ticket was rejected',
                      'An admin reviewed your ticket and rejected it. Raise a new one with more detail if you still need help.')
-    messages.success(request, 'Ticket rejected successfully.')
+    messages.success(request, 'Ticket rejected. The person who raised it has been told.')
         
     return redirect("ticket_detail",id)
 
@@ -406,7 +406,7 @@ def ticket_reject(request,id):
 def status_change_email_function(request,id):
     ticket = Ticket.objects.get(id=id)
     ticket.save()
-    messages.success(request, 'Your ticket status has changed successfully.')
+    messages.success(request, 'Ticket status updated.')
 
     # Shared path for Scoping / In Progress / Completed, so the requester gets
     # told about every move without duplicating this in three views.
@@ -613,7 +613,7 @@ def ticket_rate(request, id):
             ticket.save()
             messages.success(request, 'Thanks for rating your support experience!')
         else:
-            messages.warning(request, 'Please select a rating between 1 and 5.')
+            messages.warning(request, 'Choose a rating from 1 to 5, then send it again.')
 
     return redirect('ticket_detail', id)
 
@@ -664,7 +664,7 @@ def category_create(request):
         form = CategoryForm(request.POST)
         if form.is_valid():
             form.save()                     
-            messages.success(request, 'Your Category has been created successfully.')
+            messages.success(request, 'Category created.')
             return redirect('category_list')
 
     context['form'] = form
@@ -697,7 +697,7 @@ def subcategory_create(request, id):
         form = SubcategoryForm(request.POST)
         if form.is_valid():
             form.save()                     
-            messages.success(request, 'Your Subcategory has been created successfully.')
+            messages.success(request, 'Subcategory created.')
             return redirect('subcategory_list', id)
 
     context['form'] = form

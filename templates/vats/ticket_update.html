@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% load ui_extras %}
-{% block title %}{{ update_type }} Ticket{% endblock %}
+{% block title %}{% if update_type == "Assign" %}Approve ticket{% else %}Update ticket{% endif %}{% endblock %}
 {% block page_class %}page-mid{% endblock %}
 
 {% block body %}
@@ -9,7 +9,7 @@
 
 <div class="page-head">
   <div>
-    <h1>{% if update_type == "Assign" %}Approve &amp; Assign Ticket{% else %}Update Ticket{% endif %}</h1>
+    <h1>{% if update_type == "Assign" %}Approve and assign{% else %}Update ticket{% endif %}</h1>
     <p class="lede">{{ form.instance.number }} · {{ form.instance.title }}</p>
   </div>
 </div>
@@ -17,7 +17,7 @@
 <div class="cols cols-even">
   <section class="panel" aria-labelledby="update-title">
     <div class="panel-head">
-      <h2 id="update-title">{% if update_type == "Assign" %}Set Category, Priority &amp; Assignee{% else %}Update Fields{% endif %}</h2>
+      <h2 id="update-title">{% if update_type == "Assign" %}Set category, priority and assignee{% else %}Update fields{% endif %}</h2>
     </div>
     <div class="panel-body">
       <form method="POST" class="form"{% if update_type == "Assign" %} data-subcategory-url="{% url 'ajax_load_subcategories' %}" data-detail-url="{% url 'ajax_load_details' %}"{% endif %}>
@@ -38,7 +38,7 @@
         <div class="form-foot">
           <a class="btn btn-secondary" href="{% url 'ticket_detail' form.instance.id %}">Cancel</a>
           <button type="submit" class="btn btn-primary">
-            {% if update_type == "Assign" %}Approve &amp; Assign{% else %}Save Changes{% endif %}
+            {% if update_type == "Assign" %}Approve and assign{% else %}Save changes{% endif %}
           </button>
         </div>
       </form>

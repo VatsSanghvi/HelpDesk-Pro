@@ -18,7 +18,7 @@
   <section class="panel" aria-labelledby="mine-title">
     <div class="panel-head">
       <h2 id="mine-title">Your open tickets</h2>
-      <a class="panel-link" href="{% url 'ticket_list' %}">All My Tickets {% icon 'arrow-right' 'i-sm' %}</a>
+      <a class="panel-link" href="{% url 'ticket_list' %}">All my tickets {% icon 'arrow-right' 'i-sm' %}</a>
     </div>
     {% if my_open %}
     <ul class="rows">
@@ -51,7 +51,7 @@
     <div class="empty">
       <h3>Nothing open right now</h3>
       <p>When you raise a ticket it appears here, with each step it has reached.</p>
-      <a class="btn btn-primary" href="{% url 'ticket_create' %}">{% icon 'plus' %}Raise New Ticket</a>
+      <a class="btn btn-primary" href="{% url 'ticket_create' %}">{% icon 'plus' %}Raise a ticket</a>
     </div>
     {% endif %}
   </section>
@@ -93,7 +93,7 @@
       <div class="panel-head">
         <h2 id="board-title">Open tickets</h2>
         <span class="panel-note">Most urgent first</span>
-        <a class="panel-link" href="{% url 'ticket_list' %}">{% if request.user.role == "Admin" %}All Tickets{% else %}All Assigned{% endif %} {% icon 'arrow-right' 'i-sm' %}</a>
+        <a class="panel-link" href="{% url 'ticket_list' %}">{% if request.user.role == "Admin" %}All tickets{% else %}All assigned{% endif %} {% icon 'arrow-right' 'i-sm' %}</a>
       </div>
       {% if board %}
       <div class="table-wrap">
@@ -202,7 +202,7 @@
         {% endfor %}
       </ul>
       <div class="panel-foot">
-        <a class="btn btn-secondary btn-block" href="{% url 'my_tickets' %}">My Open Tickets</a>
+        <a class="btn btn-secondary btn-block" href="{% url 'my_tickets' %}">My open tickets</a>
       </div>
     </section>
     {% endif %}

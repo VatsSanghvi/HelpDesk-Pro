@@ -20,14 +20,14 @@
   {# The personal queue and the full role-wide table are two views of the same list. #}
   <nav class="segmented" aria-label="Which tickets">
     {% if request.user.role == "Admin" %}
-    <a href="{% url 'ticket_list' %}"{% if not my_view %} aria-current="page"{% endif %}>All Tickets</a>
-    <a href="{% url 'my_tickets' %}"{% if my_view %} aria-current="page"{% endif %}>My Tickets</a>
+    <a href="{% url 'ticket_list' %}"{% if not my_view %} aria-current="page"{% endif %}>All tickets</a>
+    <a href="{% url 'my_tickets' %}"{% if my_view %} aria-current="page"{% endif %}>My tickets</a>
     {% elif request.user.role == "Manager" %}
-    <a href="{% url 'ticket_list' %}"{% if not my_view %} aria-current="page"{% endif %}>All Assigned</a>
-    <a href="{% url 'my_tickets' %}"{% if my_view %} aria-current="page"{% endif %}>My Open Tickets</a>
+    <a href="{% url 'ticket_list' %}"{% if not my_view %} aria-current="page"{% endif %}>All assigned</a>
+    <a href="{% url 'my_tickets' %}"{% if my_view %} aria-current="page"{% endif %}>My open tickets</a>
     {% else %}
-    <a href="{% url 'ticket_list' %}"{% if not my_view %} aria-current="page"{% endif %}>All My Tickets</a>
-    <a href="{% url 'my_tickets' %}"{% if my_view %} aria-current="page"{% endif %}>Open Tickets</a>
+    <a href="{% url 'ticket_list' %}"{% if not my_view %} aria-current="page"{% endif %}>All my tickets</a>
+    <a href="{% url 'my_tickets' %}"{% if my_view %} aria-current="page"{% endif %}>Open tickets</a>
     {% endif %}
   </nav>
 
@@ -85,7 +85,7 @@
             <th class="col-check"><input type="checkbox" data-select-all aria-label="Select all tickets on this page"></th>
             {% endif %}
             <th class="w-prio">Priority</th>
-            <th>Subject &amp; Summary</th>
+            <th>Subject</th>
             <th class="w-status">Status</th>
             <th class="w-person hide-sm">Assignee</th>
             <th class="w-date hide-md">Updated</th>

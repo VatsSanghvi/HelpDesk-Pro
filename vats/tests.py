@@ -183,7 +183,7 @@ class ScreenTests(Fixture):
 
     def test_sign_in_page(self):
         response = self.client.get(reverse("login"))
-        self.assertContains(response, "Sign In")
+        self.assertContains(response, "Sign in")
         self.assertIsNone(OUTSIDE_REQUEST.search(response.content.decode()))
 
     def test_admin_screens(self):
