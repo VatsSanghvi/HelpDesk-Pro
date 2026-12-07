@@ -51,7 +51,7 @@
       },
       "room": {
         "role": "secondary",
-        "displayName": "Theatre Green",
+        "displayName": "Room Green",
         "canonical": "#d5e6dc",
         "tonalRamp": [
           "oklch(15% 0.010 160)",
@@ -247,7 +247,7 @@
       "zone-warn": {
         "role": "tertiary",
         "displayName": "Clock Amber",
-        "canonical": "#ffe394",
+        "canonical": "#ffeab0",
         "tonalRamp": [
           "oklch(15% 0.047 91)",
           "oklch(27% 0.064 91)",
@@ -262,7 +262,7 @@
       "zone-over": {
         "role": "tertiary",
         "displayName": "Clock Red",
-        "canonical": "#f4aaa5",
+        "canonical": "#f9cfcb",
         "tonalRamp": [
           "oklch(15% 0.040 24)",
           "oklch(27% 0.054 24)",
@@ -322,7 +322,7 @@
       "ground": {
         "role": "neutral",
         "displayName": "Ground",
-        "canonical": "#f3f8f5",
+        "canonical": "#edf0ee",
         "tonalRamp": [
           "oklch(15% 0.005 160)",
           "oklch(27% 0.007 160)",
@@ -367,7 +367,7 @@
       "rule": {
         "role": "neutral",
         "displayName": "Hairline",
-        "canonical": "#d3e0d8",
+        "canonical": "#dfe5e1",
         "tonalRamp": [
           "oklch(15% 0.008 159)",
           "oklch(27% 0.011 159)",
@@ -382,7 +382,7 @@
       "rule-strong": {
         "role": "neutral",
         "displayName": "Strong Hairline",
-        "canonical": "#b3c7bb",
+        "canonical": "#c6d0ca",
         "tonalRamp": [
           "oklch(15% 0.012 159)",
           "oklch(27% 0.017 159)",
@@ -397,7 +397,7 @@
       "field-edge": {
         "role": "neutral",
         "displayName": "Field Edge",
-        "canonical": "#78938a",
+        "canonical": "#7d918a",
         "tonalRamp": [
           "oklch(15% 0.015 173)",
           "oklch(27% 0.021 173)",
@@ -605,15 +605,16 @@
   ],
   "narrative": {
     "northStar": "The Triage Board",
-    "overview": "HelpDesk Pro looks like the board in an emergency department, applied to IT tickets. The room is a calm, pale theatre green so that red is unmissable. Priority is a triage category drawn as a numbered square, and every open ticket carries a clock against its SLA. The working surfaces are white chart paper divided by green-grey hairlines; deep green is reserved for the action you take next.\n\nThe system is dense and quiet. One typeface carries every voice. Depth is carried by tone and hairline, and the only things that float are menus and the tooltip. Colour is spent on urgency: red, amber and green belong to the triage scale and the clock zones, and ticket status is deliberately drawn in ink so it never competes with them. Page headings are sentences that state what is late and what is waiting.\n\nThe owner chose this direction and rejected four things by name: looking like a stock admin template (dark sidebar, white KPI cards, coloured icon tiles), being playful, needing training, and resembling Zendesk or Jira. Navigation sits in a top band at the owner's request.",
+    "overview": "HelpDesk Pro looks like the board in an emergency department, applied to IT tickets. A deep theatre-green frame holds a lit, near-neutral board, so that red is unmissable. Priority is a triage category drawn as a numbered square, and every open ticket carries a clock against its SLA. The working surfaces are white chart paper divided by green-grey hairlines; deep green is reserved for the action you take next.\n\nThe system is dense and quiet. One typeface carries every voice. Depth is carried by tone and hairline, and the only things that float are menus and the tooltip. Colour is spent on urgency: red, amber and green belong to the triage scale and the clock zones, and ticket status is deliberately drawn in ink so it never competes with them. Page headings are sentences that state what is late and what is waiting.\n\nThe owner chose this direction and rejected four things by name: looking like a stock admin template (dark sidebar, white KPI cards, coloured icon tiles), being playful, needing training, and resembling Zendesk or Jira. Navigation sits in a top band at the owner's request.",
     "keyCharacteristics": [
-      "A pale green room with white paper surfaces and green-grey hairlines.",
+      "A deep theatre-green frame around a lit, near-neutral board of white paper and green-grey hairlines.",
+      "The current page is a tab cut from the frame, the colour of the page it opens onto.",
       "Priority as a numbered square: 1 High, 2 Moderate, 3 Low, dashed for Untriaged.",
-      "A waiting clock on every open ticket: banded track, ink marker, plain-words label.",
+      "A waiting clock on every open ticket: a banded gauge that fills as time is used, a deadline notch, an ink marker and a plain-words label.",
       "Status in ink only: a pill whose dot fills in quarters.",
       "One typeface, Atkinson Hyperlegible Next, with fixed-width figures wherever numbers line up.",
       "Flat surfaces; one shadow, for things that float.",
-      "One authored motion: each clock's marker travels to its position once on load."
+      "One authored motion: each clock fills and its marker travels to its position once on load."
     ],
     "rules": [
       {

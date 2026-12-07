@@ -5,6 +5,10 @@ colors:
   green: "#0d5a41"
   green-deep: "#0a4634"
   green-wash: "#e2f0e9"
+  theatre: "#0f3d2e"
+  theatre-hi: "#1b4d3b"
+  theatre-edge: "#0a2c21"
+  theatre-ink-2: "#a9cbbb"
   room: "#d5e6dc"
   room-deep: "#bdd5c7"
   room-edge: "#a9c6b6"
@@ -18,19 +22,21 @@ colors:
   p2-wash: "#fff4d1"
   p2-edge: "#edd08a"
   p3: "#22774a"
-  zone-warn: "#ffe394"
-  zone-over: "#f4aaa5"
+  zone-warn: "#ffeab0"
+  zone-over: "#f9cfcb"
+  zone-used: "#b5c8be"
+  zone-warn-used: "#efbb35"
+  zone-over-used: "#df5d55"
   ink: "#0f211a"
   ink-2: "#3a4d44"
   ink-3: "#55675e"
-  ground: "#e9f1ec"
-  head: "#f4f8f6"
-  panel-edge: "#94ad9f"
+  ground: "#edf0ee"
+  head: "#f6f8f7"
+  panel-edge: "#b3c0b9"
   paper: "#ffffff"
-  row-hover: "#f7fbf9"
-  rule: "#d3e0d8"
-  rule-strong: "#b3c7bb"
-  field-edge: "#78938a"
+  rule: "#dfe5e1"
+  rule-strong: "#c6d0ca"
+  field-edge: "#7d918a"
 typography:
   display:
     fontFamily: "'Atkinson Hyperlegible Next', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
@@ -121,17 +127,21 @@ components:
     backgroundColor: "{colors.p1-wash}"
     textColor: "{colors.p1}"
   band:
-    backgroundColor: "{colors.room}"
-    textColor: "{colors.room-ink}"
+    backgroundColor: "{colors.theatre}"
+    textColor: "{colors.paper}"
     height: "4rem"
-  nav-link:
-    textColor: "{colors.room-ink}"
-    rounded: "{rounded.md}"
-    height: "2.5rem"
-    padding: "0 0.9375rem"
-  nav-link-current:
+  band-action:
     backgroundColor: "{colors.paper}"
-    textColor: "{colors.room-ink}"
+    textColor: "{colors.theatre}"
+    rounded: "{rounded.md}"
+  nav-link:
+    textColor: "{colors.theatre-ink-2}"
+    rounded: "8px 8px 0 0"
+    height: "3.25rem"
+    padding: "0 1rem"
+  nav-link-current:
+    backgroundColor: "{colors.ground}"
+    textColor: "{colors.ink}"
   panel:
     backgroundColor: "{colors.paper}"
     textColor: "{colors.ink}"
@@ -185,49 +195,50 @@ components:
 
 **Creative North Star: "The Triage Board"**
 
-HelpDesk Pro looks like the board in an emergency department, applied to IT tickets. The room is a calm, pale theatre green so that red is unmissable. Priority is a triage category drawn as a numbered square, and every open ticket carries a clock against its SLA. The working surfaces are white chart paper divided by green-grey hairlines; deep green is reserved for the action you take next.
+HelpDesk Pro looks like the board in an emergency department, applied to IT tickets. A deep theatre-green frame holds a lit, near-neutral board, so that red is unmissable. Priority is a triage category drawn as a numbered square, and every open ticket carries a clock against its SLA that fills as its time is used. The working surfaces are white chart paper divided by green-grey hairlines; deep green is reserved for the frame and the action you take next.
 
 The system is dense and quiet. One typeface carries every voice. Depth is carried by tone and hairline, and the only things that float are menus and the tooltip. Colour is spent on urgency: red, amber and green belong to the triage scale and the clock zones, and ticket status is deliberately drawn in ink so it never competes with them. Page headings are sentences that state what is late and what is waiting.
 
 The owner chose this direction and rejected four things by name: looking like a stock admin template (dark sidebar, white KPI cards, coloured icon tiles), being playful, needing training, and resembling Zendesk or Jira. Navigation sits in a top band at the owner's request.
 
 **Key Characteristics:**
-- A pale green room with white paper surfaces and green-grey hairlines.
+- A deep theatre-green frame around a lit, near-neutral board of white paper and green-grey hairlines.
+- The current page is a tab cut from the frame, the colour of the page it opens onto.
 - Priority as a numbered square: 1 High, 2 Moderate, 3 Low, dashed for Untriaged.
-- A waiting clock on every open ticket: banded track, ink marker, plain-words label.
+- A waiting clock on every open ticket: a banded gauge that fills as time is used, a deadline notch, an ink marker and a plain-words label.
 - Status in ink only: a pill whose dot fills in quarters.
 - One typeface, Atkinson Hyperlegible Next, with fixed-width figures wherever numbers line up.
 - Flat surfaces; one shadow, for things that float.
-- One authored motion: each clock's marker travels to its position once on load.
+- One authored motion: each clock fills and its marker travels to its position once on load.
 
 ## Colors
 
-A green room built to make red loud: greens and green-greys everywhere, with red, amber and a mid green held back for the triage scale.
+A dark green frame around a lit board, built to make red loud: one deep green for the frame, green-greys for structure, and red, amber and a mid green held back for the triage scale.
 
 ### Primary
 - **Deep Action Green** (`green`): primary buttons, links, the brand mark, focus outlines, the current tab's underline, the current page in the pager, done steps in the lifecycle, workload and category meters. `green-deep` is its hover.
 - **Green Wash** (`green-wash`): the pale reply to an action: hover on secondary and quiet buttons, unread notifications, the bulk-action bar, success alerts, the Completed status pill.
 
 ### Secondary
-- **Theatre Green** (`room`): the top band, the sign-in side panel, the segmented control's trough, count chips and numbered-list bullets. `room-deep` is the count chip inside the band and the text selection; `room-edge` is the band's bottom border and the border of green-washed things; `room-ink` and `room-ink-2` are the text colours on the room.
+- **Theatre Frame** (`theatre`): the top band and the sign-in side panel, and nothing else. It is the darkest surface in the system, so the board below reads as one lit sheet. `theatre-hi` is hover on the frame, `theatre-edge` its bottom border, and `theatre-ink-2` its secondary text (navigation links, the role under a name). Text on the frame is white; the role's main action on the frame is a white button with theatre text.
+- **Room Green** (`room`): the segmented control's trough, count chips, the Manager role tag and numbered-list bullets. `room-deep` is the text selection; `room-edge` is the border of green-washed things; `room-ink` and `room-ink-2` are the text colours on the room.
 
 ### Tertiary
 The triage scale. These three hues carry urgency and are not available for decoration.
 - **Triage Red** (`p1`): the High square, late clock labels, breached and missed verdicts, the alert figure, the unread count, errors, required marks and the danger button. `p1-wash` and `p1-edge` are its alert and danger-hover surface and border.
 - **Triage Amber** (`p2`): the Moderate square and its bar. On white it fails as text, so amber words use **Amber Ink** (`p2-ink`): the "soon" clock label and the warning icon. `p2-wash` and `p2-edge` are the warning alert. Amber also fills the satisfaction stars.
 - **Triage Green** (`p3`): the Low square and its bar, the met-SLA tick, the active-user dot.
-- **Clock Amber** and **Clock Red** (`zone-warn`, `zone-over`): the pale zones of the waiting clock's track. They appear nowhere else.
+- **Clock zones**: `zone-warn` and `zone-over` are the pale amber and red zones of time still ahead on the waiting clock's track; `zone-used`, `zone-warn-used` and `zone-over-used` are the deep sage, amber and red of time already used. They appear nowhere else.
 
 ### Neutral
 - **Board Ink** (`ink`): body text, the clock marker, the status dot, the tooltip background, the Admin role tag.
 - **Ink 2** (`ink-2`) and **Ink 3** (`ink-3`): secondary text and metadata. Ink 3 is the lightest text colour in the system; it is also the dashed outline of anything Untriaged.
-- **Ground** (`ground`): the page, disabled fields, meters, note blocks inside a panel. It is deep enough that a white panel reads as a separate sheet.
-- **Head** (`head`): the strip behind every panel heading and table column head, a half step between paper and ground.
-- **Chart Paper** (`paper`): panels, fields, menus, the current navigation item.
-- **Row Hover** (`row-hover`): the tint a table row or list row takes under the pointer.
+- **Ground** (`ground`): the page, the current navigation tab, disabled fields, meters, note blocks inside a panel. A near-neutral green-grey, deep enough that a white panel reads as a separate sheet.
+- **Head** (`head`): a half step between paper and ground: the row hover tint and the bulk-action bar.
+- **Chart Paper** (`paper`): panels, panel heads, table column heads, fields, menus.
 - **Hairline** (`rule`) and **Strong Hairline** (`rule-strong`): row dividers inside a panel; the stronger one sits under a panel heading and borders menus, pills, secondary buttons and the tab rail.
-- **Panel Edge** (`panel-edge`): the outline of every panel and figures row. It is the darkest line in the system so that, scrolling, where one box ends and the next begins is never in doubt.
-- **Field Edge** (`field-edge`): the border of every form field, darker than any hairline so a field reads as a field.
+- **Panel Edge** (`panel-edge`): the outline of every panel and figures row, the darkest line on the board so that, scrolling, where one box ends and the next begins is never in doubt.
+- **Field Edge** (`field-edge`): the border of every form field and of the clock's track, darker than any hairline so a field reads as a field.
 
 ### Named Rules
 **The Quiet Room Rule.** Red, amber and triage green mean urgency or outcome. They are never used for categories, charts of neutral data, avatars or emphasis. Avatar tints and neutral bars stay in the room's green-to-stone range.
@@ -260,9 +271,9 @@ The triage scale. These three hues carry urgency and are not available for decor
 
 ## Layout
 
-A sticky top band (4rem) holds brand, navigation, the role's main action, notifications and the account menu. The band and the page run the full width of the window, with a gutter of 1.5rem to 3rem that grows with it; the 120rem cap only matters on very wide monitors. Everything is sized in rem and the root steps up with the window (16px, 17px from 100rem, 18px from 140rem), so type, squares, clocks and spacing grow together. Forms and single-record pages cap their content at 54rem or 88rem but keep the same left edge as every other page, so the heading never moves between screens.
+A sticky theatre-green band (4rem) holds brand, navigation, the role's main action, notifications and the account menu. Navigation links hang from the bottom of the band as tabs; the current one takes the page's ground colour, so it reads as the opening onto the page below. The band and the page run the full width of the window, with a gutter of 1.5rem to 3rem that grows with it; the 120rem cap only matters on very wide monitors. Everything is sized in rem and the root steps up with the window (16px, 17px from 100rem, 18px from 140rem), so type, squares, clocks and spacing grow together. Forms and single-record pages cap their content at 54rem or 88rem but keep the same left edge as every other page, so the heading never moves between screens.
 
-Inside the page: a heading row (sentence headline left, actions right), then panels. Two column patterns recur: a main column beside an aside of 22rem to 31rem (27vw), and an uneven pair at 1.55 to 1. On the dashboard the board and the triage aside come first, then the figures row across the full width, then the charts panel. Related summaries share one panel divided by hairlines instead of sitting in separate cards. Vertical rhythm is 1.5rem between stacked panels, 2rem between columns and 2rem before a new section. Panels are inset 1.5rem; table cells 0.875rem, with the first and last cell aligned to the panel inset.
+Inside the page: a heading row (sentence headline left, actions right), then panels. Two column patterns recur: a main column beside an aside of 22rem to 31rem (27vw), and an uneven pair at 1.55 to 1. On the dashboard the board and the triage aside come first, then the figures row across the full width, then the charts panel. Related summaries share one panel divided by hairlines instead of sitting in separate cards; on the ticket page, progress and description share one sheet. Guidance that sits beside the work (the employee's "what happens after you raise a ticket") is set as text on the ground, not boxed, so the boxes that remain are the work. Vertical rhythm is 1.5rem between stacked panels, 2rem between columns and 2rem before a new section. Panels are inset 1.5rem; table cells 0.875rem, with the first and last cell aligned to the panel inset.
 
 Responsive behaviour:
 - Below 72rem the two-column patterns collapse to one column.
@@ -310,11 +321,11 @@ Plain and firm; they change tone, not size or position.
 - **Background:** paper on ground.
 - **Shadow Strategy:** none; see Elevation & Depth.
 - **Border:** 1px Panel Edge. Sections inside a panel are divided by hairlines, not nested cards.
-- **Internal Padding:** 1.5rem at the sides, 1rem above and below a panel head. A panel head is a title, an optional muted note or count chip, and an optional link pushed to the right; it sits on the Head tint with a strong hairline beneath, so every panel opens with a clear title strip.
+- **Internal Padding:** 1.5rem at the sides, 1rem above and below a panel head. A panel head is a title, an optional muted note or count chip, and an optional link pushed to the right; it sits on the paper with one hairline beneath. Panel heads are not tinted: tinted strips stacked on every box made the board read as stripes.
 - **Figures row:** one bordered strip of cells divided by hairlines, each a bold number with a plain-words label beside or under it. A missing value is a dash in Ink 3 with a label that says why. A figure that needs attention turns its number red.
 
 ### Tables and rows
-- **Head:** label size, 600, Ink 3, on the Head tint, hairline beneath.
+- **Head:** label size, 600, Ink 3, on paper, strong hairline beneath.
 - **Rows:** 0.8125rem by 0.875rem cells, hairline between rows, row-hover tint under the pointer. The subject is a bold ink link with one small metadata line beneath (ticket number, category, status).
 - **Narrow:** rows restack by container width as described in Layout. Column heads stay available to screen readers.
 
@@ -324,18 +335,18 @@ Plain and firm; they change tone, not size or position.
 - **Error / Disabled:** red border with a small bold red message and icon beneath; disabled is ground-tinted and not editable.
 
 ### Navigation
-- **Band:** room green, 4rem, sticky, hairline beneath. Links are 500 weight in room ink; hover lightens with translucent white; the current page is a paper tile in 700.
+- **Band:** theatre green, 4rem, sticky, darker edge beneath. The brand mark inverts on it (a white tile holding a theatre-green ticket). Links are 600 weight in `theatre-ink-2`, hung from the band's bottom as tabs with 8px top corners; hover lifts to `theatre-hi` with white text; the current page is a tab in the ground colour with ink text in 700. Count chips on the frame are translucent white; on the current tab they are room green.
 - **Tabs:** text tabs on a strong hairline; the current tab is ink, 700, with a 3px green underline. Each may carry a count chip.
 - **Menus:** paper, 8px corners, strong hairline, floating shadow; they open with a 160ms drop.
-- **Small screens:** a menu button opens the links as a sheet under the band; Escape closes it.
+- **Small screens:** a menu button opens the links as a theatre-green sheet under the band; the current one is a ground-coloured row. Escape closes it.
 
 ### Priority square
 A 1.75rem square with 4px corners holding the rank as a bold digit, followed by the priority name in bold: red 1 High (white digit), amber 2 Moderate (ink digit), green 3 Low (white digit). Untriaged is a dashed, unfilled square with a question mark and a lighter label. The same colours and the same dashed treatment are used for priority bars.
 
 ### Waiting clock (signature)
-Shown for every open, triaged ticket. A 0.875rem-high track with a strong hairline and 2px corners, in three bands: paper for the first 56.25%, Clock Amber to 75%, Clock Red to the end. The track spans the SLA window plus a third of overtime, so the deadline sits at the 75% line and amber is the last quarter of the window. A 3px ink marker, overhanging the track by 4px top and bottom, stands where the ticket is now. Beside it, a 600-weight label in words ("2h 11m remaining"); it turns Amber Ink and bold when soon, Triage Red and bold when late ("Breached (+24m)").
-- **Width:** 10rem by default, 8.5rem in the ticket list (6rem once the list narrows), 15rem on a ticket page, 4.5rem below 44rem.
-- **Motion:** on load the marker travels from the start of the track to its position over 900ms on an ease-out curve (`cubic-bezier(0.16, 1, 0.3, 1)`), staggered 45ms per row. Meters grow in over 700ms on the same curve. With reduced motion, both are at rest immediately.
+Shown for every open, triaged ticket. A 0.875rem-high track with a Field Edge border and 2px corners, in three bands: the first 56.25% clear, amber to 75%, red to the end. The track spans the SLA window plus a third of overtime, so the deadline sits at the 75% line and amber is the last quarter of the window. A small red notch above the track marks the deadline. Time still ahead shows the pale zones (paper, `zone-warn`, `zone-over`); time already used fills in with the deep shade of the zone it falls in (`zone-used`, `zone-warn-used`, `zone-over-used`), so the clock reads as a gauge: a breached ticket is a full bar ending in solid red, a fresh one is nearly empty. A 3px ink marker, overhanging the track by 4px top and bottom, stands where the ticket is now, at the edge of the fill. Beside it, a 600-weight label in words ("2h 11m remaining"); it turns Amber Ink and bold when soon, Triage Red and bold when late ("Breached (+24m)").
+- **Width:** 10rem by default, 8rem on the dashboard board, 7.5rem in the ticket list (6rem once the list narrows), 15rem on a ticket page, 4.5rem below 44rem.
+- **Motion:** on load the fill and the marker travel together from the start of the track to their position over 900ms on an ease-out curve (`cubic-bezier(0.16, 1, 0.3, 1)`), staggered 45ms per row. Meters grow in over 700ms on the same curve. With reduced motion, both are at rest immediately.
 - **Tooltip:** on hover and keyboard focus, one line directly under the clock: due time, window length, percentage used. Ink background, white label-size text, floating shadow.
 - **No clock:** a closed ticket gets a verdict (icon and words: met or missed); an untriaged one says "Starts at triage".
 
@@ -367,5 +378,6 @@ Alerts are one bordered row: icon, message in 600, dismiss button. Success is gr
 - **Don't** use the triage colours for categories, avatars or neutral charts.
 - **Don't** add shadows to panels, tables or figures.
 - **Don't** add a second typeface, capitals or letter-spaced labels.
-- **Don't** animate anything on load beyond the clock marker and the meters.
+- **Don't** animate anything on load beyond the clock's fill and marker and the meters.
+- **Don't** use the theatre green for anything but the frame (band and sign-in side); inside the board, deep green means an action.
 - **Don't** show a blank where a value is missing; say what is missing and why.

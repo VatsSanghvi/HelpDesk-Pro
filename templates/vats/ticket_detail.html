@@ -54,9 +54,10 @@
 <div class="cols">
 
   <div class="stack">
-    <section class="panel" aria-labelledby="progress-title">
-      <div class="panel-head"><h2 id="progress-title">Progress</h2></div>
-      <div class="panel-body">
+    {# Where the ticket stands and what it is about share one sheet. #}
+    <section class="panel" aria-labelledby="description-title">
+      <h2 class="visually-hidden">Progress</h2>
+      <div class="panel-body panel-body-top">
         {% lifecycle ticket as steps %}
         <ol class="steps">
           {% for step in steps %}
@@ -71,10 +72,7 @@
         <p class="steps-note">Waiting for an Admin to set a priority and assign it. The SLA clock starts then.</p>
         {% endif %}
       </div>
-    </section>
-
-    <section class="panel" aria-labelledby="description-title">
-      <div class="panel-head"><h2 id="description-title">Description</h2></div>
+      <div class="panel-head panel-head-split"><h2 id="description-title">Description</h2></div>
       <div class="panel-body"><p class="prose">{{ ticket.problem_descp }}</p></div>
     </section>
 
