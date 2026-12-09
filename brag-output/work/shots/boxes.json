@@ -31,7 +31,7 @@
   "prio": null,
   "assignee": null,
   "submit": [
-   762,
+   778,
    971,
    902,
    1014
@@ -40,6 +40,14 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": [
+   67,
+   340,
+   902,
+   1014
+  ],
   "commits": null,
   "workload": null,
   "triage": null,
@@ -63,16 +71,16 @@
   ],
   "row33": [
    41,
-   627,
+   583,
    1559,
-   700
+   657
   ],
   "row32": null,
   "slaHead": [
-   1194,
+   1211,
    393,
    1559,
-   434
+   436
   ],
   "title": null,
   "desc": null,
@@ -84,6 +92,9 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": null,
   "commits": null,
   "workload": null,
   "triage": null,
@@ -91,11 +102,11 @@
   "charts": null,
   "figures": [
    40,
-   1102,
+   1058,
    1560,
-   1181
+   1138
   ],
-  "docH": 1266
+  "docH": 1223
  },
  "triage": {
   "h1": [
@@ -130,7 +141,7 @@
   ],
   "submit": null,
   "approve": [
-   733,
+   719,
    860,
    902,
    902
@@ -138,6 +149,14 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": [
+   67,
+   340,
+   902,
+   902
+  ],
   "commits": [
    963,
    461,
@@ -149,7 +168,7 @@
   "openPanel": null,
   "charts": null,
   "figures": null,
-  "docH": 1014
+  "docH": 1200
  },
  "triaged": {
   "h1": [
@@ -161,16 +180,16 @@
   "alert": null,
   "row33": [
    41,
-   954,
+   887,
    1559,
-   1027
+   960
   ],
   "row32": null,
   "slaHead": [
-   1194,
+   1211,
    378,
    1559,
-   421
+   423
   ],
   "title": null,
   "desc": null,
@@ -192,6 +211,9 @@
    150
   ],
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": null,
   "commits": null,
   "workload": null,
   "triage": null,
@@ -199,11 +221,11 @@
   "charts": null,
   "figures": [
    40,
-   1902,
+   1720,
    1560,
-   1981
+   1800
   ],
-  "docH": 2066
+  "docH": 1885
  },
  "tickets": {
   "h1": [
@@ -215,16 +237,16 @@
   "alert": null,
   "row33": [
    41,
-   954,
+   887,
    1559,
-   1027
+   960
   ],
   "row32": null,
   "slaHead": [
-   1194,
+   1211,
    378,
    1559,
-   421
+   423
   ],
   "title": null,
   "desc": null,
@@ -246,6 +268,9 @@
    150
   ],
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": null,
   "commits": null,
   "workload": null,
   "triage": null,
@@ -253,11 +278,11 @@
   "charts": null,
   "figures": [
    40,
-   1902,
+   1720,
    1560,
-   1981
+   1800
   ],
-  "docH": 2066
+  "docH": 1885
  },
  "dashboard": {
   "h1": [
@@ -269,16 +294,16 @@
   "alert": null,
   "row33": [
    41,
-   854,
+   856,
    1093,
-   926
+   929
   ],
   "row32": null,
   "slaHead": [
-   704,
+   738,
    281,
    1093,
-   321
+   323
   ],
   "title": null,
   "desc": null,
@@ -290,12 +315,15 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": null,
   "commits": null,
   "workload": [
    1128,
    776,
    1560,
-   1113
+   1099
   ],
   "triage": [
    1128,
@@ -307,21 +335,21 @@
    40,
    217,
    1094,
-   976
+   978
   ],
   "charts": [
    40,
-   1301,
+   1286,
    1560,
-   2005
+   1880
   ],
   "figures": [
    40,
-   1147,
+   1133,
    1560,
-   1275
+   1261
   ],
-  "docH": 2090
+  "docH": 1965
  },
  "inbox": {
   "h1": [
@@ -344,6 +372,9 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": null,
   "commits": null,
   "workload": null,
   "triage": null,
@@ -373,13 +404,16 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": null,
   "commits": null,
   "workload": null,
   "triage": null,
   "openPanel": null,
   "charts": null,
   "figures": null,
-  "docH": 908
+  "docH": 910
  },
  "transfer": {
   "h1": [
@@ -407,8 +441,16 @@
   "csv": null,
   "excel": null,
   "transferBtn": [
-   784,
+   787,
    695,
+   932,
+   738
+  ],
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": [
+   67,
+   279,
    932,
    738
   ],
@@ -441,13 +483,16 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": null,
+  "transferForm": null,
   "commits": null,
   "workload": null,
   "triage": null,
   "openPanel": null,
   "charts": null,
   "figures": null,
-  "docH": 1474
+  "docH": 1386
  },
  "email_ticket": {
   "h1": [
@@ -470,13 +515,21 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": [
+   1274,
+   446,
+   1534,
+   542
+  ],
+  "viewerRow": null,
+  "transferForm": null,
   "commits": null,
   "workload": null,
   "triage": null,
   "openPanel": null,
   "charts": null,
   "figures": null,
-  "docH": 1106
+  "docH": 1078
  },
  "viewer_dash": {
   "h1": [
@@ -499,12 +552,20 @@
   "csv": null,
   "excel": null,
   "transferBtn": null,
+  "emailFact": null,
+  "viewerRow": [
+   41,
+   281,
+   1093,
+   443
+  ],
+  "transferForm": null,
   "commits": null,
   "workload": null,
   "triage": null,
   "openPanel": null,
   "charts": null,
   "figures": null,
-  "docH": 1106
+  "docH": 1057
  }
 }

@@ -214,22 +214,22 @@ python manage.py test
 │   ├── api_views.py          # REST API, analytics, CSV/Excel export, Power BI feed
 │   ├── serializers.py        # DRF serializers (compact list / full detail)
 │   └── filters.py            # django-filter FilterSets
-├── templates/                # Django templates — sidebar layout, dashboard, forms
+├── templates/                # Django templates: top band, dashboard, ticket pages, forms
 ├── static/
 │   ├── css/main.css          # The design system: tokens, components, responsive rules
 │   ├── js/app.js             # Menus, bulk selection, tooltips — no framework
-│   ├── fonts/  vendor/       # Typeface and Chart.js, shipped with the app
+│   └── fonts/  vendor/       # Typeface and Chart.js, shipped with the app
 ├── PRODUCT.md  DESIGN.md     # Who the product is for, and the design system's rules
-├── docs/
-│   ├── INTERVIEW_CHEATSHEET.md   # Concepts, talking points, trade-offs
-│   ├── UI_REDESIGN.md            # The redesign write-up
-│   └── ui-before/ ui-after/      # Before/after screenshots
+├── CLAUDE.md                 # Notes for Claude Code sessions (demo logins, database)
+├── ID_passwords.txt          # Sign-ins for the fictional demo users (seed_data)
 ├── docs/
 │   ├── INTERVIEW_CHEATSHEET.md    # Concepts, talking points, trade-offs
-│   ├── UI_REDESIGN.md             # The redesign write-up
+│   ├── UI_PRODUCT_REDESIGN.md     # The triage-board redesign write-up
+│   ├── UI_REDESIGN.md             # The first redesign write-up
 │   ├── CHANGELOG.md               # Full version history
 │   ├── PROJECT_EVOLUTION.md       # Before/after/next summary table
-│   ├── ui-before/ ui-after/       # Before/after screenshots
+│   ├── ui-product/                # Current screenshots of every main screen
+│   ├── ui-before/ ui-after/       # Screenshots from the first redesign
 │   └── report/                    # Project report (.docx source + exported .pdf)
 ├── brag-output/                   # 30-second demo video, its shot plan, and the captures it is built from
 └── powerbi/
