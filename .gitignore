@@ -55,10 +55,6 @@ Thumbs.db
 *.swp
 *.swo
 
-# ── Stitch design scratch — preview only, not part of the app ──────
-design-preview/*
-!design-preview/README.md
-
 # Demo video: keep the source captures, feed data and render pipeline (see
 # brag-output/work/README.md); ignore only reconstructable build output.
 brag-output/work/stills/
