@@ -22,7 +22,7 @@ lib/
 lib64/
 
 # ── Django ────────────────────────────────────────────────────────
-db.sqlite3
+# db.sqlite3 is tracked on purpose so the demo data travels with the code.
 db.sqlite3-journal
 *.log
 local_settings.py
@@ -67,4 +67,3 @@ brag-output/work/music.wav
 brag-output/work/comp_built.html
 brag-output/work/render.log
 brag-output/work/*.jpg
-ID_passwords.txt
