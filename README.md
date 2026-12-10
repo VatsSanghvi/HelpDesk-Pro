@@ -257,4 +257,10 @@ Building the Power BI layer surfaced three things the in-app dashboard had been 
 
 ---
 
+## 📄 Licence
+
+© 2026 Vats Sanghvi. All rights reserved. HelpDesk Pro is proprietary software: no part of it may be copied, modified, distributed, hosted or sold without written permission. See [`LICENSE`](LICENSE).
+
+---
+
 *Built as a final-year project, extended with a REST API, an analytics dashboard, and a version-controlled Power BI reporting layer for portfolio use.*
