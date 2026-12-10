@@ -132,6 +132,7 @@ NAV_SECTIONS = {
     },
     "users": {"user_list", "user_list_role", "user_detail", "user_create", "user_update"},
     "categories": {"category_list", "category_create", "subcategory_list", "subcategory_create"},
+    "sla": {"sla_policy_list", "sla_policy_create", "sla_policy_edit", "sla_item_list", "sla_item_create", "sla_item_edit"},
 }
 
 
@@ -183,3 +184,12 @@ def lead_figure(sentence):
     if not match:
         return sentence
     return format_html('<span class="head-n">{}</span>{}', match.group(1), match.group(2))
+
+
+@register.filter
+def hours(value):
+    """Decimal hours without trailing zeros: 4.00 -> '4', 0.50 -> '0.5'."""
+    if value is None or value == "":
+        return ""
+    text = f"{value:f}" if hasattr(value, "as_tuple") else str(value)
+    return text.rstrip("0").rstrip(".") if "." in text else text

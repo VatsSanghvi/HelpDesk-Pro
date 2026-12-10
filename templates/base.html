@@ -30,6 +30,7 @@
       {% if request.user.role == "Admin" %}
       <a class="nav-link" href="{% url 'user_list' %}"{% if section == 'users' %} aria-current="page"{% endif %}>Users</a>
       <a class="nav-link" href="{% url 'category_list' %}"{% if section == 'categories' %} aria-current="page"{% endif %}>Categories</a>
+      <a class="nav-link" href="{% url 'sla_policy_list' %}"{% if section == 'sla' %} aria-current="page"{% endif %}>SLA</a>
       {% endif %}
     </nav>
 

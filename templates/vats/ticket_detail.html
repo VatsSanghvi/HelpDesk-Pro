@@ -189,9 +189,21 @@
           {% if ticket.assigned_at %}<dt>Assigned at</dt><dd>{{ ticket.get_assigned_at|date:"d M Y, H:i" }}</dd>{% endif %}
           {% if ticket.first_response_at %}<dt>Work started</dt><dd>{{ ticket.get_started_at|date:"d M Y, H:i" }}</dd>{% endif %}
           <dt>Last updated</dt><dd>{{ ticket.get_updated_at|date:"d M Y, H:i" }}</dd>
+          {% if ticket.customer %}<dt>Customer</dt><dd>{{ ticket.customer }}</dd>{% endif %}
+          {% if ticket.product %}<dt>Product</dt><dd>{{ ticket.product }}</dd>{% endif %}
+          {% if ticket.service %}<dt>Service</dt><dd>{{ ticket.service }}</dd>{% endif %}
+          {% if ticket.response_due_by %}
+          <dt>Response due</dt>
+          <dd>{{ ticket.get_response_due_by|date:"d M Y, H:i" }}{% with rs=ticket.response_sla_state %}{% if rs == "met" %}<span class="sub">Responded on time</span>{% elif rs == "missed" %}<span class="sub" style="color: var(--p1); font-weight: 700;">Responded late</span>{% elif rs == "breached" %}<span class="sub" style="color: var(--p1); font-weight: 700;">Breached</span>{% endif %}{% endwith %}</dd>
+          {% endif %}
           {% if ticket.due_by %}
-          <dt>SLA due</dt>
+          <dt>{% if ticket.response_due_by %}Resolution due{% else %}SLA due{% endif %}</dt>
+          {% if ticket.sla_phase == "response" %}<dd><span class="muted">Starts at first response ({{ ticket.resolution_hours|hours }} h)</span></dd>{% else %}
           <dd>{{ ticket.get_due_by|date:"d M Y, H:i" }}{% if ticket.is_sla_breached %}<span class="sub" style="color: var(--p1); font-weight: 700;">Breached</span>{% endif %}</dd>
+          {% endif %}
+          {% endif %}
+          {% if request.user.role != "Viewer" and ticket.due_by %}
+          <dt>SLA policy</dt><dd>{% if ticket.sla_policy %}{{ ticket.sla_policy }}{% else %}<span class="muted">Default hours</span>{% endif %}</dd>
           {% endif %}
           {% if ticket.turnaround_text %}
           <dt>Turnaround</dt><dd>{{ ticket.turnaround_text }}<span class="sub">working time from assignment to completion</span></dd>

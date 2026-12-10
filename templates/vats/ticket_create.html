@@ -44,6 +44,21 @@
           <p class="field-help">Optional. Narrows the subcategory further where your IT team has set it up.</p>
         </div>
 
+        {% if form.product.field.queryset.exists or form.service.field.queryset.exists %}
+        <div class="form-row">
+          <div class="field">
+            <label for="id_product">Product</label>
+            {{ form.product }}
+            <p class="field-help">Optional. What the issue is with.</p>
+          </div>
+          <div class="field">
+            <label for="id_service">Service</label>
+            {{ form.service }}
+            <p class="field-help">Optional. Which support service this falls under.</p>
+          </div>
+        </div>
+        {% endif %}
+
         <div class="field{% if form.title.errors %} has-error{% endif %}">
           <label for="id_title">Title <span class="req" aria-hidden="true">*</span></label>
           {{ form.title }}

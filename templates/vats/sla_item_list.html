@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% load ui_extras %}
+{% block title %}{{ plural }}{% endblock %}
+
+{% block body %}
+
+<div class="page-head">
+  <div>
+    <h1>{{ plural }}</h1>
+    <p class="lede">{{ about }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="{% url 'sla_item_create' kind %}">{% icon 'plus' %}Add {{ singular }}</a>
+  </div>
+</div>
+
+{% include 'vats/sla_tabs.html' %}
+
+<section class="panel" aria-label="{{ plural }}">
+  {% if items %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Name</th>
+          {% if kind == "customers" %}<th>Contacts</th>{% endif %}
+          <th>SLA policies</th>
+          <th class="col-end"><span class="visually-hidden">Actions</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td><a class="t-title" href="{% url 'sla_item_edit' kind item.id %}">{{ item.name }}</a></td>
+          {% if kind == "customers" %}<td>{{ item.contacts.count }}</td>{% endif %}
+          <td>{{ item.slapolicy_set.count }}</td>
+          <td class="col-end col-tight">
+            <span class="row-actions">
+              <a class="btn btn-secondary btn-sm" href="{% url 'sla_item_edit' kind item.id %}">Edit</a>
+              <form method="post" action="{% url 'sla_item_delete' kind item.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger btn-sm" data-confirm="Delete {{ singular }} {{ item.name }}? SLA policies that target it are deleted with it. Tickets keep their deadlines.">Delete</button></form>
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty">
+    <h3>No {{ plural|lower }} yet</h3>
+    <p>{{ about }}</p>
+    <a class="btn btn-primary" href="{% url 'sla_item_create' kind %}">{% icon 'plus' %}Add {{ singular }}</a>
+  </div>
+  {% endif %}
+</section>
+
+{% endblock %}
