@@ -35,16 +35,12 @@
     "title": "Ticket Volume Over Time",
     "d": [
      [
-      "w/c 02 Nov",
+      "w/c 09 Nov",
       2
      ],
      [
-      "w/c 09 Nov",
-      3
-     ],
-     [
       "w/c 16 Nov",
-      4
+      3
      ],
      [
       "w/c 23 Nov",
@@ -52,6 +48,10 @@
      ],
      [
       "w/c 30 Nov",
+      4
+     ],
+     [
+      "w/c 07 Dec",
       20
      ]
     ]
@@ -167,7 +167,7 @@
       "Low",
       "Rejected",
       "Unassigned",
-      310.72
+      306.66
      ],
      [
       "TKT000002",
@@ -175,7 +175,7 @@
       "Moderate",
       "In Progress",
       "Michael Ross",
-      31.3
+      31.22
      ],
      [
       "TKT000030",
@@ -183,7 +183,7 @@
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      27.1
+      27.02
      ],
      [
       "TKT000027",
@@ -191,7 +191,7 @@
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      21.1
+      21.02
      ],
      [
       "TKT000017",
@@ -199,7 +199,7 @@
       "Moderate",
       "In Progress",
       "Sarah Chen",
-      13.3
+      13.22
      ],
      [
       "TKT000024",
@@ -207,7 +207,7 @@
       "Moderate",
       "In Progress",
       "Sarah Chen",
-      9.22
+      9.14
      ],
      [
       "TKT000019",
@@ -215,7 +215,7 @@
       "Low",
       "Assigned",
       "Priya Nair",
-      8.74
+      8.66
      ],
      [
       "TKT000011",
@@ -223,7 +223,7 @@
       "Moderate",
       "In Progress",
       "Sarah Chen",
-      7.3
+      7.22
      ],
      [
       "TKT000025",
@@ -231,7 +231,7 @@
       "Low",
       "Assigned",
       "Michael Ross",
-      5.86
+      5.78
      ],
      [
       "TKT000014",
@@ -239,7 +239,7 @@
       "Moderate",
       "Scoping",
       "Sarah Chen",
-      4.9
+      4.82
      ],
      [
       "TKT000008",
@@ -247,7 +247,7 @@
       "High",
       "Assigned",
       "Michael Ross",
-      4.5
+      4.42
      ],
      [
       "TKT000005",
@@ -255,7 +255,7 @@
       "High",
       "In Progress",
       "Michael Ross",
-      3.46
+      3.38
      ],
      [
       "TKT000022",
@@ -263,7 +263,7 @@
       "High",
       "Scoping",
       "Priya Nair",
-      3.22
+      3.14
      ],
      [
       "TKT000003",
@@ -271,7 +271,7 @@
       "High",
       "Assigned",
       "Priya Nair",
-      2.58
+      2.5
      ],
      [
       "TKT000023",
@@ -279,7 +279,7 @@
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      2.43
+      2.35
      ],
      [
       "TKT000007",
@@ -287,7 +287,7 @@
       "High",
       "Scoping",
       "Sarah Chen",
-      1.9
+      1.82
      ],
      [
       "TKT000015",
@@ -295,7 +295,7 @@
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      1.27
+      1.19
      ],
      [
       "TKT000010",
@@ -303,7 +303,7 @@
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      0.68
+      0.6
      ],
      [
       "TKT000032",
@@ -311,7 +311,7 @@
       "Not Yet Triaged",
       "Pending",
       "Unassigned",
-      0.07
+      0.02
      ],
      [
       "TKT000033",
@@ -319,7 +319,7 @@
       "High",
       "Assigned",
       "Priya Nair",
-      0.03
+      0.01
      ]
     ],
     "w": 816
@@ -362,10 +362,6 @@
     "title": "SLA Breaches Over Time",
     "d": [
      [
-      "w/c 02 Nov",
-      0
-     ],
-     [
       "w/c 09 Nov",
       0
      ],
@@ -379,6 +375,10 @@
      ],
      [
       "w/c 30 Nov",
+      0
+     ],
+     [
+      "w/c 07 Dec",
       2
      ]
     ]
@@ -430,8 +430,8 @@
       "Moderate",
       "In Progress",
       "Michael Ross",
-      "01/12/2026 21:56",
-      31.3
+      "08/12/2026 17:57",
+      31.22
      ],
      [
       "TKT000008",
@@ -440,8 +440,8 @@
       "High",
       "Assigned",
       "Michael Ross",
-      "02/12/2026 04:44",
-      4.5
+      "09/12/2026 00:45",
+      4.42
      ]
     ],
     "w": 1232
@@ -860,7 +860,7 @@
      ],
      [
       "Michael Ross",
-      3.9
+      4.0
      ]
     ],
     "w": 608
@@ -889,7 +889,7 @@
       4,
       2,
       "75.0%",
-      "3.9 hrs"
+      "4.0 hrs"
      ],
      [
       "Priya Nair",

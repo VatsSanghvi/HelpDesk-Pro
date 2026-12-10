@@ -1,40 +1,43 @@
 <!doctype html>
 <html><head><meta charset="utf-8">
-<!-- HelpDesk Pro demo v3 — 30.6s @ 100 BPM (beat = 0.6s). Pure function of time: window.render(t).
-     Built on the triage-board redesign and its design system (DESIGN.md): theatre-green room, ink text,
-     one typeface, sentence case, red/amber/green reserved for urgency.
+<!-- HelpDesk Pro demo v4 — 30.6s @ 100 BPM (beat = 0.6s). Pure function of time: window.render(t).
+     Built on the framed triage board (DESIGN.md): the deep theatre-green frame is the stage, white type on it,
+     the app floats as lit paper. One typeface, sentence case, red/amber/green reserved for urgency.
+     Every position the camera frames comes from shots/boxes.json (written by capture.js, injected by render.js).
      Story: cold open → raise → triage → the board → dashboard → Power BI → architecture → capabilities → insight → end. -->
 <style>
   @font-face{font-family:'Atkinson Hyperlegible Next';src:url('../../static/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2-variations');font-weight:200 800;font-style:normal}
   @font-face{font-family:'Atkinson Hyperlegible Next';src:url('../../static/fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2') format('woff2-variations');font-weight:200 800;font-style:normal;unicode-range:U+0100-024F,U+1E00-1EFF}
   :root{--green:#0d5a41;--green-wash:#e2f0e9;--room:#d5e6dc;--room-ink:#17382b;--ink:#0f211a;--ink-2:#3a4d44;--ink-3:#55675e;
-    --ground:#e9f1ec;--head:#f4f8f6;--panel-edge:#94ad9f;--paper:#fff;--rule:#d3e0d8;--rule-strong:#b3c7bb;--p1:#c5162a;--p2:#e39a00;--p3:#22774a}
-  html,body{margin:0;padding:0;background:var(--ground);overflow:hidden}
-  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:'Atkinson Hyperlegible Next',sans-serif;color:var(--ink);
-    background:radial-gradient(1300px 760px at 14% -8%, #f6faf8 0%, rgba(246,250,248,0) 62%), linear-gradient(160deg,#eef5f1 0%,#e3eee8 46%,#d5e6dc 100%)}
-  #glow{position:absolute;width:1100px;height:1100px;border-radius:50%;left:0;top:0;background:radial-gradient(circle,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 64%);pointer-events:none}
+    --ground:#edf0ee;--head:#f6f8f7;--panel-edge:#b3c0b9;--paper:#fff;--rule:#dfe5e1;--rule-strong:#c6d0ca;--p1:#c5162a;--p2:#e39a00;--p3:#22774a;
+    /* the stage is the app's frame: theatre green, white type, a light mint for the phrase that matters */
+    --theatre:#0f3d2e;--theatre-edge:#0a2c21;--on:#fff;--on-2:#a9cbbb;--on-3:#6f9585;--lit:#9fdcbf}
+  html,body{margin:0;padding:0;background:var(--theatre);overflow:hidden}
+  #stage{position:relative;width:1920px;height:1080px;overflow:hidden;font-family:'Atkinson Hyperlegible Next',sans-serif;color:var(--on);
+    background:radial-gradient(1300px 760px at 14% -8%, #1a5240 0%, rgba(26,82,64,0) 62%), linear-gradient(160deg,#13493a 0%,#0f3d2e 48%,#0b3226 100%)}
+  #glow{position:absolute;width:1100px;height:1100px;border-radius:50%;left:0;top:0;background:radial-gradient(circle,rgba(255,255,255,.07) 0%,rgba(255,255,255,0) 64%);pointer-events:none}
   .anim{will-change:opacity,transform}
   .v-col{position:absolute;left:96px;width:520px;top:0;height:1080px;display:flex;flex-direction:column;justify-content:center}
-  .v-kick{font-size:19px;font-weight:700;color:var(--green);margin-bottom:16px}
-  .v-h{color:var(--ink);font-weight:700;font-size:54px;line-height:1.06;letter-spacing:-0.028em}
-  .v-h .t{color:var(--green)}
-  .v-sub{color:var(--ink-2);font-weight:400;font-size:23px;line-height:1.4;margin-top:22px}
+  .v-kick{font-size:19px;font-weight:700;color:var(--on-2);margin-bottom:16px}
+  .v-h{color:var(--on);font-weight:700;font-size:54px;line-height:1.06;letter-spacing:-0.028em}
+  .v-h .t{color:var(--lit)}
+  .v-sub{color:var(--on-2);font-weight:400;font-size:23px;line-height:1.4;margin-top:22px}
   .v-prio{display:flex;flex-direction:column;gap:12px;margin-top:28px}
   .v-p{display:flex;align-items:center;gap:14px;font-size:23px}
   .v-sq{width:34px;height:34px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:19px;font-variant-numeric:tabular-nums}
   .v-p b{font-weight:700;width:118px}
-  .v-p span.h{color:var(--ink-2)}
+  .v-p span.h{color:var(--on-2)}
   .v-steps{margin-top:32px;display:flex;flex-direction:column;gap:4px}
-  .v-step{display:flex;align-items:baseline;gap:14px;padding:11px 0 11px 18px;border-left:3px solid var(--rule-strong)}
-  .v-step .n{font-weight:700;font-size:24px;color:var(--ink-3);white-space:nowrap}
-  .v-step .d{font-size:18px;color:var(--ink-3);white-space:nowrap}
-  .v-step.on{border-left-color:var(--green)}
-  .v-step.on .n{color:var(--ink)} .v-step.on .d{color:var(--green)}
-  .v-big{font-weight:700;font-size:150px;line-height:.95;letter-spacing:-0.045em;color:var(--green);font-variant-numeric:tabular-nums}
-  .v-bigl{color:var(--ink);font-weight:700;font-size:44px;letter-spacing:-0.025em;margin-top:8px}
+  .v-step{display:flex;align-items:baseline;gap:14px;padding:11px 0 11px 18px;border-left:3px solid rgba(255,255,255,.16)}
+  .v-step .n{font-weight:700;font-size:24px;color:var(--on-3);white-space:nowrap}
+  .v-step .d{font-size:18px;color:var(--on-3);white-space:nowrap}
+  .v-step.on{border-left-color:var(--lit)}
+  .v-step.on .n{color:var(--on)} .v-step.on .d{color:var(--lit)}
+  .v-big{font-weight:700;font-size:150px;line-height:.95;letter-spacing:-0.045em;color:var(--on);font-variant-numeric:tabular-nums}
+  .v-bigl{color:var(--lit);font-weight:700;font-size:44px;letter-spacing:-0.025em;margin-top:8px}
   /* the app window: flat paper with the panel edge, one floating shadow */
   #win{position:absolute;left:648px;top:182px;width:1208px;height:716px;border-radius:10px;overflow:hidden;transform-origin:0 0;background:var(--paper);
-    box-shadow:0 0 0 1px var(--panel-edge),0 2px 6px rgba(15,33,26,.08),0 34px 64px -26px rgba(15,33,26,.38)}
+    box-shadow:0 0 0 1px var(--theatre-edge),0 2px 6px rgba(0,0,0,.18),0 40px 80px -24px rgba(0,0,0,.55)}
   #bar{position:absolute;left:0;top:0;right:0;height:36px;background:var(--head);border-bottom:1px solid var(--rule-strong);display:flex;align-items:center;padding-left:15px;gap:7px;z-index:6;box-sizing:border-box}
   #bar .d{width:11px;height:11px;border-radius:50%;background:var(--rule-strong)}
   #url{position:absolute;left:50%;top:6px;transform:translateX(-50%);height:23px;min-width:420px;padding:0 14px;border-radius:6px;background:var(--paper);border:1px solid var(--rule);color:var(--ink-2);
@@ -75,8 +78,8 @@
   #n4lab .tx{position:absolute;left:28px;bottom:20px}
   #n4lab .nt{color:var(--ink);font-weight:700;font-size:38px;letter-spacing:-0.025em}
   #n4lab .nd{font-size:16px;color:var(--ink-3);margin-top:6px}
-  #archsub{position:absolute;left:96px;top:690px;color:var(--ink-2);font-size:24px}
-  #archsub b{color:var(--green);font-weight:700}
+  #archsub{position:absolute;left:96px;top:690px;color:var(--on-2);font-size:24px}
+  #archsub b{color:var(--lit);font-weight:700}
   /* capabilities */
   .cap{position:absolute;top:410px;width:412px;height:372px;box-sizing:border-box;border-radius:10px;overflow:hidden;background:var(--paper);border:1px solid var(--panel-edge)}
   .cap .img{position:absolute;left:0;top:0;width:410px;height:246px;background:var(--ground);border-bottom:1px solid var(--rule-strong);overflow:hidden}
@@ -84,11 +87,11 @@
   .cap .cd{position:absolute;left:26px;top:314px;color:var(--ink-3);font-size:18px}
   /* end card */
   .v-center{position:absolute;left:0;right:0;text-align:center}
-  #emark{position:absolute;left:904px;top:236px;width:112px;height:112px;color:var(--green)}
-  .v-brand{color:var(--ink);font-weight:700;font-size:124px;letter-spacing:-0.04em;line-height:1}
-  .v-stack{color:var(--ink-2);font-weight:600;font-size:30px}
-  .v-stack b{color:var(--green);font-weight:700}
-  .v-repo{display:inline-block;font-weight:700;font-size:30px;color:var(--ink);padding:14px 28px;border-radius:8px;background:var(--paper);border:1px solid var(--panel-edge);font-variant-numeric:tabular-nums}
+  #emark{position:absolute;left:904px;top:236px;width:112px;height:112px;color:var(--on)}
+  .v-brand{color:var(--on);font-weight:700;font-size:124px;letter-spacing:-0.04em;line-height:1}
+  .v-stack{color:var(--on-2);font-weight:600;font-size:30px}
+  .v-stack b{color:var(--on);font-weight:700}
+  .v-repo{display:inline-block;font-weight:700;font-size:30px;color:var(--on);padding:14px 28px;border-radius:8px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.22);font-variant-numeric:tabular-nums}
 </style></head>
 <body>
 <div id="stage">
@@ -121,7 +124,7 @@
   <div class="v-col">
     <div class="v-kick anim" data-in="7.25" data-out="10.2">Ticket board</div>
     <div class="v-h anim" data-in="7.3" data-out="10.2">Every open ticket <span class="t">carries a clock.</span></div>
-    <div class="v-sub anim" data-in="8.0" data-out="10.2">On time, then amber, then late, said in plain words.</div>
+    <div class="v-sub anim" data-in="8.0" data-out="10.2">It fills as time runs out: amber near the deadline, red once it passes.</div>
   </div>
   <!-- E · dashboard -->
   <div class="v-col">
@@ -153,7 +156,7 @@
     <div id="bar"><div class="d"></div><div class="d"></div><div class="d"></div><div id="url"></div></div>
     <div id="view">
       <div class="layer" id="Ltype" style="height:1200px"></div>
-      <div class="layer" id="Ltri" style="height:900px"></div>
+      <div class="layer" id="Ltri" style="height:1200px"></div>
       <div class="layer" id="Ltick"><img src="shots/tickets.png"></div>
       <div class="layer" id="Ldash"><img src="shots/dashboard.png"></div>
       <div class="layer" id="Lview"><img src="shots/viewer_dash.png"></div>
@@ -179,22 +182,22 @@
     <div class="v-kick anim" data-in="21.2" data-out="23.95" style="position:absolute;left:96px;top:250px">Capabilities</div>
     <div class="v-h anim" data-in="21.22" data-out="23.95" style="position:absolute;left:96px;top:284px">Built for <span class="t">real operations.</span></div>
     <div class="cap anim" data-in="21.34" data-out="23.95" data-dy="50" style="left:96px">
-      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:46px;width:410px;height:150px"><img src="shots/email_ticket.png" style="left:-1150px;top:-452px"></div></div>
+      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:46px;width:410px;height:150px"><img id="capEmail" src="shots/email_ticket.png"></div></div>
       <div class="ct">Tickets by email</div><div class="cd">Known senders become tickets</div></div>
     <div class="cap anim" data-in="21.46" data-out="23.95" data-dy="50" style="left:532px">
-      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:4px;width:520px;height:300px;transform:scale(.79);transform-origin:0 0"><img src="shots/viewer_dash.png" style="left:-40px;top:-300px"></div></div>
+      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:4px;width:520px;height:300px;transform:scale(.79);transform-origin:0 0"><img id="capView" src="shots/viewer_dash.png"></div></div>
       <div class="ct">Role-based views</div><div class="cd">Admin, Manager and Viewer</div></div>
     <div class="cap anim" data-in="21.58" data-out="23.95" data-dy="50" style="left:968px">
-      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:30px;width:700px;height:220px;transform:scale(.586);transform-origin:0 0"><img src="shots/transfer.png" style="left:-45px;top:-222px"></div></div>
+      <div class="img" style="background:#fff"><div class="crop" style="left:0;top:11px;width:895px;height:490px;transform:scale(.458);transform-origin:0 0"><img id="capXfer" src="shots/transfer.png"></div></div>
       <div class="ct">Transfer with a reason</div><div class="cd">New owner and requester emailed</div></div>
     <div class="cap anim" data-in="21.7" data-out="23.95" data-dy="50" style="left:1404px">
-      <div class="img"><div class="crop" style="left:21px;top:73px;width:230px;height:62px;transform:scale(1.6);transform-origin:0 0"><img src="shots/tickets.png" style="left:-1340px;top:-98px"></div></div>
+      <div class="img"><div class="crop" style="left:21px;top:73px;width:230px;height:62px;transform:scale(1.6);transform-origin:0 0"><img id="capCsv" src="shots/tickets.png"></div></div>
       <div class="ct">CSV and Excel export</div><div class="cd">One click, with filters</div></div>
   </div>
 
   <!-- J · end card -->
   <div id="end" class="v-center" style="top:0;height:1080px">
-    <svg id="emark" viewBox="0 0 28 28"><rect width="28" height="28" rx="7" fill="currentColor"/><path d="M7.5 8h13a2 2 0 0 1 2 2v1.9a2.1 2.1 0 0 0 0 4.2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-1.9a2.1 2.1 0 0 0 0-4.2V10a2 2 0 0 1 2-2z" fill="#fff"/><path d="M10.4 14.3l2.5 2.4 4.8-5.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg id="emark" viewBox="0 0 28 28"><rect width="28" height="28" rx="7" fill="currentColor"/><path d="M7.5 8h13a2 2 0 0 1 2 2v1.9a2.1 2.1 0 0 0 0 4.2V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-1.9a2.1 2.1 0 0 0 0-4.2V10a2 2 0 0 1 2-2z" fill="#0f3d2e"/><path d="M10.4 14.3l2.5 2.4 4.8-5.1" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <div id="ebrand" class="v-brand v-center" style="top:390px">HelpDesk Pro</div>
     <div id="estack" class="v-stack v-center" style="top:556px"><b>Django</b> · REST API · <b>Power BI</b> · SLA tracking</div>
     <div id="erepo" class="v-center" style="top:660px"><span class="v-repo">github.com/VatsSanghvi/HelpDesk-Pro</span></div>
@@ -206,6 +209,11 @@
 
 <script>
 const PBI = __PBI__;
+const BOX = __BOX__;   // css-px boxes [left, top, right, bottom] per capture, from capture.js
+const mid=b=>[(b[0]+b[2])/2,(b[1]+b[3])/2];
+const docH=n=>BOX[n].docH;
+const SUBMIT=mid(BOX.create.submit), APPROVE=mid(BOX.triage.approve), COMMITS=BOX.triage.commits;
+const SLA=BOX.tickets.slaHead, ROW33=BOX.tickets.row33, R33Y=mid(ROW33)[1], WORK=BOX.dashboard.workload, WM=mid(WORK);
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const seg=(t,a,b)=>clamp((t-a)/(b-a));
 const eio=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
@@ -319,7 +327,13 @@ function drawPBI(pi,t0,t,{count=false,dur=0.55,stag=0.08}={}){
 
 // stacked real captures: 33 typing frames, 4 triage frames; one visible at a time
 const stack=(id,n,dir,h)=>{$(id).innerHTML=Array.from({length:n},(_,i)=>`<img src="shots/${dir}/${dir==='type'?String(i).padStart(3,'0'):i}.png" style="position:absolute;left:0;top:0;width:1600px;opacity:${i?0:1}">`).join('')+`<div style="width:1600px;height:${h}px"></div>`; return [...document.querySelectorAll('#'+id+' img')];};
-const TYPE=stack('Ltype',33,'type',1200), TRI=stack('Ltri',4,'triage',900);
+const TYPE=stack('Ltype',33,'type',1200), TRI=stack('Ltri',4,'triage',1200);
+// capability cards: crops of the real app, positioned from the captured boxes
+const crop=(id,x,y)=>{$(id).style.left=(-x)+'px';$(id).style.top=(-y)+'px';};
+crop('capEmail',BOX.email_ticket.emailFact[0]-136,BOX.email_ticket.emailFact[1]-6);
+crop('capView',BOX.viewer_dash.viewerRow[0]-1,BOX.viewer_dash.viewerRow[1]);
+crop('capXfer',BOX.transfer.transferForm[0]-15,BOX.transfer.transferForm[1]-15); // the whole transfer form, fitted to the card
+crop('capCsv',BOX.tickets.csv[0]-14,BOX.tickets.csv[1]-9);
 function typeFrame(t){ // compressed: dropdowns already chosen, then title, then description, then the submit hover
   if(t<1.35) return 2;
   if(t<2.5) return 3+Math.min(14,Math.floor((t-1.35)/1.15*15));
@@ -340,36 +354,36 @@ window.render=function(t){
 
   if(t<1.2){ // A · cold-open montage, hard cuts on 8th notes
     const k=Math.floor(t/0.3), u=(t%0.3)/0.3;
-    if(k===0){ url='localhost:8000/'; place($('Ldash'),2090,[640,330,1.3+0.04*u]); }
-    else if(k===1){ url='localhost:8000/ticket_list/'; place($('Ltick'),2066,[1360,600,2.0+0.06*u]); }
+    if(k===0){ url='localhost:8000/'; place($('Ldash'),docH('dashboard'),[640,330,1.3+0.04*u]); }
+    else if(k===1){ url='localhost:8000/ticket_list/'; place($('Ltick'),docH('tickets'),[mid(SLA)[0],600,2.0+0.06*u]); }
     else if(k===2){ url='Power BI Desktop — Ticketing Project Power BI File.pbip'; drawPBI(0,-100,t); pbiPlace([640,360,1.0+0.03*u]); }
-    else { url='localhost:8000/'; place($('Lview'),1106,[560,420,1.4+0.04*u]); }
+    else { url='localhost:8000/'; place($('Lview'),docH('viewer_dash'),[560,420,1.4+0.04*u]); }
   } else if(t<4.2){ // B · raise a ticket
     url='localhost:8000/ticket_create/';
     const k=typeFrame(t); TYPE.forEach((im,i)=>im.style.opacity=i===k?1:0);
     const P=place($('Ltype'),1200,cam([[1.2,640,470,1.3],[2.6,640,560,1.3],[3.45,640,690,1.3],[4.2,640,700,1.33]],t));
-    const btn=P.st(832,992), start=[btn[0]-70,btn[1]-46];
+    const btn=P.st(...SUBMIT), start=[btn[0]-70,btn[1]-46];
     if(t>3.4){ const g=eio(seg(t,3.5,3.8)); cur=[lerp(start[0],btn[0],g),lerp(start[1],btn[1],g)]; cur.op=seg(t,3.4,3.55); }
     if(t>=3.9) click=[t-3.9,...btn];
   } else if(t<7.2){ // C · triage: priority, assignee, approve
     url='localhost:8000/ticket_approve/33';
     const k=triFrame(t); TRI.forEach((im,i)=>im.style.opacity=i===k?1:0);
-    const P=place($('Ltri'),900,cam([[4.2,800,450,1.0],[7.2,800,450,1.0]],t));
-    box($('ringA'),P.v(963,461),P.v(1536,704),eout(seg(t,5.0,5.35))*(1-seg(t,5.95,6.1)),4);
-    const btn=P.st(817,881), start=[btn[0]-74,btn[1]-50];
+    const P=place($('Ltri'),1200,cam([[4.2,800,522,1.0],[7.2,800,522,1.0]],t));
+    box($('ringA'),P.v(COMMITS[0],COMMITS[1]),P.v(COMMITS[2],COMMITS[3]),eout(seg(t,5.0,5.35))*(1-seg(t,5.95,6.1)),4);
+    const btn=P.st(...APPROVE), start=[btn[0]-74,btn[1]-50];
     if(t>6.05){ const g=eio(seg(t,6.15,6.45)); cur=[lerp(start[0],btn[0],g),lerp(start[1],btn[1],g)]; cur.op=seg(t,6.05,6.2)*(1-seg(t,7.0,7.15)); }
     if(t>=6.6) click=[t-6.6,...btn];
   } else if(t<10.6){ // D · the board: push into the clocks, spotlight, then the new ticket's clock
     url='localhost:8000/ticket_list/';
     const x=eio(seg(t,10.2,10.6));
-    const P=place($('Ltick'),2066,cam([[7.2,800,450,1.05],[7.45,800,450,1.05],[8.4,1300,760,1.6],[10.2,1310,780,1.65]],t),-WW*x);
-    box($('spot'),P.v(1186,372),P.v(1566,2066),eout(seg(t,8.45,8.8))*(1-seg(t,10.05,10.2)));
-    box($('ringA'),P.v(1194,954),P.v(1559,1027),eout(seg(t,9.0,9.35))*(1-seg(t,10.05,10.2)),2);
-    if(t>=10.2) place($('Ldash'),2090,[800,300,1.0],WW*(1-x));
+    const P=place($('Ltick'),docH('tickets'),cam([[7.2,800,450,1.05],[7.45,800,450,1.05],[8.4,1300,R33Y-230,1.6],[10.2,1310,R33Y-210,1.65]],t),-WW*x);
+    box($('spot'),P.v(SLA[0]-8,SLA[1]-6),P.v(1566,docH('tickets')),eout(seg(t,8.45,8.8))*(1-seg(t,10.05,10.2)));
+    box($('ringA'),P.v(SLA[0],ROW33[1]),P.v(ROW33[2],ROW33[3]),eout(seg(t,9.0,9.35))*(1-seg(t,10.05,10.2)),2);
+    if(t>=10.2) place($('Ldash'),docH('dashboard'),[800,300,1.0],WW*(1-x));
   } else if(t<13.2){ // E · dashboard: the headline sentence, then workload and turnaround
     url='localhost:8000/';
-    const P=place($('Ldash'),2090,cam([[10.6,800,300,1.0],[11.7,800,300,1.02],[12.5,1300,960,1.45],[13.2,1310,970,1.48]],t));
-    box($('ringA'),P.v(1128,776),P.v(1560,1113),eout(seg(t,12.5,12.85)),2);
+    const P=place($('Ldash'),docH('dashboard'),cam([[10.6,800,300,1.0],[11.7,800,300,1.02],[12.5,WM[0]-44,WM[1]+16,1.45],[13.2,WM[0]-34,WM[1]+26,1.48]],t));
+    box($('ringA'),P.v(WORK[0],WORK[1]),P.v(WORK[2],WORK[3]),eout(seg(t,12.5,12.85)),2);
   } else if(t<18.0){ // F · Power BI, match cuts between the four pages
     url='Power BI Desktop — Ticketing Project Power BI File.pbip';
     let pi=0; PAGES.forEach((s,i)=>{if(t>=s)pi=i;});
@@ -401,10 +415,10 @@ window.render=function(t){
   const A=$('arch'); const aOut=eio(seg(t,20.9,21.15));
   A.style.visibility=(t>18.2&&t<21.2)?'visible':'hidden'; A.style.opacity=1-aOut; A.style.transform=`translateY(${-40*aOut}px)`;
   if(t>18.2&&t<21.2){
-    let s='<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#0d5a41"/></marker></defs>';
+    let s='<defs><marker id="ah" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9fdcbf"/></marker></defs>';
     CONN.forEach(([x0,x1,ts],i)=>{const g=eio(seg(t,ts,ts+0.25)); if(g<=0) return;
-      const xe=lerp(x0+6,x1-8,g); s+=`<line x1="${x0+6}" y1="${CY}" x2="${xe}" y2="${CY}" stroke="#0d5a41" stroke-width="2.5" ${g>0.98?'marker-end="url(#ah)"':''}/>`;
-      if(t>19.3){const ph=((t-19.3)/0.6+i*0.33)%1; const px=lerp(x0+10,x1-14,eio(ph)); s+=`<circle cx="${px}" cy="${CY}" r="5" fill="#0d5a41" opacity="${Math.sin(Math.PI*ph)}"/>`;}
+      const xe=lerp(x0+6,x1-8,g); s+=`<line x1="${x0+6}" y1="${CY}" x2="${xe}" y2="${CY}" stroke="#9fdcbf" stroke-width="2.5" ${g>0.98?'marker-end="url(#ah)"':''}/>`;
+      if(t>19.3){const ph=((t-19.3)/0.6+i*0.33)%1; const px=lerp(x0+10,x1-14,eio(ph)); s+=`<circle cx="${px}" cy="${CY}" r="5" fill="#9fdcbf" opacity="${Math.sin(Math.PI*ph)}"/>`;}
     });
     $('conn').innerHTML=s;
   }

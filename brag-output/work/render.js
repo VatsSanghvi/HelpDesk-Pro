@@ -1,7 +1,7 @@
 const { chromium } = require('playwright'); const fs=require('fs'); const {spawn}=require('child_process');
 const mode=process.argv[2]||'stills'; const FPS=30, DUR=30.6;
 (async()=>{
-  const html=fs.readFileSync('comp.html','utf8').replace('__PBI__',fs.readFileSync('pbi_data.json','utf8'));
+  const html=fs.readFileSync('comp.html','utf8').replace('__PBI__',fs.readFileSync('pbi_data.json','utf8')).replace('__BOX__',fs.readFileSync('shots/boxes.json','utf8'));
   fs.writeFileSync('comp_built.html',html);
   const b=await chromium.launch(); const ctx=await b.newContext({viewport:{width:1920,height:1080},deviceScaleFactor:1});
   const p=await ctx.newPage();

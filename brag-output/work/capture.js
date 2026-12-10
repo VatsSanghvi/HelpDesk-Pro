@@ -1,4 +1,5 @@
-// Captures every screen the v3 video uses, from the running app (seeded demo data).
+// Captures every screen the video uses, from the running app (seeded demo data).
+// Every position the video frames is written to shots/boxes.json, which render.js injects into comp.html.
 const { chromium } = require('playwright'); const B='http://localhost:8000';
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function login(b,e){const ctx=await b.newContext({viewport:{width:1600,height:900},deviceScaleFactor:2});const p=await ctx.newPage();
@@ -14,7 +15,9 @@ async function boxes(p,n){BOX[n]=await p.evaluate(()=>{const r=e=>{if(!e)return 
  const btn=t=>{const a=[...document.querySelectorAll('button,a.btn')].find(x=>x.textContent.trim().startsWith(t));return r(a);};
  return {h1:q('h1'),alert:q('.alert, .messages, [role=alert]'),row33:rowOf('TKT000033'),row32:rowOf('TKT000032'),slaHead:th('SLA')||th('Time against'),
   title:q('input[name=title]'),desc:q('textarea[name=problem_descp]'),cat:q('select[name=category]'),prio:q('select[name=priority]'),assignee:q('select[name=assigned_to]'),
-  submit:btn('Submit Ticket'),approve:btn('Approve & Assign'),csv:btn('CSV'),excel:btn('Excel'),transferBtn:btn('Transfer Ticket'),
+  submit:btn('Raise ticket'),approve:btn('Approve and assign'),csv:btn('CSV'),excel:btn('Excel'),transferBtn:btn('Transfer ticket'),
+  emailFact:r([...document.querySelectorAll('dd')].find(x=>x.textContent.includes('raised by email'))),
+  viewerRow:q('.progress-row'),transferForm:q('form.form'),
   commits:panel('What each priority'),workload:panel('Team workload'),triage:panel('Waiting for triage'),openPanel:panel('Open tickets'),charts:panel('Ticket volume'),
   figures:q('.figures, .figures-row, dl.figures'),docH:document.documentElement.scrollHeight};});}
 (async()=>{const b=await chromium.launch();
@@ -33,7 +36,7 @@ async function boxes(p,n){BOX[n]=await p.evaluate(()=>{const r=e=>{if(!e)return 
  console.log('type frames',i);
  await Promise.all([v.waitForNavigation(),submit.click()]); await sleep(1500); await v.setViewportSize({width:1600,height:900}); await sleep(500); await v.screenshot({path:'shots/after_submit.png'}); await boxes(v,'after_submit'); console.log('after submit',v.url());
  // 2 · admin triages it
- const a=await login(b,'admin@vatsfinancial.com');
+ const a=await login(b,'admin@vatsfinancial.com'); await a.setViewportSize({width:1600,height:1200}); // the approve form is taller than 900px
  await a.goto(B+'/ticket_list/Pending',{waitUntil:'networkidle'});
  const tid=await a.$$eval('a[href*="ticket_detail"]',(as,t)=>{const x=as.find(a=>a.textContent.includes(t));return x&&x.getAttribute('href').split('/').pop();},"Laptop won't start"); console.log('new ticket id',tid);
  await a.goto(B+'/ticket_approve/'+tid,{waitUntil:'networkidle'}); await a.evaluate(()=>document.fonts.ready); await sleep(1200);
@@ -43,7 +46,7 @@ async function boxes(p,n){BOX[n]=await p.evaluate(()=>{const r=e=>{if(!e)return 
  await a.selectOption('select[name=assigned_to]','4'); await tsnap();
  const ap=a.locator('form:has(select[name=priority]) button[type=submit]'); await ap.hover(); await tsnap();
  await Promise.all([a.waitForNavigation(),ap.click()]); await sleep(1500); await a.evaluate(()=>document.fonts.ready); await sleep(1200);
- await a.screenshot({path:'shots/triaged.png',fullPage:true}); await boxes(a,'triaged'); console.log('triaged',a.url());
+ await a.screenshot({path:'shots/triaged.png',fullPage:true}); await boxes(a,'triaged'); console.log('triaged',a.url()); await a.setViewportSize({width:1600,height:900});
  // 3 · the board, dashboard and the rest
  await full(a,'/ticket_list/','tickets'); await full(a,'/','dashboard'); await full(a,'/inbox/','inbox');
  await full(a,'/user_list/','users'); await full(a,'/ticket_transfer/7','transfer'); await full(a,'/ticket_detail/7','detail7');
