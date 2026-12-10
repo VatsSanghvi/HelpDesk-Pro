@@ -72,6 +72,46 @@ def guess_category(text):
     return None, None, None
 
 
+AUTH_METHOD = re.compile(r'\b(dkim|dmarc)\s*=\s*(\w+)([^;]*)', re.IGNORECASE)
+AUTH_DOMAIN = re.compile(r'\bheader\.(?:d|i|from)\s*=\s*@?([A-Za-z0-9.-]+)', re.IGNORECASE)
+
+
+def _same_or_parent(domain, sender_domain):
+    domain, sender_domain = domain.lower().rstrip('.'), sender_domain.lower().rstrip('.')
+    return sender_domain == domain or sender_domain.endswith('.' + domain)
+
+
+def sender_verified(message, sender):
+    """
+    True when the mail provider vouches that `sender` really sent the message.
+
+    The From header is written by whoever sends the email, so on its own it
+    proves nothing. The receiving provider (Gmail: mx.google.com) checks DKIM
+    and DMARC and puts its verdict in an Authentication-Results header at the
+    very top of the message. Only that top header is read, and only when it
+    names our provider, because a sender can add headers of their own further
+    down. The message counts as verified when DMARC passes, or DKIM passes for
+    the sender's own domain.
+    """
+    if not getattr(settings, 'SUPPORT_REQUIRE_SENDER_AUTH', True):
+        return True
+    results = message.get_all('Authentication-Results') or []
+    if not results:
+        return False
+    top = str(results[0])
+    authserv = top.split(';', 1)[0].strip().split()[0].lower() if top.strip() else ''
+    if authserv != getattr(settings, 'SUPPORT_AUTHSERV_ID', 'mx.google.com').lower():
+        return False
+    sender_domain = sender.rsplit('@', 1)[-1]
+    for method, verdict, props in AUTH_METHOD.findall(top):
+        if verdict.lower() != 'pass':
+            continue
+        domain = AUTH_DOMAIN.search(props)
+        if domain and _same_or_parent(domain.group(1), sender_domain):
+            return True
+    return False
+
+
 def _domain_allowed(address):
     allowed = getattr(settings, 'SUPPORT_ALLOWED_DOMAINS', [])
     return not allowed or address.rsplit('@', 1)[-1].lower() in allowed
@@ -110,7 +150,10 @@ def process_message(raw):
         return 'skipped', None
 
     body = _body_text(message)
-    user = User.objects.filter(email__iexact=sender, is_active=True).first()
+    verified = sender_verified(message, sender)
+    # An unverified sender is treated as a stranger: whatever they claim, the
+    # email cannot act as an existing user. An Admin reviews it instead.
+    user = User.objects.filter(email__iexact=sender, is_active=True).first() if verified else None
 
     # A reply about an existing ticket, from someone who is on it
     found = TICKET_NUMBER.search(subject)
@@ -134,7 +177,12 @@ def process_message(raw):
                                     subject=subject[:255], body=body, status='Accepted', ticket=ticket)
         return 'ticket', ticket
 
-    reason = 'Sender is outside the company domain' if not _domain_allowed(sender) else 'Sender has no account'
+    if not verified:
+        reason = 'Sender could not be verified (no DKIM or DMARC pass)'
+    elif not _domain_allowed(sender):
+        reason = 'Sender is outside the company domain'
+    else:
+        reason = 'Sender has no account'
     held = InboundEmail.objects.create(message_id=message_id[:255], sender=sender, sender_name=sender_name[:100],
                                        subject=subject[:255], body=body, reason=reason)
     for admin in User.objects.filter(role='Admin', is_active=True):

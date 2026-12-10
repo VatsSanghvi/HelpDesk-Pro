@@ -14,7 +14,9 @@ from django.template.loader import render_to_string
 from tickit import settings
 from django.test import Client
 
-from registration.decorators import adminnotallowed, manager_required, viewer_required, admin_required, viewernotallowed
+from registration.decorators import adminnotallowed, assigned_manager_required, manager_required, viewer_required, admin_required, viewernotallowed
+from django.views.decorators.http import require_POST
+from django.shortcuts import get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -290,13 +292,18 @@ def ticket_list_status(request, status):
 
 @login_required
 def ticket_detail(request, id):
-    ticket = Ticket.objects.get(id=id)
-    
-    if request.method == "POST":
-        print("Reached")
+    ticket = get_object_or_404(Ticket, id=id)
+
+    # Access is decided before anything is read from or written by the request:
+    # only the person who raised it, the Manager it is assigned to, or an Admin.
+    if not (ticket.created_by == request.user or request.user.role == "Admin" or ticket.assigned_to == request.user):
+        messages.warning(request, 'You are not allowed to access this page.')
+        return redirect('home')
+
+    if request.method == "POST" and request.POST.get('work_note', '').strip():
         work_note = Worknote()
         work_note.ticket = ticket
-        work_note.comment = request.POST['work_note']
+        work_note.comment = request.POST['work_note'].strip()
         work_note.commented_by = request.user
         work_note.type = "Comment"
         work_note.save()
@@ -312,16 +319,10 @@ def ticket_detail(request, id):
                 kind="Comment", ticket=ticket, actor=request.user,
             )
         
-    user = User.objects.get(email=ticket.created_by)
-    if ticket.created_by == request.user or request.user.role == "Admin" or ticket.assigned_to == request.user  :
-        my_string = "https://wa.me/91" + str(ticket.created_by.phone_number)
-        
-        context = {'ticket' : ticket , 'user' : user, "my_string" : my_string}
-        return render(request, 'vats/ticket_detail.html', context)
-    
-    else:
-        messages.warning(request, 'You are not allowed to access this page.')
-        return redirect('home')
+    user = ticket.created_by
+    my_string = "https://wa.me/91" + str(ticket.created_by.phone_number)
+    context = {'ticket' : ticket , 'user' : user, "my_string" : my_string}
+    return render(request, 'vats/ticket_detail.html', context)
 
 @login_required
 @admin_required
@@ -384,8 +385,12 @@ def ticket_approve(request, id):
 
 @login_required
 @admin_required
+@require_POST
 def ticket_reject(request,id):
-    ticket = Ticket.objects.get(id=id)
+    ticket = get_object_or_404(Ticket, id=id)
+    if ticket.status != "Pending":
+        messages.warning(request, 'Only a Pending ticket can be rejected.')
+        return redirect("ticket_detail", id)
     old_status = ticket.status
     ticket.status = "Rejected"
     ticket.save()
@@ -401,43 +406,45 @@ def ticket_reject(request,id):
         
     return redirect("ticket_detail",id)
 
-@login_required
-@manager_required
-def status_change_email_function(request,id):
-    ticket = Ticket.objects.get(id=id)
+def _move_ticket(request, id, expected, new_status):
+    """
+    One step of the Manager's workflow. Only the Manager the ticket is assigned
+    to may take it (checked by the decorator), and only from the status that
+    step starts at, so a ticket cannot jump ahead or be moved twice.
+    """
+    ticket = get_object_or_404(Ticket, id=id)
+    if ticket.status != expected:
+        messages.warning(request, f'{ticket.number} is {ticket.status}, so it cannot move to {new_status}.')
+        return redirect('ticket_detail', id)
+    ticket.status = new_status
     ticket.save()
-    messages.success(request, 'Ticket status updated.')
+    work_note_update(request, id, "Status", expected, new_status)
+    return _status_changed(request, ticket)
 
-    # Shared path for Scoping / In Progress / Completed, so the requester gets
-    # told about every move without duplicating this in three views.
+
+def _status_changed(request, ticket):
+    messages.success(request, 'Ticket status updated.')
     notify(
         ticket.created_by,
         f"{ticket.number} moved to {ticket.status}",
         kind="Status", ticket=ticket, actor=request.user,
     )
-            
     send_ticket_mail(ticket, [ticket.created_by], f'Ticket status updated: {ticket.status}',
                      f"{request.user.get_full_name()} moved your ticket to {ticket.status}.")
-    return (redirect('ticket_list'))
+    return redirect('ticket_list')
 
 
 @login_required
-@manager_required
+@assigned_manager_required
+@require_POST
 def ticket_scoping(request, id):
-    ticket = Ticket.objects.get(id=id)
-    ticket.status = 'Scoping'
-    ticket.save()
-    work_note_update(request, id, "Status", "Assigned", "Scoping")
-    return status_change_email_function(request, id)
+    return _move_ticket(request, id, "Assigned", "Scoping")
 
 @login_required
-@manager_required
+@assigned_manager_required
+@require_POST
 def ticket_inprogress(request, id):
-    ticket = Ticket.objects.get(id=id)
-    ticket.status = 'In Progress'
-    ticket.save()
-    work_note_update(request, id, "Status", "Scoping", "In Progress")
-    return status_change_email_function(request, id)
+    return _move_ticket(request, id, "Scoping", "In Progress")
 
 @login_required
 @viewernotallowed
@@ -577,6 +584,7 @@ def detail_create(request, id):
 
 @login_required
 @admin_required
+@require_POST
 def detail_delete(request, id):
     detail = Detail.objects.get(id=id)
     subcategory_id = detail.subcategory_id
@@ -584,6 +592,7 @@ def detail_delete(request, id):
     return redirect('detail_list', subcategory_id)
 
 
+@login_required
 def load_details(request):
     details = Detail.objects.filter(subcategory_id=request.GET.get('subcategory') or None)
     return render(request, 'vats/detail_dropdown_list_options.html', {'details': details})
@@ -619,24 +628,26 @@ def ticket_rate(request, id):
 
 @login_required
 @admin_required
+@require_POST
 def ticket_delete(request, id):
     ticket = Ticket.objects.get(id=id)
     ticket.delete()
     return redirect('ticket_list')
 
 @login_required
-@manager_required
-def ticket_completed(request,id):
-    ticket = Ticket.objects.get(id=id)
-    ticket.status = "Completed"
-    ticket.save()
-    work_note_update(request, id, "Status", "In Progress", "Completed")
-    return status_change_email_function(request, id)
+@assigned_manager_required
+@require_POST
+def ticket_completed(request, id):
+    return _move_ticket(request, id, "In Progress", "Completed")
 
 @login_required
 @adminnotallowed
+@require_POST
 def ticket_cancel(request,id):
-    ticket = Ticket.objects.get(id=id)
+    ticket = get_object_or_404(Ticket, id=id)
+    if ticket.status not in ("Pending", "Assigned", "Scoping", "In Progress"):
+        messages.warning(request, f'{ticket.number} is already {ticket.status}.')
+        return redirect('ticket_detail', id)
     ticket_old_status = ticket.status
     ticket.status = "Cancelled"
     ticket.save()
@@ -679,6 +690,7 @@ def category_list(request):
 
 @login_required
 @admin_required
+@require_POST
 def category_delete(request, id):
     category = Category.objects.get(id=id)
     category.delete()
@@ -714,6 +726,7 @@ def subcategory_list(request, id):
 
 @login_required
 @admin_required
+@require_POST
 def subcategory_delete(request, id):
     subcategory = Subcategory.objects.get(id=id)
     category_id = subcategory.category_id
@@ -744,6 +757,7 @@ def subcategory_delete(request, id):
     # context['form'] = form
     # return render(request, 'vats/worknotes_create.html', context)
 
+@login_required
 def load_subcategories(request):
     category_id = request.GET.get('category')
     subcategories = Subcategory.objects.filter(category_id=category_id).order_by('name')

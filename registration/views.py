@@ -55,6 +55,7 @@ class UserCreateView(LoginRequiredMixin, CreateView):
     form_class = CustomUserCreationForm
     template_name = 'registration/user_form.html'
 
+@method_decorator(my_user_details, name='dispatch')
 class UserUpdateView(LoginRequiredMixin, UpdateView):
     model = User
     fields = ('first_name', 'last_name')

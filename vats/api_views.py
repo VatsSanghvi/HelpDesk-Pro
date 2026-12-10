@@ -7,7 +7,6 @@ Endpoints added:
   GET  /api/v1/tickets/               — paginated, filterable ticket list
   POST /api/v1/tickets/               — create ticket (Viewer only)
   GET  /api/v1/tickets/<id>/          — ticket detail + worknotes
-  PATCH /api/v1/tickets/<id>/         — update status/assignee (Admin/Manager)
   GET  /api/v1/tickets/export/csv/    — download as CSV
   GET  /api/v1/tickets/export/excel/  — download as Excel
   GET  /api/v1/analytics/dashboard/   — KPI cards + chart data
@@ -32,6 +31,7 @@ from .models import Category, Subcategory, Ticket, Worknote
 from .serializers import (
     CategorySerializer,
     SubcategorySerializer,
+    TicketCreateSerializer,
     TicketDetailSerializer,
     TicketListSerializer,
     UserMinimalSerializer,
@@ -48,6 +48,21 @@ class IsAdmin(permissions.BasePermission):
         return request.user.is_authenticated and request.user.role == 'Admin'
 
 
+class TicketAccess(permissions.BasePermission):
+    """
+    Reading follows the role scoping of get_queryset(). Only a Viewer raises a
+    ticket, as in the web UI. Status, assignment, deletion and CSAT go through
+    the web views, which hold the workflow rules, so the API has no update or
+    delete route at all.
+    """
+    def has_permission(self, request, view):
+        if not request.user.is_authenticated:
+            return False
+        if request.method == 'POST':
+            return request.user.role == 'Viewer'
+        return request.method in permissions.SAFE_METHODS
+
+
 class IsAdminOrManager(permissions.BasePermission):
     def has_permission(self, request, view):
         return request.user.is_authenticated and request.user.role in ('Admin', 'Manager')
@@ -62,7 +77,8 @@ class TicketViewSet(viewsets.ModelViewSet):
       Manager → tickets assigned_to them
       Viewer  → tickets they created
     """
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [TicketAccess]
+    http_method_names  = ['get', 'post', 'head', 'options']
     filterset_class    = TicketFilter
     search_fields      = ['title', 'problem_descp', 'number']
     ordering_fields    = ['created_at', 'updated_at', 'priority', 'status', 'due_by']
@@ -82,15 +98,18 @@ class TicketViewSet(viewsets.ModelViewSet):
         return base.filter(created_by=user)
 
     def get_serializer_class(self):
-        if self.action in ('retrieve', 'update', 'partial_update'):
+        if self.action == 'create':
+            return TicketCreateSerializer
+        if self.action == 'retrieve':
             return TicketDetailSerializer
         return TicketListSerializer
 
     def perform_create(self, serializer):
-        serializer.save(
+        ticket = serializer.save(
             created_by=self.request.user,
             status='Pending',
         )
+        Worknote.objects.create(ticket=ticket, type='Create', comment='', commented_by=self.request.user)
 
     # ── CSV Export ────────────────────────────────────────────────────────────
     @action(detail=False, methods=['get'], url_path='export/csv')

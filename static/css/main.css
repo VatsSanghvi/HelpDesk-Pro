@@ -342,6 +342,9 @@ table { border-collapse: collapse; width: 100%; }
 .split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); }
 .split-col + .split-col { border-left: 1px solid var(--rule-strong); }
 .row-actions { display: inline-flex; align-items: center; gap: 0.375rem; }
+/* A one-button form for an action that changes data (POST, with a CSRF token).
+   display: contents lets the button sit in the action row like a link would. */
+.inline-form { display: contents; }
 .section-gap { margin-top: 2rem; }
 .stack-gap { margin-top: 1.5rem; }
 

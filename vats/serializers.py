@@ -89,6 +89,28 @@ class TicketListSerializer(serializers.ModelSerializer):
             'is_sla_breached', 'resolution_time_hours', 'first_response_time_hours',
             'csat_rating', 'csat_feedback',
         ]
+        read_only_fields = fields
+
+
+class TicketCreateSerializer(serializers.ModelSerializer):
+    """
+    What a Viewer may set when raising a ticket. Priority, status, assignment,
+    SLA dates and CSAT are decided later by the workflow, never by the caller.
+    """
+    class Meta:
+        model  = Ticket
+        fields = ['id', 'number', 'title', 'problem_descp', 'category', 'subcategory', 'detail', 'status']
+        read_only_fields = ['id', 'number', 'status']
+        extra_kwargs = {'category': {'required': True, 'allow_null': False},
+                        'subcategory': {'required': True, 'allow_null': False}}
+
+    def validate(self, data):
+        if data['subcategory'].category_id != data['category'].id:
+            raise serializers.ValidationError({'subcategory': 'This subcategory is not under that category.'})
+        detail = data.get('detail')
+        if detail and detail.subcategory_id != data['subcategory'].id:
+            raise serializers.ValidationError({'detail': 'This detail is not under that subcategory.'})
+        return data
 
 
 class TicketDetailSerializer(serializers.ModelSerializer):
@@ -117,4 +139,4 @@ class TicketDetailSerializer(serializers.ModelSerializer):
             'csat_rating', 'csat_feedback',
             'worknotes',
         ]
-        read_only_fields = ['number', 'created_by', 'created_at', 'updated_at']
+        read_only_fields = fields

@@ -35,8 +35,7 @@
           <td class="col-end col-tight">
             <span class="row-actions">
               <a class="btn btn-secondary btn-sm" href="{% url 'subcategory_create' category.id %}">{% icon 'plus' 'i-sm' %}Subcategory</a>
-              <a class="btn btn-danger btn-sm" href="{% url 'category_delete' category.id %}"
-                 data-confirm="Delete category {{ category.name }}? Its {{ category.ticket_set.count }} tickets and its subcategories are deleted with it.">Delete</a>
+              <form method="post" action="{% url 'category_delete' category.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger btn-sm" data-confirm="Delete category {{ category.name }}? Its {{ category.ticket_set.count }} tickets and its subcategories are deleted with it.">Delete</button></form>
             </span>
           </td>
         </tr>

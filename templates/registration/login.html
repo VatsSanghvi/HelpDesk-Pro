@@ -43,7 +43,9 @@
       <form method="POST" class="form">
         {% csrf_token %}
 
-        {% if form.errors %}
+        {% if locked %}
+        <div class="alert alert-error alert-inline" role="alert">{% icon 'triangle-alert' %}<span>{{ locked }}</span></div>
+        {% elif form.errors %}
         <div class="alert alert-error alert-inline" role="alert">{% icon 'triangle-alert' %}<span>Invalid email or password. Please try again.</span></div>
         {% endif %}
 

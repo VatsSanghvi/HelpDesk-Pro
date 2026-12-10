@@ -256,7 +256,7 @@ class ScreenTests(Fixture):
     def test_deleting_a_subcategory_returns_to_its_list(self):
         spare = Subcategory.objects.create(category=self.category, name="Spare")
         self.client.force_login(self.admin)
-        response = self.client.get(reverse("subcategory_delete", args=[spare.id]))
+        response = self.client.post(reverse("subcategory_delete", args=[spare.id]))
         self.assertRedirects(response, reverse("subcategory_list", args=[self.category.id]))
 
 
@@ -343,7 +343,7 @@ class AssignmentAndTransferTests(Fixture):
 
     def test_rejection_is_recorded_and_emailed(self):
         self.client.force_login(self.admin)
-        self.client.get(reverse("ticket_reject", args=[self.new.id]))
+        self.client.post(reverse("ticket_reject", args=[self.new.id]))
         self.assertTrue(self.new.Worknotes.filter(field_name="Status", new_value="Rejected").exists())
         self.assertEqual(mail.outbox[-1].to, ["viewer@example.com"])
 
@@ -354,8 +354,13 @@ class AssignmentAndTransferTests(Fixture):
         self.assertEqual(ticket.turnaround_text, "10 min")
 
 
-def raw_email(sender, subject, body, message_id="<m1@mail>", **headers):
+def raw_email(sender, subject, body, message_id="<m1@mail>", verified=True, **headers):
     message = RawEmail()
+    if verified:
+        # What Gmail stamps at the top of a message whose sender checked out.
+        domain = sender.rsplit("@", 1)[-1].rstrip(">")
+        message["Authentication-Results"] = (
+            f"mx.google.com; dkim=pass header.i=@{domain}; spf=pass; dmarc=pass header.from={domain}")
     message["From"], message["To"], message["Subject"], message["Message-ID"] = sender, "support@example.com", subject, message_id
     for key, value in headers.items():
         message[key.replace("_", "-")] = value

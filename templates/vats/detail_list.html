@@ -30,7 +30,7 @@
           <td><span class="t-title">{{ detail.name }}</span></td>
           <td>{{ detail.ticket_set.count }} tickets</td>
           <td class="col-end col-tight">
-            <a class="btn btn-danger btn-sm" href="{% url 'detail_delete' detail.id %}" data-confirm="Delete {{ detail.name }}? Its tickets stay, without this detail.">Delete</a>
+            <form method="post" action="{% url 'detail_delete' detail.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger btn-sm" data-confirm="Delete {{ detail.name }}? Its tickets stay, without this detail.">Delete</button></form>
           </td>
         </tr>
         {% endfor %}

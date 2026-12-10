@@ -21,7 +21,6 @@ urlpatterns = [
     path('notification/<int:id>/', views.notification_open, name='notification_open'),
     path('notifications/read_all/', views.notifications_mark_all_read, name='notifications_mark_all_read'),
     path('email_template/',views.ticket_create, name='email_template'),
-    path('status_change_email_template/',views.status_change_email_function, name='tatus_change_email_template'),
     # path('worknotes_create/<int:id>',views.worknotes_create, name='worknotes_create'),
     
     # CATEGORY URLS
