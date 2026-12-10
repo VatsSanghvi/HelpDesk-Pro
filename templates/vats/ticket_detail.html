@@ -20,7 +20,7 @@
   <div class="page-actions">
     {% if request.user.role == "Admin" and ticket.status == "Pending" %}
       <a class="btn btn-primary" href="{% url 'ticket_approve' ticket.id %}">{% icon 'check' %}Approve</a>
-      <a class="btn btn-danger" href="{% url 'ticket_reject' ticket.id %}" data-confirm="Reject {{ ticket.number }}? The person who raised it will be told.">{% icon 'x' %}Reject</a>
+      <form method="post" action="{% url 'ticket_reject' ticket.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger" data-confirm="Reject {{ ticket.number }}? The person who raised it will be told.">{% icon 'x' %}Reject</button></form>
     {% endif %}
 
     {% if request.user.role == "Admin" %}{% if ticket.status == "Assigned" or ticket.status == "Scoping" or ticket.status == "In Progress" %}
@@ -29,23 +29,23 @@
 
     {% if request.user.role == "Manager" %}
       {% if ticket.status == "Assigned" %}
-        <a class="btn btn-primary" href="{% url 'ticket_scoping' ticket.id %}">{% icon 'arrow-right' %}Scoping</a>
+        <form method="post" action="{% url 'ticket_scoping' ticket.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-primary">{% icon 'arrow-right' %}Scoping</button></form>
       {% elif ticket.status == "Scoping" %}
-        <a class="btn btn-primary" href="{% url 'ticket_inprogress' ticket.id %}">{% icon 'arrow-right' %}In Progress</a>
+        <form method="post" action="{% url 'ticket_inprogress' ticket.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-primary">{% icon 'arrow-right' %}In Progress</button></form>
       {% elif ticket.status == "In Progress" %}
-        <a class="btn btn-primary" href="{% url 'ticket_completed' ticket.id %}">{% icon 'check' %}Complete</a>
+        <form method="post" action="{% url 'ticket_completed' ticket.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-primary">{% icon 'check' %}Complete</button></form>
       {% endif %}
       {% if ticket.status == "Assigned" or ticket.status == "Scoping" or ticket.status == "In Progress" %}
         <a class="btn btn-secondary" href="{% url 'ticket_transfer' ticket.id %}">{% icon 'corner-down-right' %}Transfer</a>
         <a class="btn btn-secondary" href="{% url 'ticket_update' ticket.id %}">{% icon 'pencil' %}Edit</a>
-        <a class="btn btn-danger" href="{% url 'ticket_cancel' ticket.id %}" data-confirm="Cancel {{ ticket.number }}? This stops the SLA clock and cannot be undone.">Cancel</a>
+        <form method="post" action="{% url 'ticket_cancel' ticket.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger" data-confirm="Cancel {{ ticket.number }}? This stops the SLA clock and cannot be undone.">Cancel</button></form>
       {% endif %}
       <a class="btn btn-secondary" href="{{ my_string }}" target="_blank" rel="noopener">{% icon 'message-circle' %}WhatsApp</a>
     {% endif %}
 
     {% if request.user.role == "Viewer" and ticket.created_by == request.user %}
       {% if ticket.status != "Completed" and ticket.status != "Cancelled" and ticket.status != "Rejected" %}
-        <a class="btn btn-danger" href="{% url 'ticket_cancel' ticket.id %}" data-confirm="Cancel {{ ticket.number }}? The IT team will stop working on it.">Cancel ticket</a>
+        <form method="post" action="{% url 'ticket_cancel' ticket.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger" data-confirm="Cancel {{ ticket.number }}? The IT team will stop working on it.">Cancel ticket</button></form>
       {% endif %}
     {% endif %}
   </div>

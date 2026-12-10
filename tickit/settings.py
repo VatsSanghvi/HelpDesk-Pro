@@ -1,6 +1,6 @@
 """
 Django settings for tickit project — HelpDesk Pro v2
-Compatible with Django 5.1 + Python 3.13
+Compatible with Django 5.2 LTS + Python 3.13
 """
 from pathlib import Path
 import environ
@@ -9,7 +9,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # ── Environment ────────────────────────────────────────────────────
 env = environ.Env(
-    DEBUG=(bool, True),
+    # Off unless .env turns it on: a debug page shows code, settings and SQL.
+    DEBUG=(bool, False),
     SLA_HIGH_HOURS=(int, 4),
     SLA_MODERATE_HOURS=(int, 24),
     SLA_LOW_HOURS=(int, 72),
@@ -18,7 +19,7 @@ environ.Env.read_env(BASE_DIR / '.env')
 
 SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
-ALLOWED_HOSTS = ['localhost', '127.0.0.1']
+ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
 # SLA hours per priority — change in .env without touching code
 SLA_HOURS = {
@@ -40,6 +41,12 @@ SUPPORT_IMAP_PASSWORD = env('SUPPORT_IMAP_PASSWORD', default='')
 # e.g. "atulauto.co.in"). Empty means any known user. Everyone else is held
 # for an Admin to review.
 SUPPORT_ALLOWED_DOMAINS = [d.strip().lower() for d in env('SUPPORT_ALLOWED_DOMAINS', default='').split(',') if d.strip()]
+# The From address of an email can be forged. Mail only acts as a user when
+# the mail provider's Authentication-Results header (added by SUPPORT_AUTHSERV_ID,
+# mx.google.com for Gmail) shows a DKIM or DMARC pass for the sender's domain.
+# Anything else waits for an Admin. Turn off only for local testing.
+SUPPORT_REQUIRE_SENDER_AUTH = env.bool('SUPPORT_REQUIRE_SENDER_AUTH', default=True)
+SUPPORT_AUTHSERV_ID         = env('SUPPORT_AUTHSERV_ID', default='mx.google.com')
 
 # Twilio — read from .env (no longer hardcoded in models.py)
 TWILIO_ACCOUNT_SID = env('TWILIO_ACCOUNT_SID', default='')
@@ -158,6 +165,30 @@ EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
 STATIC_URL  = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']   # your static/ folder with css/main.css
 STATIC_ROOT = BASE_DIR / 'staticfiles'     # for collectstatic in production
+
+# ── Sign-in throttling ─────────────────────────────────────────────
+# Failed sign-ins and password-reset requests allowed per address (and per
+# client IP) in LOGIN_LOCKOUT_MINUTES before further tries are refused.
+LOGIN_MAX_ATTEMPTS    = env.int('LOGIN_MAX_ATTEMPTS', default=5)
+LOGIN_LOCKOUT_MINUTES = env.int('LOGIN_LOCKOUT_MINUTES', default=15)
+
+# ── HTTPS hardening ────────────────────────────────────────────────
+# Set USE_HTTPS=True in .env wherever the site is served over HTTPS: cookies
+# then travel only over HTTPS, and HTTP requests are redirected to it.
+USE_HTTPS = env.bool('USE_HTTPS', default=False)
+SESSION_COOKIE_HTTPONLY = True
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = 'same-origin'
+X_FRAME_OPTIONS = 'DENY'
+if USE_HTTPS:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+    SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=3600)
+    # Only when a proxy in front of the app sets this header and strips any
+    # copy the client sent (Heroku, Render, nginx with the matching config).
+    if env.bool('BEHIND_HTTPS_PROXY', default=False):
+        SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # ── Misc ───────────────────────────────────────────────────────────
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

@@ -2,10 +2,13 @@ from . import views
 from django.urls import path
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.urls import urlpatterns as auth_url_patterns
+from .throttle import ThrottledLoginView, ThrottledPasswordResetView
 
 urlpatterns = [
     path('', views.home, name='home'),
-    path('login/', auth_views.LoginView.as_view(redirect_authenticated_user=True), name='login'),
+    path('login/', ThrottledLoginView.as_view(redirect_authenticated_user=True), name='login'),
+    # Listed before Django's own auth URLs below, so this one is used.
+    path('password_reset/', ThrottledPasswordResetView.as_view(), name='password_reset'),
     path('logout/', auth_views.LogoutView.as_view(next_page='login'), name='logout'),
 
     # USER URLS

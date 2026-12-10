@@ -29,7 +29,7 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 - **CSV & Excel export** — all active filters carry through to the download
 
 ### Technical
-- **REST API** (`/api/v1/`) — full CRUD, filtering, search, pagination, analytics endpoints
+- **REST API** (`/api/v1/`) — read and create, filtering, search, pagination, analytics endpoints
 - **Dedicated reporting endpoint** — flat denormalised JSON feed for BI tools, key-authenticated
 - **Secure config** — all secrets in `.env`, never committed
 
@@ -107,7 +107,7 @@ powerbi/
 
 | Layer | Technology |
 |---|---|
-| Backend | Python 3.13, Django 5.1 |
+| Backend | Python 3.13, Django 5.2 LTS |
 | REST API | Django REST Framework 3.15, django-filter |
 | Frontend | Django templates, a self-contained CSS design system (no framework), Chart.js 4 shipped with the app |
 | Business Intelligence | Power BI Desktop (PBIP/PBIR), DAX, Power Query (M) |
@@ -182,8 +182,8 @@ python manage.py test
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET / POST | `/api/v1/tickets/` | List (role-filtered) or create |
-| GET / PATCH | `/api/v1/tickets/<id>/` | Detail with activity log, or update |
+| GET / POST | `/api/v1/tickets/` | List (role-filtered), or create (Viewer only) |
+| GET | `/api/v1/tickets/<id>/` | Detail with activity log (status changes go through the web workflow) |
 | GET | `/api/v1/tickets/export/csv/` | Export filtered tickets as CSV |
 | GET | `/api/v1/tickets/export/excel/` | Export filtered tickets as Excel |
 | GET | `/api/v1/analytics/dashboard/` | KPI cards + chart data in one call |

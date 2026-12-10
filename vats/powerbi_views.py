@@ -20,6 +20,8 @@ Usage from Power BI:
 Security note: this is intended for local/demo use only. If you ever deploy
 this publicly, treat POWERBI_API_KEY exactly like a password.
 """
+import hmac
+
 from django.http import JsonResponse
 from django.conf import settings
 from django.views.decorators.csrf import csrf_exempt
@@ -38,10 +40,13 @@ def powerbi_tickets_feed(request):
     not a user-facing endpoint) as a flat JSON array, ready for Power BI's
     Web connector to turn straight into a table.
     """
-    provided_key = request.GET.get('key', '')
+    # A header keeps the key out of server and proxy logs; ?key= still works
+    # for Power BI's plain Web connector.
+    provided_key = request.headers.get('X-API-Key') or request.GET.get('key', '')
     expected_key = getattr(settings, 'POWERBI_API_KEY', '')
 
-    if not expected_key or provided_key != expected_key:
+    # compare_digest takes the same time however much of the key matches.
+    if not expected_key or not hmac.compare_digest(provided_key.encode(), expected_key.encode()):
         return JsonResponse({'error': 'Invalid or missing API key'}, status=403)
 
     tickets = Ticket.objects.select_related(
