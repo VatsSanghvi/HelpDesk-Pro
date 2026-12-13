@@ -139,12 +139,14 @@ class SlaPolicy(models.Model):
         on_delete=models.CASCADE, null=True, blank=True,
     )
 
-    high_response_hours       = _hours_field(_("High: response (hours)"), required=False)
-    high_resolution_hours     = _hours_field(_("High: resolution (hours)"))
-    moderate_response_hours   = _hours_field(_("Moderate: response (hours)"), required=False)
-    moderate_resolution_hours = _hours_field(_("Moderate: resolution (hours)"))
-    low_response_hours        = _hours_field(_("Low: response (hours)"), required=False)
-    low_resolution_hours      = _hours_field(_("Low: resolution (hours)"))
+    p1_response_hours   = _hours_field(_("P1 Critical: response (hours)"), required=False)
+    p1_resolution_hours = _hours_field(_("P1 Critical: resolution (hours)"))
+    p2_response_hours   = _hours_field(_("P2 High: response (hours)"), required=False)
+    p2_resolution_hours = _hours_field(_("P2 High: resolution (hours)"))
+    p3_response_hours   = _hours_field(_("P3 Moderate: response (hours)"), required=False)
+    p3_resolution_hours = _hours_field(_("P3 Moderate: resolution (hours)"))
+    p4_response_hours   = _hours_field(_("P4 Low: response (hours)"), required=False)
+    p4_resolution_hours = _hours_field(_("P4 Low: resolution (hours)"))
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -162,7 +164,7 @@ class SlaPolicy(models.Model):
     def targets(self, priority):
         """(response_hours, resolution_hours) for a priority, as Decimals; response may be None."""
         key = (priority or "").lower()
-        if key not in ("high", "moderate", "low"):
+        if key not in ("p1", "p2", "p3", "p4"):
             return None, None
         return getattr(self, f"{key}_response_hours"), getattr(self, f"{key}_resolution_hours")
 
@@ -194,10 +196,12 @@ class Ticket(models.Model):
     )
 
     # ── Priority choices (UNCHANGED) ─────────────────────────────────────────
+    # P1 is the most urgent. The labels follow the usual ITSM names.
     priority_choice = (
-        ("High",     "High"),
-        ("Moderate", "Moderate"),
-        ("Low",      "Low"),
+        ("P1", "P1 - Critical"),
+        ("P2", "P2 - High"),
+        ("P3", "P3 - Moderate"),
+        ("P4", "P4 - Low"),
     )
 
     # ── Original fields (ALL UNCHANGED) ──────────────────────────────────────
@@ -537,8 +541,7 @@ class Ticket(models.Model):
             return float(self.response_hours)
         if self.resolution_hours is not None:
             return float(self.resolution_hours)
-        sla_hours = getattr(settings, 'SLA_HOURS', {'High': 4, 'Moderate': 24, 'Low': 72})
-        return sla_hours.get(self.priority)
+        return settings.SLA_HOURS.get(self.priority)
 
     # The waiting clock's track is wider than the SLA window so that a breach
     # has somewhere to go: the window fills the first three quarters, and the

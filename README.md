@@ -16,7 +16,7 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 - **Role-Based Access Control** — Admin, Manager, Viewer, each with a different queryset and different permissions
 - **Ticket Lifecycle Management** — 7 stages: Pending → Assigned → Scoping → In Progress → Completed (plus Cancelled, Rejected)
 - **Work Notes & Audit Trail** — every status change and field update logged with actor and timestamp
-- **Automated SLA Tracking** — `due_by` calculated from priority on creation (High 4h / Moderate 24h / Low 72h); breach flagged automatically
+- **Automated SLA Tracking** — response and resolution deadlines per priority (P1 to P4) from configurable SLA policies per customer, product, service or contact; breach flagged automatically
 - **Email notifications** — to the requester when a ticket is raised, assigned, moved, transferred, rejected, cancelled or completed, and to the assignee when a ticket is assigned or transferred to them
 - **Tickets by email** — an email to the support mailbox becomes a ticket; a reply with the ticket number in its subject is added to that ticket; unknown senders wait for an Admin to accept or dismiss
 - **Transfer** — the owner of a ticket (or an Admin) hands it to another Manager with an optional reason; the handover is recorded and emailed
@@ -37,7 +37,7 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 
 ## 🖥 The interface
 
-The app is designed as a **triage board**. A deep theatre-green frame holds a lit, near-neutral board so that red is unmissable, priority is a numbered square (1 High, 2 Moderate, 3 Low, dashed for Untriaged), and every open ticket carries a **waiting clock**: a gauge that fills as its SLA window is used, sage while there is time, amber for the last quarter, solid red once the deadline has passed.
+The app is designed as a **triage board**. A deep theatre-green frame holds a lit, near-neutral board so that red is unmissable, priority is a labelled square (P1 Critical, P2 High, P3 Moderate, P4 Low, dashed for Untriaged), and every open ticket carries a **waiting clock**: a gauge that fills as its SLA window is used, sage while there is time, amber for the last quarter, solid red once the deadline has passed.
 
 - **Dashboard, per role.** The Admin's opens with one sentence ("3 tickets are past their SLA deadline"), then the open tickets ordered by urgency, the tickets waiting for triage, and team workload. A Manager sees the same for their own queue. An employee sees each of their tickets on a five-step progress line.
 - **Ticket list.** Status tabs with live counts, search, bulk actions, CSV and Excel export. On a narrow screen each row becomes a readable block instead of a table that scrolls sideways.
@@ -156,7 +156,7 @@ Visit http://localhost:8000
 ```bash
 python manage.py seed_data
 ```
-Creates a fictional company with 5 categories, 9 users and about 30 tickets, dated relative to now so the SLA clocks show a realistic mix of on-time, close and late. Run it again with `--retime` before a demo to refresh the dates.
+Creates a fictional company with 5 categories, 9 users, 3 customers, 5 products, 3 services, 7 SLA policies and 30 tickets. Each ticket shows one case (untriaged, waiting on a response, responded late, nearly due, breached, completed on time or late, cancelled, rejected, transferred, raised by email) across P1 to P4. Dates are relative to now, so run `python manage.py seed_data --reset` shortly before a demo to rebuild the tickets dated from that moment.
 
 ### 7. Test accounts with real inboxes (optional)
 ```bash

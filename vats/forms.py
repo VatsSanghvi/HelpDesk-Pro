@@ -186,9 +186,10 @@ class SlaPolicyForm(forms.ModelForm):
         model = SlaPolicy
         fields = (
             "name", "is_active", "customer", "product", "service", "contact",
-            "high_response_hours", "high_resolution_hours",
-            "moderate_response_hours", "moderate_resolution_hours",
-            "low_response_hours", "low_resolution_hours",
+            "p1_response_hours", "p1_resolution_hours",
+            "p2_response_hours", "p2_resolution_hours",
+            "p3_response_hours", "p3_resolution_hours",
+            "p4_response_hours", "p4_resolution_hours",
         )
 
     def __init__(self, *args, **kwargs):
@@ -213,7 +214,7 @@ class SlaPolicyForm(forms.ModelForm):
                     f'The active policy "{clash.name}" already covers exactly these conditions. '
                     'Change the conditions, or switch one of the two off.'
                 )
-        for level in ('high', 'moderate', 'low'):
+        for level in ('p1', 'p2', 'p3', 'p4'):
             response = data.get(f'{level}_response_hours')
             resolution = data.get(f'{level}_resolution_hours')
             if response is not None and resolution is not None and response > resolution:

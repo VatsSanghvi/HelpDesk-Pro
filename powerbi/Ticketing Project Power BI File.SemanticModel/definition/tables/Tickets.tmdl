@@ -70,7 +70,7 @@ table Tickets
 			
 			CALCULATE(
 			    COUNTROWS(Tickets),
-			    Tickets[priority] = "High",
+			    Tickets[priority] IN {"P1", "P2"},
 			    Tickets[is_open] = TRUE
 			)
 		formatString: 0

@@ -324,9 +324,10 @@ document.addEventListener('DOMContentLoaded', function () {
 
       var dist = charts.priority_dist;
       bars('priority-bars', [
-        { name: 'High', count: dist.High || 0, cls: 'bar-high' },
-        { name: 'Moderate', count: dist.Moderate || 0, cls: 'bar-moderate' },
-        { name: 'Low', count: dist.Low || 0, cls: 'bar-low' },
+        { name: 'P1 Critical', count: dist.P1 || 0, cls: 'bar-p1' },
+        { name: 'P2 High', count: dist.P2 || 0, cls: 'bar-p2' },
+        { name: 'P3 Moderate', count: dist.P3 || 0, cls: 'bar-p3' },
+        { name: 'P4 Low', count: dist.P4 || 0, cls: 'bar-p4' },
         { name: 'Untriaged', count: dist['null'] || dist.None || 0, cls: 'bar-none' }
       ].filter(function (row) { return row.count; }), 'No tickets yet.');
 

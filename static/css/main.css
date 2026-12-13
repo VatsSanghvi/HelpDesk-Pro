@@ -455,12 +455,13 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 .prio { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; white-space: nowrap; }
 .prio-sq {
   display: inline-grid; place-items: center; flex: none;
-  width: 1.75rem; height: 1.75rem; border-radius: var(--r-sm);
-  font-size: 0.9375rem; font-weight: 700; line-height: 1;
+  min-width: 1.75rem; height: 1.75rem; padding: 0 0.25rem; border-radius: var(--r-sm);
+  font-size: 0.8125rem; font-weight: 700; line-height: 1;
 }
-.prio-high .prio-sq { background: var(--p1); color: #fff; }
-.prio-moderate .prio-sq { background: var(--p2); color: var(--ink); }
-.prio-low .prio-sq { background: var(--p3); color: #fff; }
+.prio-p1 .prio-sq { background: var(--p1); color: #fff; }
+.prio-p2 .prio-sq { background: var(--p2); color: var(--ink); }
+.prio-p3 .prio-sq { background: var(--p3); color: #fff; }
+.prio-p4 .prio-sq { background: var(--room); color: var(--room-ink); }
 /* Untriaged is a real state, drawn as provisional: dashed, unfilled. */
 .prio-none { font-weight: 600; color: var(--ink-2); }
 .prio-none .prio-sq { border: 1.5px dashed var(--ink-3); color: var(--ink-3); }
@@ -651,9 +652,10 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 .bar-n { color: var(--ink-2); }
 .bar .meter { height: 10px; border-radius: 2px; }
 .bar .meter i { border-radius: 2px; }
-.bar-high .meter i { background: var(--p1); }
-.bar-moderate .meter i { background: var(--p2); }
-.bar-low .meter i { background: var(--p3); }
+.bar-p1 .meter i { background: var(--p1); }
+.bar-p2 .meter i { background: var(--p2); }
+.bar-p3 .meter i { background: var(--p3); }
+.bar-p4 .meter i { background: var(--room-ink); }
 /* Untriaged has no rank yet: an outline, not a fill, like its dashed square. */
 .bar-none .meter i { background: var(--paper); border: 1.5px dashed var(--ink-3); }
 

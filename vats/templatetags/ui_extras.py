@@ -12,7 +12,8 @@ AVATAR_BUCKETS = 6
 
 # Triage rank shown inside the priority square. The number carries the rank
 # independently of the colour, so it survives colour blindness and print.
-PRIORITY_RANK = {"High": 1, "Moderate": 2, "Low": 3}
+PRIORITY_RANK = {"P1": 1, "P2": 2, "P3": 3, "P4": 4}
+PRIORITY_NAME = {"P1": "Critical", "P2": "High", "P3": "Moderate", "P4": "Low"}
 
 # The linear part of the lifecycle. Cancelled and Rejected are exits, not steps.
 LIFECYCLE = ("Pending", "Assigned", "Scoping", "In Progress", "Completed")
@@ -69,6 +70,12 @@ def priority_rank(priority):
 
 
 @register.filter
+def priority_name(priority):
+    """'P1' -> 'Critical'. The square already shows the P-number."""
+    return PRIORITY_NAME.get(priority, priority or "")
+
+
+@register.filter
 def slug_status(status):
     """'In Progress' -> 'in-progress', for class names."""
     return (status or "").lower().replace(" ", "-")
@@ -104,11 +111,19 @@ def lifecycle(ticket):
 @register.simple_tag
 def sla_windows():
     """Hours allowed per priority, for explaining what a priority commits to."""
-    hours = getattr(settings, "SLA_HOURS", {"High": 4, "Moderate": 24, "Low": 72})
-    return [
-        {"priority": name, "rank": PRIORITY_RANK[name], "hours": hours.get(name)}
-        for name in ("High", "Moderate", "Low")
-    ]
+    # The catch-all policy (no conditions) is what most tickets get; without
+    # one, the default hours from settings apply and there is no response target.
+    from vats.models import SlaPolicy
+    default = SlaPolicy.objects.filter(
+        is_active=True, customer__isnull=True, product__isnull=True,
+        service__isnull=True, contact__isnull=True,
+    ).order_by("pk").first()
+    windows = []
+    for name in PRIORITY_RANK:
+        response, resolution = default.targets(name) if default else (None, settings.SLA_HOURS.get(name))
+        windows.append({"priority": name, "rank": PRIORITY_RANK[name],
+                        "hours": resolution, "response": response})
+    return windows
 
 
 @register.simple_tag

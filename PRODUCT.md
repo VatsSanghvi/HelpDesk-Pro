@@ -44,7 +44,7 @@ and Excel export, a REST API, and a Power BI report.
 - Ticket lifecycle: Pending, Assigned, Scoping, In Progress, Completed, plus
   Cancelled and Rejected.
 - Priority is empty until an Admin triages the ticket ("Untriaged").
-- SLA windows by priority: High 4h, Moderate 24h, Low 72h (configurable).
+- Priorities P1 Critical, P2 High, P3 Moderate, P4 Low. Each has a response SLA (raised to first response) and a resolution SLA (first response to completion), set by Admin-managed SLA policies per customer, product, service or contact.
 - Email and WhatsApp notifications go out on creation and status change.
 - A separate four-page Power BI report reads a key-authenticated feed. It is
   out of scope for app design work.
@@ -71,7 +71,7 @@ and Excel export, a REST API, and a Power BI report.
 ## Evidence on Hand
 
 - Seeded demo dataset for a fictional company, Vats Financial Services
-  (`python manage.py seed_data`): 5 categories, 9 users, about 30 tickets.
+  (`python manage.py seed_data`): 5 categories, 9 users, 30 tickets covering every SLA case, and 7 SLA policies.
 - 30-second demo video of the triage-board interface, with its shot plan and source captures: `brag-output/`.
 - Before and after screenshots of the previous redesign: `docs/ui-before/`,
   `docs/ui-after/`.

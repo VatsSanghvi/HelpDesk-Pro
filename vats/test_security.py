@@ -40,7 +40,7 @@ class SecurityFixture(TestCase):
         cache.clear()
         self.ticket = Ticket.objects.create(
             title="Laptop is dead", problem_descp="It will not start.", created_by=self.viewer,
-            status="Assigned", priority="High", assigned_to=self.manager,
+            status="Assigned", priority="P2", assigned_to=self.manager,
             category=self.category, subcategory=self.subcategory,
         )
 
@@ -62,10 +62,10 @@ class ApiWorkflowTests(SecurityFixture):
 
     def test_viewer_cannot_patch_status(self):
         response = self.as_user(self.viewer).patch(
-            self.url(), {"status": "Completed", "priority": "Low"}, content_type="application/json")
+            self.url(), {"status": "Completed", "priority": "P4"}, content_type="application/json")
         self.assertIn(response.status_code, (403, 405))
         self.assertEqual(self.reload().status, "Assigned")
-        self.assertEqual(self.ticket.priority, "High")
+        self.assertEqual(self.ticket.priority, "P2")
 
     def test_viewer_cannot_delete(self):
         response = self.as_user(self.viewer).delete(self.url())
@@ -87,7 +87,7 @@ class ApiWorkflowTests(SecurityFixture):
     def test_viewer_create_ignores_workflow_fields(self):
         response = self.as_user(self.viewer).post("/api/v1/tickets/", {
             "title": "New one", "problem_descp": "Help", "category": self.category.id,
-            "subcategory": self.subcategory.id, "priority": "High", "status": "Completed",
+            "subcategory": self.subcategory.id, "priority": "P2", "status": "Completed",
             "csat_rating": 5, "assigned_to": self.manager.id,
         }, content_type="application/json")
         self.assertEqual(response.status_code, 201)

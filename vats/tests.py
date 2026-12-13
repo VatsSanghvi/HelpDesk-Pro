@@ -7,6 +7,7 @@ Run with:  python manage.py test
 import re
 from datetime import timedelta
 
+from django.conf import settings
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
@@ -41,7 +42,7 @@ class Fixture(TestCase):
         cls.manager = make_user("manager@example.com", "Manager", "Sarah", "Chen")
         cls.viewer = make_user("viewer@example.com", "Viewer", "James", "Wilson")
 
-    def ticket(self, title, status="Assigned", priority="High", used=0.5, manager=None):
+    def ticket(self, title, status="Assigned", priority="P2", used=0.5, manager=None):
         """
         A ticket whose SLA window is `used` consumed: 0.5 is halfway through,
         1.2 is 20% past the deadline. Pending tickets get no priority or clock.
@@ -55,7 +56,7 @@ class Fixture(TestCase):
         )
         Worknote.objects.create(ticket=ticket, type="Create", comment="", commented_by=self.viewer)
         if not pending:
-            window = timedelta(hours={"High": 4, "Moderate": 24, "Low": 72}[priority])
+            window = timedelta(hours=settings.SLA_HOURS[priority])
             created = timezone.now() - window * used
             Ticket.objects.filter(pk=ticket.pk).update(created_at=created, due_by=created + window)
             ticket.refresh_from_db()
@@ -72,7 +73,7 @@ class SlaClockTests(Fixture):
         self.assertAlmostEqual(clock["pct"], 37.5, delta=0.5)
 
     def test_last_quarter_of_the_window_warns(self):
-        self.assertEqual(self.ticket("Late stage", priority="Low", used=0.8).sla_clock["tone"], "soon")
+        self.assertEqual(self.ticket("Late stage", priority="P4", used=0.8).sla_clock["tone"], "soon")
 
     def test_last_hour_warns_even_early_in_a_short_window(self):
         # A 4-hour ticket with 50 minutes left has used ~79% of its window.
@@ -234,7 +235,7 @@ class ScreenTests(Fixture):
         self.assertContains(response, "waiting for triage")
 
     def test_ticket_list_puts_what_needs_attention_first(self):
-        self.ticket("Due later", status="Assigned", priority="Low", used=0.1)
+        self.ticket("Due later", status="Assigned", priority="P4", used=0.1)
         self.ticket("Overdue", status="Assigned", used=1.5)
         self.client.force_login(self.admin)
         titles = [t.title for t in self.client.get(reverse("ticket_list")).context["tickets"]]
@@ -307,7 +308,7 @@ class AssignmentAndTransferTests(Fixture):
         self.client.force_login(self.admin)
         return self.client.post(reverse("ticket_approve", args=[self.new.id]), {
             "category": self.category.id, "subcategory": self.subcategory.id,
-            "priority": "High", "assigned_to": self.manager.id,
+            "priority": "P2", "assigned_to": self.manager.id,
         })
 
     def test_assignment_emails_the_assignee_and_the_requester(self):

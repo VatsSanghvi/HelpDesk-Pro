@@ -25,9 +25,9 @@ def make_user(email, role, customer=None):
     return user
 
 
-def targets(high=(1, 4), moderate=(4, 24), low=(8, 72)):
+def targets(p1=(1, 4), p2=(2, 12), p3=(4, 24), p4=(8, 72)):
     out = {}
-    for level, (resp, res) in (("high", high), ("moderate", moderate), ("low", low)):
+    for level, (resp, res) in (("p1", p1), ("p2", p2), ("p3", p3), ("p4", p4)):
         out[f"{level}_response_hours"] = None if resp is None else Decimal(str(resp))
         out[f"{level}_resolution_hours"] = Decimal(str(res))
     return out
@@ -59,7 +59,7 @@ class SlaFixture(TestCase):
             priority=priority, status=status, **fields,
         )
 
-    def triage(self, ticket, priority="High"):
+    def triage(self, ticket, priority="P1"):
         ticket.priority = priority
         ticket.status = "Assigned"
         ticket.assigned_to = self.manager
@@ -71,10 +71,10 @@ class SlaFixture(TestCase):
 class NoPolicyTests(SlaFixture):
     """Without policies the app behaves exactly as it did before."""
 
-    @override_settings(SLA_HOURS={"High": 4, "Moderate": 24, "Low": 72})
+    @override_settings(SLA_HOURS={"P1": 4, "P2": 8, "P3": 24, "P4": 72})
     def test_default_hours_and_no_response_clock(self):
         before = timezone.now()
-        ticket = self.triage(self.new_ticket(), "Moderate")
+        ticket = self.triage(self.new_ticket(), "P3")
         self.assertIsNone(ticket.sla_policy)
         self.assertIsNone(ticket.response_due_by)
         self.assertEqual(ticket.resolution_hours, Decimal("24"))
@@ -96,12 +96,12 @@ class NoPolicyTests(SlaFixture):
 class ResponseThenResolutionTests(SlaFixture):
 
     def test_response_clock_runs_from_raised_then_resolution_from_first_response(self):
-        policy = self.policy("Standard", hours=targets(high=(1, 6)))
+        policy = self.policy("Standard", hours=targets(p1=(1, 6)))
         ticket = self.new_ticket()
         Ticket.objects.filter(pk=ticket.pk).update(created_at=timezone.now() - timedelta(minutes=20))
         ticket.refresh_from_db()
 
-        ticket = self.triage(ticket, "High")
+        ticket = self.triage(ticket, "P1")
         self.assertEqual(ticket.sla_policy, policy)
         self.assertEqual(ticket.response_due_by, ticket.created_at + timedelta(hours=1))
         self.assertEqual(ticket.due_by, ticket.response_due_by)
@@ -124,7 +124,7 @@ class ResponseThenResolutionTests(SlaFixture):
         self.assertEqual(ticket.due_by, due)
 
     def test_late_response_is_recorded_and_resolution_still_starts(self):
-        self.policy("Standard", hours=targets(high=(1, 6)))
+        self.policy("Standard", hours=targets(p1=(1, 6)))
         ticket = self.triage(self.new_ticket())
         overdue = timezone.now() - timedelta(minutes=5)
         Ticket.objects.filter(pk=ticket.pk).update(response_due_by=overdue, due_by=overdue)
@@ -147,8 +147,8 @@ class ResponseThenResolutionTests(SlaFixture):
         self.assertEqual(ticket.response_sla_state, "met")
 
     def test_policy_without_response_target_for_a_priority(self):
-        self.policy("No response for low", hours=targets(low=(None, 48)))
-        ticket = self.triage(self.new_ticket(), "Low")
+        self.policy("No response for low", hours=targets(p4=(None, 48)))
+        ticket = self.triage(self.new_ticket(), "P4")
         self.assertIsNone(ticket.response_due_by)
         self.assertEqual(ticket.resolution_hours, Decimal("48"))
 
@@ -156,7 +156,7 @@ class ResponseThenResolutionTests(SlaFixture):
         policy = self.policy("Standard")
         ticket = self.triage(self.new_ticket())
         due = ticket.due_by
-        policy.high_response_hours = Decimal("10")
+        policy.p1_response_hours = Decimal("10")
         policy.save()
         ticket.title = "Still broken"
         ticket.save()
@@ -193,7 +193,7 @@ class PrecedenceTests(SlaFixture):
 
     def test_ticket_records_the_policy_and_its_targets(self):
         self.policy("Default")
-        vip = self.policy("VIP", contact=self.viewer, hours=targets(high=(0.25, 2)))
+        vip = self.policy("VIP", contact=self.viewer, hours=targets(p1=(0.25, 2)))
         ticket = self.triage(self.new_ticket())
         self.assertEqual(ticket.sla_policy, vip)
         self.assertEqual(ticket.response_hours, Decimal("0.25"))
@@ -218,12 +218,12 @@ class PolicyFormTests(SlaFixture):
         self.assertTrue(SlaPolicyForm(off).is_valid())
 
     def test_response_longer_than_resolution_is_refused(self):
-        form = SlaPolicyForm(self.data(high_response_hours="10", high_resolution_hours="4"))
+        form = SlaPolicyForm(self.data(p1_response_hours="10", p1_resolution_hours="4"))
         self.assertFalse(form.is_valid())
-        self.assertIn("high_response_hours", form.errors)
+        self.assertIn("p1_response_hours", form.errors)
 
     def test_hours_must_be_positive(self):
-        form = SlaPolicyForm(self.data(low_resolution_hours="0"))
+        form = SlaPolicyForm(self.data(p4_resolution_hours="0"))
         self.assertFalse(form.is_valid())
 
 
@@ -279,7 +279,7 @@ class SetupPageAccessTests(SlaFixture):
         self.client.force_login(self.admin)
         response = self.client.post(reverse("sla_policy_create"), {
             "name": "Globex gold", "is_active": "on", "customer": self.globex.pk,
-            **{k: str(v) for k, v in targets(high=(0.5, 3)).items()},
+            **{k: str(v) for k, v in targets(p1=(0.5, 3)).items()},
         })
         self.assertRedirects(response, reverse("sla_policy_list"), fetch_redirect_response=False)
         self.assertTrue(SlaPolicy.objects.filter(name="Globex gold", customer=self.globex).exists())
@@ -302,12 +302,12 @@ class SetupPageAccessTests(SlaFixture):
 class ViewerCannotSteerSlaTests(SlaFixture):
 
     def test_viewer_cannot_set_customer_policy_or_deadlines(self):
-        vip = self.policy("VIP", customer=self.globex, hours=targets(high=(0.25, 1)))
+        vip = self.policy("VIP", customer=self.globex, hours=targets(p1=(0.25, 1)))
         self.client.force_login(self.viewer)
         self.client.post(reverse("ticket_create"), {
             "category": self.category.pk, "subcategory": self.subcategory.pk,
             "title": "Help", "problem_descp": "Please.",
-            "customer": self.globex.pk, "sla_policy": vip.pk, "priority": "High",
+            "customer": self.globex.pk, "sla_policy": vip.pk, "priority": "P1",
             "due_by": "2030-01-01 00:00", "response_due_by": "2030-01-01 00:00",
         })
         ticket = Ticket.objects.get(title="Help")
@@ -331,3 +331,36 @@ class ViewerCannotSteerSlaTests(SlaFixture):
         content = self.client.get(reverse("ticket_detail", args=[ticket.id])).content.decode()
         self.assertNotIn("Secret tier", content)
         self.assertIn("Response due", content)
+
+
+class DemoDataTests(TestCase):
+    """The demo seed shows every SLA case, and --reset rebuilds it cleanly."""
+
+    def seed(self, *args):
+        from io import StringIO
+        from django.core.management import call_command
+        call_command("seed_data", *args, stdout=StringIO())
+
+    def test_every_case_is_present(self):
+        self.seed()
+        tickets = list(Ticket.objects.all())
+        self.assertEqual(len(tickets), 30)
+        self.assertEqual({t.priority for t in tickets if t.priority}, {"P1", "P2", "P3", "P4"})
+        self.assertEqual({t.status for t in tickets},
+                         {"Pending", "Assigned", "Scoping", "In Progress", "Completed", "Cancelled", "Rejected"})
+        self.assertTrue({"pending", "breached", "met", "missed"} <= {t.response_sla_state for t in tickets})
+        self.assertTrue({"remaining", "critical", "breached", "met", "missed", "suspended", "no_sla"}
+                        <= {t.sla_state for t in tickets})
+        used = {t.sla_policy.name for t in tickets if t.sla_policy}
+        self.assertEqual(used, set(SlaPolicy.objects.filter(is_active=True).values_list("name", flat=True)))
+        self.assertTrue(SlaPolicy.objects.filter(is_active=False).exists())
+        self.assertTrue(Ticket.objects.filter(source="Email").exists())
+        self.assertTrue(Ticket.objects.exclude(csat_rating=None).exists())
+
+    def test_reset_rebuilds_and_drops_non_demo_users(self):
+        self.seed()
+        User.objects.create_user("Real", "Person", "someone@gmail.com", PASSWORD)
+        self.seed("--reset")
+        self.assertEqual(Ticket.objects.count(), 30)
+        self.assertFalse(User.objects.exclude(email__endswith="@vatsfinancial.com").exists())
+        self.assertEqual(SlaPolicy.objects.count(), 7)
