@@ -87,6 +87,35 @@
 
 {% else %}
 {# ── Admin and Manager: what needs attention, then the numbers ───── #}
+{% if runway.count %}
+<section class="panel runway" aria-labelledby="runway-title">
+  <div class="panel-head">
+    <h2 id="runway-title">Every open ticket, by its deadline</h2>
+    <ul class="runway-key" aria-label="Key">
+      <li><i class="sw sw-late" aria-hidden="true"></i>Overdue</li>
+      <li><i class="sw sw-soon" aria-hidden="true"></i>In its last quarter</li>
+      <li><i class="sw sw-ok" aria-hidden="true"></i>On track</li>
+    </ul>
+  </div>
+  <div class="runway-body">
+    <div class="runway-track" style="--now: {{ runway.now_x|stringformat:'.1f' }}">
+      <div class="runway-overdue" aria-hidden="true"></div>
+      {% for lane in runway.lanes %}
+      <div class="runway-name">{% include 'partials/priority.html' with priority=lane.priority %}</div>
+      <ul class="runway-lane" style="--rows: {{ lane.rows }}" aria-label="{{ lane.priority }} tickets">
+        {% for chip in lane.chips %}
+        <li class="runway-chip-slot" style="--x: {{ chip.x|stringformat:'.1f' }}%; --row: {{ chip.row }}; --i: {{ forloop.counter0 }}">
+          <a class="chip chip-{{ chip.tone }}" href="{% url 'ticket_detail' chip.ticket.id %}" data-tip="{{ chip.ticket.title }}: {{ chip.phase|lower }} {{ chip.ticket.sla_label|lower }}">#{{ chip.number }}{% if chip.ticket.assigned_to %} <span>{{ chip.ticket.assigned_to|initials }}</span>{% endif %}{% if chip.beyond %} <span aria-hidden="true">+</span>{% endif %}<span class="visually-hidden">, {{ chip.ticket.title }}, {{ chip.phase|lower }} {{ chip.ticket.sla_label|lower }}</span></a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endfor %}
+      <div class="runway-ticks" aria-hidden="true">{% for tick in runway.ticks %}<span style="--x: {{ tick.x }}%">{{ tick.label }}</span>{% endfor %}</div>
+      <div class="runway-now" aria-hidden="true"><span>Now</span></div>
+    </div>
+  </div>
+</section>
+{% endif %}
 <div class="cols">
   <div class="stack">
     <section class="panel" aria-labelledby="board-title">
@@ -236,7 +265,7 @@
     <div class="panel-body">
       <div class="chart-legend" aria-hidden="true">
         <span><i style="--swatch: var(--green)"></i>Open</span>
-        <span><i style="--swatch: #8fbfa8"></i>Resolved</span>
+        <span><i style="--swatch: var(--zone-used)"></i>Resolved</span>
         <span><i class="is-outline"></i>Pending</span>
       </div>
       <div class="chart-box"><canvas id="volumeChart" role="img" aria-label="Tickets raised on each of the last seven days, by current status"></canvas></div>
@@ -352,7 +381,7 @@ document.addEventListener('DOMContentLoaded', function () {
           labels: days.map(function (day) { return day.date; }),
           datasets: [
             series('open', 'Open', token('--green')),
-            series('resolved', 'Resolved', '#8fbfa8'),
+            series('resolved', 'Resolved', token('--zone-used')),
             Object.assign(series('pending', 'Pending', token('--paper')), { borderColor: token('--ink-3'), borderWidth: 1.5, borderSkipped: false })
           ]
         },
