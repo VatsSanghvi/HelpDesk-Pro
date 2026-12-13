@@ -11,9 +11,10 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 env = environ.Env(
     # Off unless .env turns it on: a debug page shows code, settings and SQL.
     DEBUG=(bool, False),
-    SLA_HIGH_HOURS=(int, 4),
-    SLA_MODERATE_HOURS=(int, 24),
-    SLA_LOW_HOURS=(int, 72),
+    SLA_P1_HOURS=(int, 6),
+    SLA_P2_HOURS=(int, 12),
+    SLA_P3_HOURS=(int, 24),
+    SLA_P4_HOURS=(int, 48),
 )
 environ.Env.read_env(BASE_DIR / '.env')
 
@@ -21,11 +22,14 @@ SECRET_KEY = env('SECRET_KEY')
 DEBUG = env('DEBUG')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
-# SLA hours per priority — change in .env without touching code
+# Default resolution hours per priority, used when no SLA policy matches a
+# ticket. Change in .env without touching code; SLA policies (Admin > SLA)
+# override these and add response targets.
 SLA_HOURS = {
-    'High':     env('SLA_HIGH_HOURS'),
-    'Moderate': env('SLA_MODERATE_HOURS'),
-    'Low':      env('SLA_LOW_HOURS'),
+    'P1': env('SLA_P1_HOURS'),
+    'P2': env('SLA_P2_HOURS'),
+    'P3': env('SLA_P3_HOURS'),
+    'P4': env('SLA_P4_HOURS'),
 }
 
 # Working hours for turnaround time (TAT). Time outside them is not counted.

@@ -204,7 +204,7 @@ The owner chose this direction and rejected four things by name: looking like a 
 **Key Characteristics:**
 - A deep theatre-green frame around a lit, near-neutral board of white paper and green-grey hairlines.
 - The current page is a tab cut from the frame, the colour of the page it opens onto.
-- Priority as a numbered square: 1 High, 2 Moderate, 3 Low, dashed for Untriaged.
+- Priority as a labelled square: P1 Critical (red), P2 High (amber), P3 Moderate (green), P4 Low (neutral room tint), dashed for Untriaged.
 - A waiting clock on every open ticket: a banded gauge that fills as time is used, a deadline notch, an ink marker and a plain-words label.
 - Status in ink only: a pill whose dot fills in quarters.
 - One typeface, Atkinson Hyperlegible Next, with fixed-width figures wherever numbers line up.
@@ -225,9 +225,9 @@ A dark green frame around a lit board, built to make red loud: one deep green fo
 
 ### Tertiary
 The triage scale. These three hues carry urgency and are not available for decoration.
-- **Triage Red** (`p1`): the High square, late clock labels, breached and missed verdicts, the alert figure, the unread count, errors, required marks and the danger button. `p1-wash` and `p1-edge` are its alert and danger-hover surface and border.
-- **Triage Amber** (`p2`): the Moderate square and its bar. On white it fails as text, so amber words use **Amber Ink** (`p2-ink`): the "soon" clock label and the warning icon. `p2-wash` and `p2-edge` are the warning alert. Amber also fills the satisfaction stars.
-- **Triage Green** (`p3`): the Low square and its bar, the met-SLA tick, the active-user dot.
+- **Triage Red** (`p1`): the P1 square, late clock labels, breached and missed verdicts, the alert figure, the unread count, errors, required marks and the danger button. `p1-wash` and `p1-edge` are its alert and danger-hover surface and border.
+- **Triage Amber** (`p2`): the P2 square and its bar. On white it fails as text, so amber words use **Amber Ink** (`p2-ink`): the "soon" clock label and the warning icon. `p2-wash` and `p2-edge` are the warning alert. Amber also fills the satisfaction stars.
+- **Triage Green** (`p3`): the P3 square and its bar, the met-SLA tick, the active-user dot.
 - **Clock zones**: `zone-warn` and `zone-over` are the pale amber and red zones of time still ahead on the waiting clock's track; `zone-used`, `zone-warn-used` and `zone-over-used` are the deep sage, amber and red of time already used. They appear nowhere else.
 
 ### Neutral

@@ -24,9 +24,10 @@
         <tr>
           <th>Policy</th>
           <th>Applies to</th>
-          <th>High<span class="visually-hidden"> priority</span></th>
-          <th>Moderate<span class="visually-hidden"> priority</span></th>
-          <th>Low<span class="visually-hidden"> priority</span></th>
+          <th>P1<span class="visually-hidden"> Critical</span></th>
+          <th>P2<span class="visually-hidden"> High</span></th>
+          <th>P3<span class="visually-hidden"> Moderate</span></th>
+          <th>P4<span class="visually-hidden"> Low</span></th>
           <th>Status</th>
           <th class="col-end"><span class="visually-hidden">Actions</span></th>
         </tr>
@@ -36,9 +37,10 @@
         <tr>
           <td><a class="t-title" href="{% url 'sla_policy_edit' policy.id %}">{{ policy.name }}</a></td>
           <td>{{ policy.scope_text }}</td>
-          <td>{% if policy.high_response_hours %}{{ policy.high_response_hours|hours }} h respond<br>{% endif %}{{ policy.high_resolution_hours|hours }} h resolve</td>
-          <td>{% if policy.moderate_response_hours %}{{ policy.moderate_response_hours|hours }} h respond<br>{% endif %}{{ policy.moderate_resolution_hours|hours }} h resolve</td>
-          <td>{% if policy.low_response_hours %}{{ policy.low_response_hours|hours }} h respond<br>{% endif %}{{ policy.low_resolution_hours|hours }} h resolve</td>
+          <td>{% if policy.p1_response_hours %}{{ policy.p1_response_hours|hours }} h respond<br>{% endif %}{{ policy.p1_resolution_hours|hours }} h resolve</td>
+          <td>{% if policy.p2_response_hours %}{{ policy.p2_response_hours|hours }} h respond<br>{% endif %}{{ policy.p2_resolution_hours|hours }} h resolve</td>
+          <td>{% if policy.p3_response_hours %}{{ policy.p3_response_hours|hours }} h respond<br>{% endif %}{{ policy.p3_resolution_hours|hours }} h resolve</td>
+          <td>{% if policy.p4_response_hours %}{{ policy.p4_response_hours|hours }} h respond<br>{% endif %}{{ policy.p4_resolution_hours|hours }} h resolve</td>
           <td>{% if policy.is_active %}Active{% else %}<span class="muted">Off</span>{% endif %}</td>
           <td class="col-end col-tight">
             <span class="row-actions">

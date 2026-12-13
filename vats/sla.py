@@ -65,7 +65,7 @@ def start_sla(ticket, now):
         response, resolution = policy.targets(ticket.priority)
     if resolution is None:
         policy, response = None, None
-        hours = getattr(settings, "SLA_HOURS", {"High": 4, "Moderate": 24, "Low": 72})
+        hours = settings.SLA_HOURS
         resolution = Decimal(str(hours.get(ticket.priority, 24)))
 
     ticket.sla_policy = policy

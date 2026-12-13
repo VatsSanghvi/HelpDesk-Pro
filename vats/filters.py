@@ -7,7 +7,7 @@ from .models import Ticket
 
 
 class TicketFilter(django_filters.FilterSet):
-    # Match the exact choice values from the model ("Pending", "High", etc.)
+    # Match the exact choice values from the model ("Pending", "P1", etc.)
     STATUS_CHOICES = (
         ("Pending",     "Pending"),
         ("Assigned",    "Assigned"),
@@ -18,9 +18,10 @@ class TicketFilter(django_filters.FilterSet):
         ("Rejected",    "Rejected"),
     )
     PRIORITY_CHOICES = (
-        ("High",     "High"),
-        ("Moderate", "Moderate"),
-        ("Low",      "Low"),
+        ("P1", "P1"),
+        ("P2", "P2"),
+        ("P3", "P3"),
+        ("P4", "P4"),
     )
 
     status      = django_filters.ChoiceFilter(choices=STATUS_CHOICES)

@@ -1,60 +1,293 @@
 """
 vats/management/commands/seed_data.py
 
-Populates the database with realistic IT Helpdesk data for a fictional
-financial services company: Vats Financial Services (VFS).
+Demo data for a fictional company, Vats Financial Services (VFS). Nothing
+here is real: every person, email address and ticket is made up.
 
-This is a generic, industry-representative dataset — not tied to any
-single real employer — while still reflecting realistic financial
-services IT scenarios (trading terminals, compliance systems, actuarial
-data, etc.).
+    python manage.py seed_data            # first run: builds everything
+    python manage.py seed_data --reset    # before a demo: rebuild the tickets dated from now
 
-Run with:
-    python manage.py seed_data
+Builds:
+  - 5 categories with subcategories, 1 Admin, 3 Managers, 5 Viewers
+  - 3 customers, 5 products, 3 services and 7 SLA policies (one switched off)
+  - 30 tickets, each written to show one case: untriaged, rejected,
+    cancelled, waiting on a response (on time, nearly due, breached),
+    being worked (on time, nearly due, breached, responded late),
+    and completed (on time, resolved late, responded late, both late),
+    across P1 to P4, with ratings, a transfer and two emailed tickets
+  - The audit trail, notifications and an email inbox to match
 
-Creates:
-  - 5 Categories with subcategories
-  - 3 Manager users + 5 Viewer users (employees)
-  - 30 tickets across all statuses and priorities
-  - Worknotes and audit trail on each ticket
+Ticket dates are relative to the moment the command runs, so the SLA clocks
+read the same way whenever it is run. Data ages: run with --reset shortly
+before showing the app.
 """
+from datetime import timedelta
+from decimal import Decimal
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
+from django.test.utils import override_settings
 from django.utils import timezone
-from datetime import timedelta
 
 from registration.models import User
-from decimal import Decimal
-from vats.models import Category, Customer, Product, Service, SlaPolicy, Subcategory, Ticket, Worknote
+from vats.models import (
+    Category, Customer, InboundEmail, Notification, Product, Service, SlaPolicy,
+    Subcategory, Ticket, Worknote,
+)
+from vats.sla import policy_for
+
+DEMO_DOMAIN = '@vatsfinancial.com'
+
+# Response and resolution hours for P1..P4, in that order.
+POLICIES = (
+    # name, conditions, ((P1 resp, res), (P2 ...), (P3 ...), (P4 ...)), active
+    ('Standard', {}, ((1, 6), (2, 12), (4, 24), (8, 48)), True),
+    ('Wealth Management', {'customer': 'Wealth Management'}, ((0.5, 4), (1, 8), (2, 16), (4, 36)), True),
+    ('Wealth Management on Bloomberg', {'customer': 'Wealth Management', 'product': 'Bloomberg Terminal'},
+     ((0.25, 2), (0.5, 4), (1, 8), (2, 24)), True),
+    ('Trading floor', {'service': 'Trading Floor Support'}, ((0.25, 2), (0.5, 6), (1, 12), (4, 24)), True),
+    ('SAP Finance month-end', {'product': 'SAP Finance'}, ((0.5, 4), (1, 8), (2, 12), (4, 24)), True),
+    ('VIP: David Nguyen (CFO)', {'contact': 'david.nguyen@vatsfinancial.com'}, ((0.25, 2), (0.25, 4), (0.5, 8), (1, 12)), True),
+    ('Retail Banking weekend cover', {'customer': 'Retail Banking'}, ((2, 8), (4, 16), (8, 32), (12, 72)), False),
+)
+
+CUSTOMERS = {
+    'Wealth Management': ['james.wilson@vatsfinancial.com', 'emily.zhang@vatsfinancial.com'],
+    'Retail Banking': ['robert.patel@vatsfinancial.com', 'jessica.kim@vatsfinancial.com'],
+    'Executive Office': ['david.nguyen@vatsfinancial.com'],
+}
+PRODUCTS = ('Bloomberg Terminal', 'Salesforce CRM', 'SAP Finance', 'Microsoft 365', 'Dealer Board')
+SERVICES = ('Trading Floor Support', 'Standard IT Support', 'Access Management')
+
+# Viewers by index: 0 James and 1 Emily (Wealth Management), 2 Robert and
+# 3 Jessica (Retail Banking), 4 David (Executive Office, VIP policy).
+# Managers by index: 0 Sarah Chen, 1 Michael Ross, 2 Priya Nair.
+#
+# Timing is given as shares of the ticket's own SLA windows, so the outcome
+# holds whichever policy applies:
+#   resp  share of the response window used before the first response
+#         (open tickets with no response yet: used so far)
+#   res   share of the resolution window used: so far if open, in total if closed
+#   days  how many days ago a closed ticket was raised
+TICKETS = [
+    # ── Untriaged ─────────────────────────────────────────────────────────
+    dict(case='Untriaged, just raised', viewer=3, cat='Software & Applications', sub='Microsoft Office 365',
+         product='Microsoft 365', status='Pending', age_min=25,
+         title='Teams meetings drop after about 10 minutes',
+         descp='Every Teams call I join drops after roughly ten minutes and I have to rejoin. It happens on the office network and at home. I have client calls all afternoon.'),
+    dict(case='Untriaged, raised by email', viewer=2, cat='Network & Connectivity', sub='Email & Outlook',
+         status='Pending', age_min=190, source='Email',
+         title='Shared mailbox retail-ops@ not showing in Outlook',
+         descp='The Retail Operations shared mailbox disappeared from my Outlook folder list this morning. Colleagues can still see it. I need it to answer branch queries.'),
+    dict(case='Untriaged for most of a day', viewer=1, cat='Data & Reporting', sub='Power BI & Reports',
+         status='Pending', age_min=20 * 60,
+         title='Access to the Q4 client revenue dashboard',
+         descp='I need view access to the Q4 Client Revenue dashboard in Power BI for the quarterly review. My manager has approved it.'),
+
+    # ── Closed without an SLA ─────────────────────────────────────────────
+    dict(case='Rejected at triage (no SLA)', viewer=2, cat='Hardware', sub='Monitors & Peripherals',
+         status='Rejected', days=4,
+         title='Request for a 49-inch curved monitor',
+         descp='I would like a 49-inch curved monitor to replace my two current screens.',
+         notes=[('admin', 'Rejected: not covered by the standard equipment policy. Please raise it with Facilities as a purchase request.')]),
+    dict(case='Cancelled by the requester (clock suspended)', viewer=0, manager=1, cat='Software & Applications',
+         sub='Salesforce CRM', product='Salesforce CRM', priority='P3', status='Cancelled', days=3, resp=0.4, res=0.2,
+         title='Salesforce report export fails with a timeout',
+         descp='Exporting the Pipeline by Advisor report to Excel fails with a timeout error.',
+         notes=[('mgr', 'Looking into the export limits on that report.'),
+                ('viewer', 'It works from Chrome, so it was my old browser. Cancelling, thanks.')]),
+
+    # ── Waiting on a first response ───────────────────────────────────────
+    dict(case='Response clock running, on time', viewer=2, manager=2, cat='Network & Connectivity', sub='WiFi & LAN',
+         service='Standard IT Support', priority='P3', status='Assigned', resp=0.3,
+         title='WiFi drops in meeting room 4B',
+         descp='Laptops lose the WiFi connection every few minutes in meeting room 4B on floor 4. Other rooms are fine.'),
+    dict(case='Response nearly due', viewer=1, manager=1, cat='Hardware', sub='Trading Terminals',
+         service='Trading Floor Support', priority='P2', status='Assigned', resp=0.85,
+         title='Second trading screen flickering on desk W-14',
+         descp='The right-hand screen on my trading desk flickers every few seconds. It makes the order book hard to read.'),
+    dict(case='Response SLA breached', viewer=3, manager=0, cat='Security & Access', sub='Data Access Permissions',
+         priority='P2', status='Assigned', resp=1.6,
+         title='Access to the Retail Lending audit folder',
+         descp='Internal audit starts tomorrow and I still cannot open the Retail Lending audit folder on the shared drive. Access was requested last week.'),
+    dict(case='Low priority, plenty of time', viewer=2, manager=2, cat='Hardware', sub='Printers & Scanners',
+         priority='P4', status='Assigned', resp=0.2,
+         title='Floor 3 printer toner running low',
+         descp='The floor 3 printer is warning that the black toner is low. Not urgent yet.'),
+    dict(case='Raised by email, triaged', viewer=3, manager=1, cat='Network & Connectivity', sub='Email & Outlook',
+         priority='P3', status='Assigned', resp=0.5, source='Email',
+         title='Out-of-office reply not sending',
+         descp='I set my automatic reply in Outlook but people who email me do not receive it.'),
+
+    # ── Responded, being worked ───────────────────────────────────────────
+    dict(case='VIP contact policy beats the product policy', viewer=4, manager=0, cat='Software & Applications',
+         sub='SAP Finance', product='SAP Finance', priority='P2', status='Scoping', resp=0.4, res=0.15,
+         title='Cannot approve invoices in SAP before the board meeting',
+         descp='The approve button is greyed out on my invoice queue in SAP. Twelve invoices need sign-off before the board meeting.',
+         notes=[('mgr', 'Checking your approval role in SAP. Looks like it expired with the quarter-end role refresh.')]),
+    dict(case='Customer plus product policy, on time', viewer=0, manager=1, cat='Software & Applications',
+         sub='Bloomberg Terminal', product='Bloomberg Terminal', priority='P2', status='In Progress', resp=0.6, res=0.35,
+         title='Bloomberg Excel add-in not refreshing prices',
+         descp='The Bloomberg add-in in Excel stopped refreshing live prices. My client valuation sheets show yesterday\'s close.',
+         notes=[('mgr', 'Add-in was disabled by the last Office update. Re-registering it on your machine now.')]),
+    dict(case='Service policy, resolution nearly due', viewer=2, manager=1, cat='Hardware', sub='Trading Terminals',
+         product='Dealer Board', service='Trading Floor Support', priority='P2', status='In Progress', resp=0.5, res=0.88,
+         title='Dealer board phone line dead on desk R-07',
+         descp='The direct line on the dealer board at desk R-07 has no dial tone. Clients are calling the backup number.',
+         notes=[('mgr', 'Line card fault confirmed. Replacement card is on its way from the vendor.')]),
+    dict(case='Product policy, resolution SLA breached', viewer=3, manager=2, cat='Software & Applications',
+         sub='SAP Finance', product='SAP Finance', priority='P3', status='In Progress', resp=0.7, res=1.25,
+         title='Month-end journal upload template rejected',
+         descp='SAP rejects the month-end journal upload template with "Field BUKRS not allowed". The same file worked last month.',
+         notes=[('mgr', 'Template changed after the SAP patch. Waiting on the finance systems team for the new layout.')]),
+    dict(case='Responded late, resolution on time', viewer=2, manager=0, cat='Data & Reporting', sub='Excel & Macros',
+         priority='P4', status='In Progress', resp=1.8, res=0.3,
+         title='Branch report macro runs very slowly',
+         descp='The weekly branch performance macro now takes 40 minutes instead of 5.',
+         notes=[('mgr', 'Sorry for the slow pickup. The macro recalculates the whole workbook on every row; rewriting that loop.')]),
+    dict(case='P1 major incident, on time', viewer=1, manager=1, cat='Software & Applications', sub='Bloomberg Terminal',
+         product='Bloomberg Terminal', priority='P1', status='In Progress', resp=0.5, res=0.5,
+         title='Bloomberg terminals down for the whole Wealth desk',
+         descp='No Bloomberg terminal on the Wealth Management floor can connect. Advisors cannot quote prices to clients.',
+         notes=[('mgr', 'Major incident opened. Bloomberg confirms a B-Unit server fault; they are failing over.'),
+                ('mgr', 'Half of the terminals are back. Watching the rest.')]),
+    dict(case='VIP, responded late and resolution breached', viewer=4, manager=2, cat='Hardware', sub='Laptop & Desktop',
+         priority='P3', status='Scoping', resp=1.3, res=1.1,
+         title='Laptop dock not charging in the CFO office',
+         descp='My laptop does not charge when docked in my office. It works with the travel charger.',
+         notes=[('mgr', 'Dock firmware is out of date. Ordering a replacement dock in case the update does not fix it.')]),
+    dict(case='Transferred between managers', viewer=3, manager=0, transfer_from=2, cat='Network & Connectivity',
+         sub='VPN & Remote Access', service='Standard IT Support', priority='P3', status='In Progress', resp=0.3, res=0.4,
+         title='VPN disconnects every 30 minutes at home',
+         descp='When I work from home the VPN drops roughly every 30 minutes and I lose my session in the core banking app.',
+         notes=[('mgr', 'Picking this up from Priya. Collecting the VPN client logs.')]),
+
+    # ── Completed ─────────────────────────────────────────────────────────
+    dict(case='On time, rated 5', viewer=0, manager=0, cat='Hardware', sub='Laptop & Desktop', priority='P2',
+         status='Completed', days=2, resp=0.3, res=0.5, csat=5, feedback='Fixed before my client meeting. Thank you!',
+         title='Laptop not turning on after Windows update',
+         descp='My laptop stopped booting after last night\'s Windows update. The screen stays black.',
+         notes=[('mgr', 'Rolled back the update from recovery mode. Laptop boots normally.')]),
+    dict(case='On time, rated 5', viewer=2, manager=2, cat='Security & Access', sub='Password Reset',
+         service='Access Management', priority='P3', status='Completed', days=3, resp=0.2, res=0.25, csat=5,
+         title='Locked out of email and VPN after password change',
+         descp='I changed my password yesterday and now email and VPN both reject it.',
+         notes=[('mgr', 'Cleared the cached credentials and reset the password. Confirmed sign-in works.')]),
+    dict(case='On time, rated 4', viewer=3, manager=0, cat='Security & Access', sub='MFA & Token Setup',
+         service='Access Management', priority='P2', status='Completed', days=5, resp=0.5, res=0.6, csat=4,
+         title='MFA app lost after phone replacement',
+         descp='I replaced my phone and the authenticator app did not move across. I cannot sign in to anything.',
+         notes=[('mgr', 'Identity verified by video call. MFA re-registered on the new phone.')]),
+    dict(case='VIP, on time, rated 5', viewer=4, manager=1, cat='Software & Applications', sub='Microsoft Office 365',
+         product='Microsoft 365', priority='P3', status='Completed', days=6, resp=0.3, res=0.4, csat=5,
+         title='Outlook crashes when opening PDF attachments',
+         descp='Outlook closes every time I open a PDF attachment.',
+         notes=[('mgr', 'Corrupt PDF preview handler. Repaired Office and reset the default PDF app.')]),
+    dict(case='On time, not rated', viewer=1, manager=2, cat='Data & Reporting', sub='SharePoint & OneDrive',
+         priority='P4', status='Completed', days=8, resp=0.6, res=0.7,
+         title='Project site access for the new advisory team',
+         descp='Please give the four new advisors edit access to the Advisory Projects SharePoint site.',
+         notes=[('mgr', 'Added the advisory team group with edit rights.')]),
+    dict(case='P1 major incident, resolved on time', viewer=2, manager=1, cat='Hardware', sub='Trading Terminals',
+         product='Dealer Board', service='Trading Floor Support', priority='P1', status='Completed', days=9,
+         resp=0.4, res=0.6, csat=5,
+         title='Dealer board outage on the Retail trading floor',
+         descp='All dealer boards on the Retail trading floor lost their lines at market open.',
+         notes=[('mgr', 'Carrier fault at the exchange gateway. Switched to the backup circuit.'),
+                ('mgr', 'Primary circuit restored by the carrier. Monitoring for an hour before closing.')]),
+    dict(case='Responded on time, resolved late', viewer=3, manager=2, cat='Software & Applications', sub='SAP Finance',
+         product='SAP Finance', priority='P2', status='Completed', days=11, resp=0.5, res=1.4, csat=2,
+         feedback='Took much longer than promised during month-end.',
+         title='SAP cost centre report missing October postings',
+         descp='The cost centre actuals report in SAP is missing every posting from October.',
+         notes=[('mgr', 'Postings stuck in a failed background job. Waiting on the SAP basis team to rerun it.')]),
+    dict(case='Responded on time, resolved late', viewer=0, manager=1, cat='Network & Connectivity', sub='Video Conferencing',
+         service='Standard IT Support', priority='P3', status='Completed', days=13, resp=0.4, res=1.15, csat=3,
+         title='Meeting room 6A camera not detected',
+         descp='The room camera in 6A is not detected by Teams or Zoom.',
+         notes=[('mgr', 'USB extender failed. Replacement part took longer to arrive than expected.')]),
+    dict(case='Responded late, resolved on time', viewer=2, manager=2, cat='Hardware', sub='Mobile Devices',
+         priority='P3', status='Completed', days=15, resp=1.5, res=0.5, csat=4,
+         title='Company iPhone not receiving MFA text messages',
+         descp='My company iPhone stopped receiving the MFA text messages this morning.',
+         notes=[('mgr', 'Carrier had blocked short-code messages on the account. Unblocked.')]),
+    dict(case='Responded late and resolved late, rated 1', viewer=1, manager=0, cat='Data & Reporting',
+         sub='Database Access', priority='P2', status='Completed', days=18, resp=1.3, res=1.6, csat=1,
+         feedback='No updates for a whole day, then fixed late.',
+         title='Read access to the client holdings database',
+         descp='I need read access to the client holdings database for the annual suitability review.',
+         notes=[('mgr', 'Access needed sign-off from the data owner, who was away. Granted now.')]),
+    dict(case='On time, rated 4', viewer=3, manager=0, cat='Data & Reporting', sub='Power BI & Reports',
+         priority='P4', status='Completed', days=21, resp=0.5, res=0.3, csat=4,
+         title='New KPI dashboard for branch performance',
+         descp='Please build a dashboard showing weekly branch sales against target.',
+         notes=[('mgr', 'Dashboard published and shared with the branch managers group.')]),
+    dict(case='VIP, on time, rated 5', viewer=4, manager=1, cat='Hardware', sub='Monitors & Peripherals',
+         priority='P4', status='Completed', days=24, resp=0.2, res=0.4, csat=5,
+         title='Second monitor not detected after office move',
+         descp='After moving offices my second monitor is not detected.',
+         notes=[('mgr', 'Replaced the DisplayPort cable. Both screens working.')]),
+]
+
+HELD_EMAILS = [
+    dict(sender='alex.morgan@example.net', name='Alex Morgan', status='Held', hours=2,
+         subject='Cannot log in to the client portal',
+         body='Hello, I am a client of VFS and cannot log in to the portal since yesterday.',
+         reason='Sender is outside the company domain'),
+    dict(sender='sam.lee@vatsfinancial.com', name='Sam Lee', status='Held', hours=5,
+         subject='Printer on floor 2 jammed',
+         body='The floor 2 printer has a paper jam that I cannot clear.',
+         reason='Sender has no account'),
+    dict(sender='offers@promo-mailer.example', name='Promo Mailer', status='Dismissed', hours=30,
+         subject='Your monthly software deals',
+         body='This month only: 20% off selected licences.',
+         reason='Sender is outside the company domain'),
+]
 
 
 class Command(BaseCommand):
-    help = 'Seeds the database with Vats Financial Services IT Helpdesk sample data'
+    help = 'Seeds the database with Vats Financial Services IT Helpdesk demo data'
 
     def add_arguments(self, parser):
         parser.add_argument(
-            '--retime', action='store_true',
-            help='Re-date every existing ticket relative to now, so the SLA '
-                 'clocks show a realistic mix instead of an aged dataset.',
+            '--reset', '--retime', action='store_true', dest='reset',
+            help='Delete every ticket, notification, inbox email and SLA setup, and any user '
+                 'outside the demo accounts, then rebuild them dated from now.',
         )
 
     def handle(self, *args, **kwargs):
-        self.stdout.write('\n🏢  Vats Financial Services — IT HelpDesk — Seeding sample data...\n')
-
-        self.create_categories()
-        self.create_users()
-        created = self.create_tickets()
-        if created or kwargs.get('retime'):
-            self.retime_tickets()
-        # After the tickets, so the demo tickets keep the clocks dated above;
-        # tickets triaged from now on get these policies.
-        self.create_sla_setup()
+        self.stdout.write('\n🏢  Vats Financial Services — IT HelpDesk — Seeding demo data...\n')
+        with transaction.atomic(), override_settings(TWILIO_ACCOUNT_SID=''):
+            self.create_categories()
+            self.create_users()
+            if kwargs.get('reset'):
+                self.reset()
+            self.create_sla_setup()
+            if Ticket.objects.exists():
+                self.stdout.write('🎫  Tickets already exist. Run with --reset to rebuild them dated from now.')
+            else:
+                self.create_tickets()
+                self.create_inbox()
 
         self.stdout.write(self.style.SUCCESS('\n✅  Done! Database seeded successfully.\n'))
-        self.stdout.write('Login credentials:\n')
-        self.stdout.write('  Admin   → admin@vatsfinancial.com        / VFS@2026Secure\n')
-        self.stdout.write('  Manager → sarah.chen@vatsfinancial.com   / VFS@2026Secure\n')
-        self.stdout.write('  Viewer  → james.wilson@vatsfinancial.com / VFS@2026Secure\n')
+        self.stdout.write('Sign-ins (password for all: VFS@2026Secure), see ID_passwords.txt:\n')
+        self.stdout.write('  Admin   → admin@vatsfinancial.com\n')
+        self.stdout.write('  Manager → sarah.chen@vatsfinancial.com\n')
+        self.stdout.write('  Viewer  → james.wilson@vatsfinancial.com\n')
+
+    def reset(self):
+        self.stdout.write('🧹  Clearing tickets, inbox, notifications and SLA setup...')
+        Notification.objects.all().delete()
+        InboundEmail.objects.all().delete()
+        Ticket.objects.all().delete()          # work notes go with them
+        SlaPolicy.objects.all().delete()
+        Customer.objects.all().delete()
+        Product.objects.all().delete()
+        Service.objects.all().delete()
+        extra = User.objects.exclude(email__endswith=DEMO_DOMAIN)
+        if extra.exists():
+            self.stdout.write(f'   ✓ Removed {extra.count()} non-demo user(s)')
+            extra.delete()
 
     # ── Categories ────────────────────────────────────────────────
 
@@ -178,544 +411,185 @@ class Command(BaseCommand):
     # ── SLA setup ─────────────────────────────────────────────────
 
     def create_sla_setup(self):
-        self.stdout.write('⏱  Creating customers, products, services and SLA policies...')
-        wealth, _ = Customer.objects.get_or_create(name='Wealth Management')
-        retail, _ = Customer.objects.get_or_create(name='Retail Banking')
-        for email, customer in (
-            ('james.wilson@vatsfinancial.com', wealth), ('emily.zhang@vatsfinancial.com', wealth),
-            ('robert.patel@vatsfinancial.com', retail), ('jessica.kim@vatsfinancial.com', retail),
-        ):
-            User.objects.filter(email=email, customer__isnull=True).update(customer=customer)
+        self.stdout.write('⏱  Customers, products, services and SLA policies...')
+        customers = {}
+        for name, emails in CUSTOMERS.items():
+            customers[name], _ = Customer.objects.get_or_create(name=name)
+            User.objects.filter(email__in=emails, customer__isnull=True).update(customer=customers[name])
+        products = {name: Product.objects.get_or_create(name=name)[0] for name in PRODUCTS}
+        services = {name: Service.objects.get_or_create(name=name)[0] for name in SERVICES}
+        lookups = {'customer': customers, 'product': products, 'service': services}
 
-        bloomberg, _ = Product.objects.get_or_create(name='Bloomberg Terminal')
-        for name in ('Salesforce CRM', 'SAP Finance', 'Microsoft 365'):
-            Product.objects.get_or_create(name=name)
-        trading, _ = Service.objects.get_or_create(name='Trading Floor Support')
-        Service.objects.get_or_create(name='Standard IT Support')
-
-        def hrs(*values):
-            keys = ('high_response_hours', 'high_resolution_hours', 'moderate_response_hours',
-                    'moderate_resolution_hours', 'low_response_hours', 'low_resolution_hours')
-            return dict(zip(keys, (Decimal(str(v)) for v in values)))
-
-        policies = (
-            ('Standard', {}, hrs(1, 4, 4, 24, 8, 72)),
-            ('Trading floor', {'service': trading}, hrs(0.25, 2, 1, 8, 4, 24)),
-            ('Wealth Management', {'customer': wealth}, hrs(0.5, 4, 2, 12, 4, 48)),
-            ('Wealth Management on Bloomberg', {'customer': wealth, 'product': bloomberg}, hrs(0.25, 2, 1, 6, 2, 24)),
-        )
-        for name, conditions, targets in policies:
-            SlaPolicy.objects.get_or_create(name=name, defaults={**conditions, **targets})
-            self.stdout.write(f'   ✓ SLA policy: {name}')
+        for name, conditions, targets, active in POLICIES:
+            values = {'is_active': active}
+            for field, key in conditions.items():
+                values[field] = User.objects.get(email=key) if field == 'contact' else lookups[field][key]
+            for level, (response, resolution) in zip(('p1', 'p2', 'p3', 'p4'), targets):
+                values[f'{level}_response_hours'] = Decimal(str(response))
+                values[f'{level}_resolution_hours'] = Decimal(str(resolution))
+            SlaPolicy.objects.get_or_create(name=name, defaults=values)
+            self.stdout.write(f'   ✓ {name}{"" if active else " (off)"}')
+        self.products, self.services = products, services
 
     # ── Tickets ───────────────────────────────────────────────────
 
     def create_tickets(self):
         self.stdout.write('🎫  Creating tickets...')
-
-        admin = User.objects.get(email='admin@vatsfinancial.com')
-
-        tickets_data = [
-
-            # ── Hardware tickets ───────────────────────────────────
-            {
-                'cat': 'Hardware', 'sub': 'Laptop & Desktop',
-                'title': 'Laptop not turning on after Windows update',
-                'problem_descp': 'My Dell laptop (Asset #VFS-4821) stopped booting after the automatic Windows update last night. Screen stays black after pressing power button. I have a client presentation in 2 hours and urgently need this resolved.',
-                'priority': 'High', 'status': 'Completed',
-                'viewer': 0, 'manager': 0,
-                'notes': [
-                    ('Field', 'Checked power adapter and battery — both functional. Likely update corruption.'),
-                    ('Comment', 'Rolled back Windows update KB5034441. Laptop boots normally now. User confirmed resolution.'),
-                ]
-            },
-            {
-                'cat': 'Hardware', 'sub': 'Printers & Scanners',
-                'title': 'Floor 12 shared printer showing offline',
-                'problem_descp': 'The Canon printer on floor 12 (near the boardroom) is showing as offline on all workstations. Multiple employees are unable to print policy documents. This is affecting about 15 staff members.',
-                'priority': 'Moderate', 'status': 'In Progress',
-                'viewer': 1, 'manager': 1,
-                'notes': [
-                    ('Field', 'Restarted print spooler service — issue persisted. Checking network connectivity.'),
-                    ('Comment', 'Found the printer IP had changed after network maintenance. Updating printer port on all affected workstations.'),
-                ]
-            },
-            {
-                'cat': 'Hardware', 'sub': 'Mobile Devices',
-                'title': 'Company iPhone not receiving MFA codes',
-                'problem_descp': 'My company-issued iPhone 14 (Asset #VFS-MB-0392) is not receiving SMS verification codes for MFA login. I cannot access my email or any internal systems. This started this morning.',
-                'priority': 'High', 'status': 'Assigned',
-                'viewer': 2, 'manager': 2,
-                'notes': [
-                    ('Field', 'Ticket assigned to Priya Nair for investigation.'),
-                ]
-            },
-            {
-                'cat': 'Hardware', 'sub': 'Monitors & Peripherals',
-                'title': 'Second monitor not detected after desk move',
-                'problem_descp': 'After moving to my new desk on floor 8, my second monitor is not being detected. I tried reconnecting the DisplayPort cable but it still shows as not connected. I need dual screens for my daily work.',
-                'priority': 'Low', 'status': 'Completed',
-                'viewer': 3, 'manager': 0,
-                'notes': [
-                    ('Comment', 'Replaced DisplayPort cable with a new one from IT stock. Second monitor now detected and configured.'),
-                ]
-            },
-            {
-                'cat': 'Hardware', 'sub': 'Trading Terminals',
-                'title': 'Bloomberg Terminal freezing during market hours',
-                'problem_descp': 'The Bloomberg Terminal on workstation INV-07 has been freezing every 20-30 minutes during peak trading hours between 9:30 AM and 11:00 AM. This is critically impacting our investment team\'s ability to execute trades.',
-                'priority': 'High', 'status': 'In Progress',
-                'viewer': 4, 'manager': 1,
-                'notes': [
-                    ('Field', 'Priority escalated to High due to trading impact.'),
-                    ('Comment', 'Identified memory leak in Bloomberg version 3.75.1. Coordinating with Bloomberg support for emergency patch.'),
-                ]
-            },
-
-            # ── Software tickets ───────────────────────────────────
-            {
-                'cat': 'Software & Applications', 'sub': 'Microsoft Office 365',
-                'title': 'Outlook keeps crashing when opening attachments',
-                'problem_descp': 'Microsoft Outlook crashes every time I try to open a PDF or Excel attachment in emails. I get a "Microsoft Outlook has stopped working" error. This has been happening since yesterday afternoon. I have tried restarting the computer.',
-                'priority': 'Moderate', 'status': 'Completed',
-                'viewer': 0, 'manager': 2,
-                'notes': [
-                    ('Comment', 'Ran Office repair tool. Issue was with a corrupted add-in. Disabled the Adobe PDF add-in and Outlook is now stable.'),
-                ]
-            },
-            {
-                'cat': 'Software & Applications', 'sub': 'Salesforce CRM',
-                'title': 'Unable to generate Q4 client reports in Salesforce',
-                'problem_descp': 'When trying to run the Q4 Client Portfolio report in Salesforce, I get an error: "Report timeout: query exceeded 10 minutes." The same report ran fine last quarter. I need this for the executive review meeting tomorrow at 9 AM.',
-                'priority': 'High', 'status': 'Scoping',
-                'viewer': 1, 'manager': 0,
-                'notes': [
-                    ('Field', 'Status moved to Scoping. Checking Salesforce report query performance.'),
-                    ('Comment', 'Report query is hitting a data volume limit due to Q4 data growth. Working on optimizing the report filters.'),
-                ]
-            },
-            {
-                'cat': 'Software & Applications', 'sub': 'SAP Finance',
-                'title': 'Cannot post journal entries in SAP — authorization error',
-                'problem_descp': 'I am getting "Authorization object F_BKPF_BUK" error when trying to post journal entries in SAP for the December month-end close. This is blocking the entire month-end process for the finance team.',
-                'priority': 'High', 'status': 'Assigned',
-                'viewer': 2, 'manager': 1,
-                'notes': [
-                    ('Field', 'Assigned to Michael Ross. Month-end impact flagged.'),
-                ]
-            },
-            {
-                'cat': 'Software & Applications', 'sub': 'Internal Portals',
-                'title': 'HR Self-Service portal not loading — white screen',
-                'problem_descp': 'The HR Self-Service portal (hrss.vatsfinancial.internal) shows a blank white screen after login. I need to submit my timesheet by end of day today. This is happening on both Chrome and Edge browsers.',
-                'priority': 'Moderate', 'status': 'Completed',
-                'viewer': 3, 'manager': 2,
-                'notes': [
-                    ('Comment', 'Cleared browser cache and cookies. Portal loads correctly now. Issue was with cached session data from last week\'s maintenance window.'),
-                ]
-            },
-            {
-                'cat': 'Software & Applications', 'sub': 'Bloomberg Terminal',
-                'title': 'Bloomberg license expired — cannot log in',
-                'problem_descp': 'Receiving "License expired or invalid" message when logging into Bloomberg Terminal. Our whole fixed income desk is locked out. License renewal was supposed to be handled by procurement last month.',
-                'priority': 'High', 'status': 'Pending',
-                'viewer': 4, 'manager': None,
-                'notes': []
-            },
-
-            # ── Network tickets ────────────────────────────────────
-            {
-                'cat': 'Network & Connectivity', 'sub': 'VPN & Remote Access',
-                'title': 'Cisco AnyConnect VPN dropping connection every hour',
-                'problem_descp': 'The Cisco AnyConnect VPN disconnects automatically approximately every 60 minutes while working from home. I have to manually reconnect which interrupts active work. This started after the VPN client was updated last Tuesday.',
-                'priority': 'Moderate', 'status': 'In Progress',
-                'viewer': 0, 'manager': 0,
-                'notes': [
-                    ('Comment', 'Identified session timeout setting was incorrectly configured during the update. Pushing corrected VPN profile to affected users.'),
-                ]
-            },
-            {
-                'cat': 'Network & Connectivity', 'sub': 'Email & Outlook',
-                'title': 'Emails delayed by 2-3 hours — entire actuarial team affected',
-                'problem_descp': 'The entire actuarial team on floor 6 is experiencing email delays of 2-3 hours. Time-sensitive client communications and trade confirmations are being delayed. This started around 8 AM today.',
-                'priority': 'High', 'status': 'Completed',
-                'viewer': 1, 'manager': 1,
-                'notes': [
-                    ('Field', 'Escalated — affects 25+ users and client communications.'),
-                    ('Comment', 'Found mail flow rule misconfiguration causing messages to queue. Corrected the rule and processed the queued messages. All delayed emails delivered.'),
-                ]
-            },
-            {
-                'cat': 'Network & Connectivity', 'sub': 'Video Conferencing',
-                'title': 'Microsoft Teams camera not working in boardroom A',
-                'problem_descp': 'The camera in Boardroom A (Floor 3) is not working in Microsoft Teams meetings. Remote participants cannot see the room. We have an important client video call in 45 minutes. The microphone and speakers are working fine.',
-                'priority': 'High', 'status': 'Completed',
-                'viewer': 2, 'manager': 2,
-                'notes': [
-                    ('Comment', 'Camera driver was corrupted after Windows update. Reinstalled Logitech driver v9.8.2. Camera now works in Teams. Tested with a call — confirmed resolution.'),
-                ]
-            },
-            {
-                'cat': 'Network & Connectivity', 'sub': 'WiFi & LAN',
-                'title': 'WiFi very slow on floor 9 — connectivity issues',
-                'problem_descp': 'WiFi speeds on floor 9 have been very slow for the past 3 days. Pages take 30-40 seconds to load and video calls keep dropping. Speed test shows only 2 Mbps when it should be 100 Mbps. Affects all 20 people on this floor.',
-                'priority': 'Moderate', 'status': 'Scoping',
-                'viewer': 3, 'manager': 0,
-                'notes': [
-                    ('Field', 'Wireless site survey scheduled for Thursday.'),
-                    ('Comment', 'Preliminary check shows one of the two access points on Floor 9 is malfunctioning. Ordering replacement unit.'),
-                ]
-            },
-            {
-                'cat': 'Network & Connectivity', 'sub': 'Internet Access',
-                'title': 'Unable to access client portal — firewall blocking',
-                'problem_descp': 'I cannot access the client portal at https://advisor.clientportal.ca. The page shows "Access Denied — Blocked by firewall policy." I need this for daily client account management. Other advisors can access it fine.',
-                'priority': 'Low', 'status': 'Pending',
-                'viewer': 4, 'manager': None,
-                'notes': []
-            },
-
-            # ── Security tickets ───────────────────────────────────
-            {
-                'cat': 'Security & Access', 'sub': 'Account Lockout',
-                'title': 'Account locked out — cannot access any systems',
-                'problem_descp': 'My Active Directory account has been locked out. I cannot log into my computer, email, or any company systems. I believe this happened because I entered my password incorrectly too many times after the forced password change yesterday.',
-                'priority': 'High', 'status': 'Completed',
-                'viewer': 0, 'manager': 2,
-                'notes': [
-                    ('Comment', 'Account unlocked in Active Directory. User identity verified via employee ID and manager confirmation. User advised to update saved passwords in browser.'),
-                ]
-            },
-            {
-                'cat': 'Security & Access', 'sub': 'New User Provisioning',
-                'title': 'New hire Aisha Malik needs system access by Monday',
-                'problem_descp': 'We have a new analyst joining our Investment Analytics team on Monday, January 15. Employee ID: VFS-2026-0891. She needs access to: Active Directory, Outlook, Bloomberg Terminal, SharePoint (Investment Analytics site), Power BI, and the shared L: drive.',
-                'priority': 'Moderate', 'status': 'In Progress',
-                'viewer': 1, 'manager': 0,
-                'notes': [
-                    ('Field', 'AD account created. Email provisioned.'),
-                    ('Comment', 'Bloomberg license requested from procurement. SharePoint and Power BI access granted. L: drive mapping configured. Pending Bloomberg activation.'),
-                ]
-            },
-            {
-                'cat': 'Security & Access', 'sub': 'MFA & Token Setup',
-                'title': 'MFA authenticator app lost — phone replaced',
-                'problem_descp': 'I got a new phone and I no longer have access to my Microsoft Authenticator app with my company account set up. I cannot log in to any systems that require MFA. I have my employee ID VFS-1847 and can verify my identity.',
-                'priority': 'High', 'status': 'Completed',
-                'viewer': 2, 'manager': 1,
-                'notes': [
-                    ('Comment', 'Identity verified with employee ID and HR confirmation. Temporary access bypass granted for 24 hours. User set up new Authenticator app on replacement iPhone. MFA working correctly.'),
-                ]
-            },
-            {
-                'cat': 'Security & Access', 'sub': 'Data Access Permissions',
-                'title': 'Need read access to Actuarial pricing models folder',
-                'problem_descp': 'As part of my new project assignment on the Pricing Optimization team, I need read-only access to the Actuarial pricing models on SharePoint (site: sp.vatsfinancial.internal/actuarial/pricing). My manager David Park has approved this request.',
-                'priority': 'Low', 'status': 'Assigned',
-                'viewer': 3, 'manager': 2,
-                'notes': [
-                    ('Field', 'Manager approval confirmed via email. Requesting SharePoint admin to grant access.'),
-                ]
-            },
-            {
-                'cat': 'Security & Access', 'sub': 'Password Reset',
-                'title': 'Forgot password — locked out of email and VPN',
-                'problem_descp': 'I have forgotten my Windows password after being on vacation for 3 weeks. I am locked out of my laptop, email, and VPN. I am working from home today and need to join a critical call at 2 PM EST.',
-                'priority': 'Moderate', 'status': 'Completed',
-                'viewer': 4, 'manager': 0,
-                'notes': [
-                    ('Comment', 'Identity verified via security questions and employee badge number. Temporary password issued via personal email. User successfully logged in and changed password. VPN access confirmed working.'),
-                ]
-            },
-
-            # ── Data & Reporting tickets ───────────────────────────
-            {
-                'cat': 'Data & Reporting', 'sub': 'Power BI & Reports',
-                'title': 'Power BI dashboard not refreshing — stale data',
-                'problem_descp': 'The "Sales Performance Dashboard" in Power BI has not refreshed since yesterday at 6 PM. It should refresh every 4 hours automatically. The sales leadership team uses this daily for meetings and the data is now 16 hours stale.',
-                'priority': 'High', 'status': 'Completed',
-                'viewer': 0, 'manager': 1,
-                'notes': [
-                    ('Comment', 'Gateway connection to the SQL Server data source had timed out. Restarted the on-premises data gateway and triggered a manual refresh. Dashboard now shows current data. Monitoring automatic refresh schedule.'),
-                ]
-            },
-            {
-                'cat': 'Data & Reporting', 'sub': 'Excel & Macros',
-                'title': 'Excel macro not running — security policy blocking it',
-                'problem_descp': 'The monthly premium reconciliation macro in our Excel workbook (Premium_Recon_v4.xlsm) is being blocked by a security policy error: "Macros have been disabled." This macro runs our month-end reconciliation and is critical for regulatory reporting.',
-                'priority': 'High', 'status': 'Scoping',
-                'viewer': 1, 'manager': 2,
-                'notes': [
-                    ('Field', 'Checked macro trust center settings. Group Policy is blocking unsigned macros.'),
-                    ('Comment', 'Working with security team to add the finance reconciliation workbook to the trusted locations list under the new GPO.'),
-                ]
-            },
-            {
-                'cat': 'Data & Reporting', 'sub': 'Database Access',
-                'title': 'Request for read access to Policy Admin database',
-                'problem_descp': 'I am an analyst on the Customer Analytics team and require read-only access to the Policy Administration database (POLDB01) for a 3-month analytics project approved by VP Analytics, Jennifer Cho. Project code: CUST-ANLX-2026-Q1.',
-                'priority': 'Moderate', 'status': 'Pending',
-                'viewer': 2, 'manager': None,
-                'notes': []
-            },
-            {
-                'cat': 'Data & Reporting', 'sub': 'Data Export Requests',
-                'title': 'Need 5-year historical claims data export for actuarial review',
-                'problem_descp': 'The actuarial team requires a full export of 5 years of Group Benefits claims data (2021-2025) in CSV format for our annual reserve review. This has been approved by the Chief Actuary. Expected file size is approximately 2GB.',
-                'priority': 'Moderate', 'status': 'In Progress',
-                'viewer': 3, 'manager': 0,
-                'notes': [
-                    ('Comment', 'Query written and tested in UAT environment. Running on production — estimated completion in 3 hours due to data volume. Will deliver via secure file transfer.'),
-                ]
-            },
-            {
-                'cat': 'Data & Reporting', 'sub': 'SharePoint & OneDrive',
-                'title': 'OneDrive sync stopped — 5GB of files not syncing',
-                'problem_descp': 'My OneDrive stopped syncing 3 days ago. It shows "Processing changes" but never completes. I have about 5GB of project files that are not backed up to the cloud. I am concerned about data loss if something happens to my laptop.',
-                'priority': 'Low', 'status': 'Assigned',
-                'viewer': 4, 'manager': 1,
-                'notes': [
-                    ('Field', 'OneDrive sync issue logged. Checking for file path length issues.'),
-                ]
-            },
-
-            # ── Additional mixed tickets ───────────────────────────
-            {
-                'cat': 'Hardware', 'sub': 'Laptop & Desktop',
-                'title': 'Laptop fan making loud noise — overheating warnings',
-                'problem_descp': 'My laptop fan has been making a loud grinding noise for the past 2 days and I am getting thermal warnings saying the CPU is overheating. The laptop shuts down automatically during heavy tasks. Asset tag: VFS-LT-7723.',
-                'priority': 'Moderate', 'status': 'Completed',
-                'viewer': 1, 'manager': 2,
-                'notes': [
-                    ('Comment', 'Laptop fan replaced. Thermal paste reapplied. Temperature now running at normal levels (45-55°C under load). No more overheating warnings.'),
-                ]
-            },
-            {
-                'cat': 'Network & Connectivity', 'sub': 'VPN & Remote Access',
-                'title': 'New employee cannot connect to VPN — certificate error',
-                'problem_descp': 'Our new team member, Carlos Rivera (started Monday), cannot connect to the company VPN. He gets a certificate error: "The server certificate received is not trusted." His laptop was set up by IT but VPN was not configured.',
-                'priority': 'Moderate', 'status': 'Pending',
-                'viewer': 0, 'manager': None,
-                'notes': []
-            },
-            {
-                'cat': 'Software & Applications', 'sub': 'Microsoft Office 365',
-                'title': 'SharePoint site permissions — team cannot access project site',
-                'problem_descp': 'Our new project site "Project Phoenix" on SharePoint is not accessible to 8 team members. They get a "Access Denied" message. I created the site last week and added them as members but the permissions do not seem to have saved properly.',
-                'priority': 'Low', 'status': 'Completed',
-                'viewer': 2, 'manager': 0,
-                'notes': [
-                    ('Comment', 'SharePoint permissions were set at group level but users were added individually. Corrected by adding users to the Members group. All 8 team members confirmed access.'),
-                ]
-            },
-            {
-                'cat': 'Security & Access', 'sub': 'Account Lockout',
-                'title': 'Service account for automated reports locked out',
-                'problem_descp': 'The service account "svc_reports@vatsfinancial.com" used to run our automated daily reports has been locked out. 15 scheduled reports failed to run overnight including the daily risk report sent to executive leadership.',
-                'priority': 'High', 'status': 'Cancelled',
-                'viewer': 3, 'manager': 1,
-                'notes': [
-                    ('Field', 'Urgent — executive reports failed.'),
-                    ('Comment', 'Account unlocked. Investigation showed an expired password caused repeated login failures. Password updated and account configured for extended expiry per service account policy.'),
-                    ('Comment', 'User confirmed reports ran successfully tonight. Closing ticket.'),
-                ]
-            },
-            {
-                'cat': 'Data & Reporting', 'sub': 'Power BI & Reports',
-                'title': 'Request for new KPI dashboard — Claims Processing team',
-                'problem_descp': 'The Claims Processing team would like a new Power BI dashboard showing: daily claims volume by type, average processing time per claim, SLA compliance rate, and team productivity metrics. We have the data in SQL Server table CLAIMS_DAILY_SUMMARY.',
-                'priority': 'Low', 'status': 'Pending',
-                'viewer': 4, 'manager': None,
-                'notes': []
-            },
-            {
-                'cat': 'Hardware', 'sub': 'Mobile Devices',
-                'title': 'Company tablet battery draining in 2 hours',
-                'problem_descp': 'My company iPad (Asset #VFS-TAB-0156) battery drains from 100% to 0% in under 2 hours. It used to last all day. This is a problem as I use it for client meetings and field visits. It is constantly showing low battery warnings.',
-                'priority': 'Low', 'status': 'Rejected',
-                'viewer': 0, 'manager': None,
-                'notes': []
-            },
-        ]
-
-        created_count = 0
-        for i, t in enumerate(tickets_data):
-            cat    = self.categories[t['cat']]
-            sub    = next(s for s in self.subcategories[t['cat']] if s.name == t['sub'])
-            viewer = self.viewers[t['viewer']]
-            manager = self.managers[t['manager']] if t['manager'] is not None else None
-            admin  = User.objects.get(email='admin@vatsfinancial.com')
-
-            # Check if ticket already exists
-            if Ticket.objects.filter(title=t['title']).exists():
-                continue
-
-            ticket = Ticket(
-                category=cat,
-                subcategory=sub,
-                title=t['title'],
-                problem_descp=t['problem_descp'],
-                created_by=viewer,
-                priority=t['priority'] if t['status'] != 'Pending' else None,
-                status=t['status'],
-                assigned_to=manager,
-            )
-            Ticket.save = _silent_save
-            ticket.save()
-            Ticket.save = _original_save
-
-            # Dates are set afterwards by retime_tickets(), relative to now.
-
-            Worknote.objects.create(
-                ticket=ticket,
-                type='Create',
-                comment='',
-                commented_by=viewer,
-            )
-
-            if manager and t['status'] != 'Pending':
-                Worknote.objects.create(
-                    ticket=ticket,
-                    type='Field',
-                    comment='',
-                    field_name='Status',
-                    old_value='Pending',
-                    new_value='Assigned',
-                    commented_by=admin,
-                )
-                Worknote.objects.create(
-                    ticket=ticket,
-                    type='Field',
-                    comment='',
-                    field_name='Assigned to',
-                    old_value='None',
-                    new_value=manager.get_full_name(),
-                    commented_by=admin,
-                )
-
-            for note_type, note_text in t['notes']:
-                author = manager if manager else admin
-                Worknote.objects.create(
-                    ticket=ticket,
-                    type='Comment' if note_type == 'Comment' else 'Field',
-                    comment=note_text,
-                    field_name='Note' if note_type == 'Field' else '',
-                    commented_by=author,
-                )
-
-            created_count += 1
-            self.stdout.write(f'   ✓ [{ticket.number}] {t["title"][:55]}...' if len(t["title"]) > 55 else f'   ✓ [{ticket.number}] {t["title"]}')
-
-        self.stdout.write(f'\n   Created {created_count} tickets total.')
-        return created_count
-
-    # ── Dates ─────────────────────────────────────────────────────
-
-    # Share of the SLA window already used, dealt to open tickets in order.
-    # Two are past their deadline and two are inside the last quarter, which
-    # is what a working desk looks like on an ordinary morning.
-    OPEN_USED = (1.30, 0.62, 0.84, 0.45, 1.10, 0.30, 0.20, 0.55, 0.12, 0.78, 0.38, 0.08)
-    # How long closed tickets took, as a share of their window. Mostly inside it.
-    CLOSED_USED = (0.40, 0.70, 0.90, 1.30, 0.50, 0.80, 0.60, 1.60, 0.30, 0.95)
-    # How long ago untriaged tickets were raised, in minutes.
-    PENDING_AGE = (35, 70, 140, 21 * 60, 27 * 60)
-
-    def retime_tickets(self):
-        """
-        Date every ticket relative to now.
-
-        A seed that stamps tickets a random 1-30 days back leaves every open
-        ticket weeks past its deadline, which demonstrates a failing desk and
-        nothing else. Dating from now keeps the demo true to the product: some
-        tickets comfortably on time, a few close, a couple late.
-        """
-        self.stdout.write('🕑  Dating tickets relative to now...')
         now = timezone.now()
-        sla_map = {'High': 4, 'Moderate': 24, 'Low': 72}
-        counters = {'open': 0, 'closed': 0, 'pending': 0}
+        self.admin = User.objects.get(email='admin@vatsfinancial.com')
+        for user in self.viewers + self.managers:
+            user.refresh_from_db()                    # pick up the customer set above
 
-        for ticket in Ticket.objects.order_by('pk'):
-            window = timedelta(hours=sla_map.get(ticket.priority, 24))
-            due = resolved = None
+        plans = [self.plan(spec, now) for spec in TICKETS]
+        # Raised order, so ticket numbers rise with time like a real desk.
+        plans.sort(key=lambda p: p['raised'])
+        for plan in plans:
+            self.build(plan, now)
+        self.stdout.write(f'   ✓ {len(plans)} tickets')
 
-            if ticket.status == 'Pending':
-                age = self.PENDING_AGE[counters['pending'] % len(self.PENDING_AGE)]
-                counters['pending'] += 1
-                created = now - timedelta(minutes=age)
-                last_touch = created
-            elif ticket.status in ('Completed', 'Cancelled', 'Rejected'):
-                i = counters['closed']
-                counters['closed'] += 1
-                created = now - timedelta(days=2 + (i * 5) % 27)
-                # Raised mid-morning on a working day (10:00 on the app's clock
-                # is 04:30 UTC), so turnaround times look like real ones.
-                created = created.replace(hour=4, minute=30, second=0, microsecond=0) + timedelta(minutes=(i * 37) % 180)
-                while created.weekday() > 4:
-                    created -= timedelta(days=1)
-                resolved = created + window * self.CLOSED_USED[i % len(self.CLOSED_USED)]
-                due = created + window if ticket.priority else None
-                last_touch = resolved
-            else:
-                used = self.OPEN_USED[counters['open'] % len(self.OPEN_USED)]
-                counters['open'] += 1
-                created = now - window * used
-                due = created + window
-                last_touch = now - (now - created) * 0.2
+    def plan(self, spec, now):
+        """Work out every timestamp for one ticket from its spec."""
+        plan = dict(spec)
+        plan['viewer_user'] = self.viewers[spec['viewer']]
+        plan['manager_user'] = self.managers[spec['manager']] if 'manager' in spec else None
+        status = spec['status']
 
-            # A recorded first response moves with the ticket, so the time it
-            # took stays what it was instead of being measured from a new start.
-            responded = ticket.first_response_at
-            if responded:
-                responded = created + (responded - ticket.created_at)
+        if status == 'Pending':
+            plan['raised'] = now - timedelta(minutes=spec['age_min'])
+            plan['last'] = plan['raised']
+            return plan
+        if status == 'Rejected':
+            plan['raised'] = (now - timedelta(days=spec['days'])).replace(hour=4, minute=10)
+            plan['closed'] = plan['raised'] + timedelta(minutes=95)
+            plan['last'] = plan['closed']
+            return plan
 
-            # Triage happens shortly after a ticket is raised; turnaround time
-            # is measured from here.
-            assigned = None
-            if ticket.status != 'Pending' and ticket.assigned_to_id:
-                assigned = created + min(timedelta(minutes=12), (last_touch - created) * 0.1)
+        # The policy this ticket will get, so its windows are known.
+        probe = Ticket(created_by=plan['viewer_user'], customer=plan['viewer_user'].customer,
+                       product=self.products.get(spec.get('product')),
+                       service=self.services.get(spec.get('service')), priority=spec['priority'])
+        policy = policy_for(probe)
+        response_h, resolution_h = (float(h) for h in policy.targets(spec['priority']))
+        R, S = timedelta(hours=response_h), timedelta(hours=resolution_h)
 
-            Ticket.objects.filter(pk=ticket.pk).update(
-                created_at=created, due_by=due, resolved_at=resolved, updated_at=last_touch,
-                first_response_at=responded, assigned_at=assigned,
-            )
+        if status == 'Assigned':                      # waiting on a first response
+            plan['raised'] = now - R * spec['resp']
+            plan['responded'] = None
+            plan['last'] = plan['raised'] + (now - plan['raised']) * 0.3
+        elif status in ('Scoping', 'In Progress'):    # responded, being worked
+            plan['responded'] = now - S * spec['res']
+            plan['raised'] = plan['responded'] - R * spec['resp']
+            plan['last'] = plan['responded'] + (now - plan['responded']) * 0.7
+        else:                                         # Completed or Cancelled
+            raised = (now - timedelta(days=spec['days'])).replace(hour=4, minute=0, second=0, microsecond=0)
+            plan['raised'] = raised + timedelta(minutes=(spec['days'] * 37) % 240)
+            plan['responded'] = plan['raised'] + R * spec['resp']
+            plan['closed'] = plan['responded'] + S * spec['res']
+            plan['last'] = plan['closed']
+        first_touch = plan['responded'] or now
+        plan['assigned'] = plan['raised'] + min(timedelta(minutes=8), (first_touch - plan['raised']) * 0.3)
+        plan['policy'], plan['R'], plan['S'] = policy, R, S
+        return plan
 
-            # Spread the audit trail between creation and the last touch, so
-            # the activity feed reads as a history rather than one instant.
-            notes = list(Worknote.objects.filter(ticket=ticket).order_by('pk'))
-            span = last_touch - created
-            for position, note in enumerate(notes):
-                share = position / max(len(notes) - 1, 1)
-                Worknote.objects.filter(pk=note.pk).update(created_at=created + span * share)
-
-        self.stdout.write(
-            f"   ✓ {counters['open']} open, {counters['pending']} untriaged, "
-            f"{counters['closed']} closed"
+    def build(self, plan, now):
+        viewer, manager, admin = plan['viewer_user'], plan['manager_user'], self.admin
+        status = plan['status']
+        ticket = Ticket(
+            category=self.categories[plan['cat']],
+            subcategory=next(s for s in self.subcategories[plan['cat']] if s.name == plan['sub']),
+            product=self.products.get(plan.get('product')), service=self.services.get(plan.get('service')),
+            title=plan['title'], problem_descp=plan['descp'], created_by=viewer,
+            status='Pending', source=plan.get('source', 'Web'),
         )
+        ticket.save()                                 # number and customer, no clock yet
+        notes = [(viewer, plan['raised'], dict(type='Create'))]
+        events = []                                   # (recipient, actor, kind, text, when)
 
+        fields = dict(created_at=plan['raised'], status=status)
+        if status == 'Pending':
+            events.append((admin, viewer, 'Assigned', f'{viewer.get_full_name()} raised {ticket.number} — awaiting triage', plan['raised']))
+        elif status == 'Rejected':
+            fields.update(resolved_at=plan['closed'])
+            notes += [(admin, plan['closed'], dict(type='Field', field_name='Status', old_value='Pending', new_value='Rejected'))]
+            notes += [(admin, plan['closed'], dict(type='Comment', comment=text)) for _, text in plan.get('notes', [])]
+            events.append((viewer, admin, 'Status', f'{ticket.number} was rejected at triage', plan['closed']))
+        else:
+            R, S, responded = plan['R'], plan['S'], plan.get('responded')
+            response_due = plan['raised'] + R
+            due = responded + S if responded else response_due
+            first_manager = self.managers[plan['transfer_from']] if 'transfer_from' in plan else manager
+            fields.update(
+                priority=plan['priority'], assigned_to=manager, assigned_at=plan['assigned'],
+                sla_policy=plan['policy'], response_hours=Decimal(str(R.total_seconds() / 3600)),
+                resolution_hours=Decimal(str(S.total_seconds() / 3600)),
+                response_due_by=response_due, due_by=due, first_response_at=responded,
+            )
+            a = plan['assigned']
+            notes += [
+                (admin, a, dict(type='Field', field_name='Status', old_value='Pending', new_value='Assigned')),
+                (admin, a, dict(type='Field', field_name='Assigned to', old_value='None', new_value=first_manager.get_full_name())),
+                (admin, a, dict(type='Field', field_name='Priority', old_value='None', new_value=plan['priority'])),
+            ]
+            events += [
+                (first_manager, admin, 'Assigned', f'{admin.get_full_name()} assigned you {ticket.number} ({plan["priority"]} priority)', a),
+                (viewer, admin, 'Status', f'{ticket.number} was approved and assigned to {first_manager.get_full_name()}', a),
+            ]
+            if 'transfer_from' in plan:
+                t = a + (responded - a) * 0.5 if responded else a + timedelta(minutes=5)
+                notes += [(admin, t, dict(type='Field', field_name='Assigned to', old_value=first_manager.get_full_name(), new_value=manager.get_full_name())),
+                          (admin, t, dict(type='Comment', comment=f'Transfer reason: {first_manager.first_name} is on leave this week.'))]
+                events += [(manager, admin, 'Assigned', f'{admin.get_full_name()} transferred {ticket.number} to you', t),
+                           (first_manager, admin, 'Assigned', f'{ticket.number} was transferred to {manager.get_full_name()}', t)]
+            if responded:
+                notes.append((manager, responded, dict(type='Field', field_name='Status', old_value='Assigned', new_value='Scoping')))
+                events.append((viewer, manager, 'Status', f'{manager.get_full_name()} started work on {ticket.number}', responded))
+            end = plan.get('closed') or now
+            texts = plan.get('notes', [])
+            for i, (who, text) in enumerate(texts):
+                start = responded or a
+                when = start + (end - start) * ((i + 1) / (len(texts) + 1))
+                author = viewer if who == 'viewer' else manager
+                notes.append((author, when, dict(type='Comment', comment=text)))
+            if status in ('In Progress', 'Completed') and responded:
+                notes.append((manager, responded + (end - responded) * 0.2,
+                              dict(type='Field', field_name='Status', old_value='Scoping', new_value='In Progress')))
+            if status == 'Completed':
+                fields.update(resolved_at=plan['closed'], csat_rating=plan.get('csat'), csat_feedback=plan.get('feedback'))
+                notes.append((manager, plan['closed'], dict(type='Field', field_name='Status', old_value='In Progress', new_value='Completed')))
+                events.append((viewer, manager, 'Status', f'{ticket.number} is completed. Rate how it was handled.', plan['closed']))
+            if status == 'Cancelled':
+                fields.update(resolved_at=plan['closed'])
+                notes.append((viewer, plan['closed'], dict(type='Field', field_name='Status', old_value='Scoping', new_value='Cancelled')))
+                events.append((manager, viewer, 'Status', f'{viewer.get_full_name()} cancelled {ticket.number}', plan['closed']))
+            if not responded and now > response_due:
+                events.append((manager, None, 'SLA', f'{ticket.number} has breached its response SLA', response_due))
+            elif responded and status in ('Scoping', 'In Progress') and now > due:
+                events.append((manager, None, 'SLA', f'{ticket.number} has breached its resolution SLA', due))
 
-# ── Helpers to bypass Twilio during seeding ──────────────────────
+        fields['updated_at'] = plan['last']
+        Ticket.objects.filter(pk=ticket.pk).update(**fields)
+        for author, when, values in sorted(notes, key=lambda n: n[1]):
+            note = Worknote.objects.create(ticket=ticket, commented_by=author, comment=values.pop('comment', ''), **values)
+            Worknote.objects.filter(pk=note.pk).update(created_at=when)
+        for recipient, actor, kind, text, when in events:
+            if recipient is None or recipient == actor:
+                continue
+            n = Notification.objects.create(recipient=recipient, actor=actor, kind=kind, text=text[:200], ticket=ticket)
+            # Older news has been read; the last day is still unread.
+            Notification.objects.filter(pk=n.pk).update(created_at=when, is_read=(now - when) > timedelta(hours=24))
 
-_original_save = Ticket.save
+        if plan.get('source') == 'Email':
+            mail = InboundEmail.objects.create(
+                message_id=f'<demo-{ticket.number.lower()}@vatsfinancial.com>', sender=viewer.email,
+                sender_name=viewer.get_full_name(), subject=plan['title'], body=plan['descp'],
+                status='Accepted', ticket=ticket)
+            InboundEmail.objects.filter(pk=mail.pk).update(received_at=plan['raised'])
 
-def _silent_save(self, *args, **kwargs):
-    """Skip Twilio notifications during data seeding."""
-    if not self.number:
-        latest = Ticket.objects.all().order_by('id').last()
-        next_id = (latest.id + 1) if latest else 1
-        str_zeros = "0" * (6 - len(str(next_id)))
-        self.number = "TKT" + str_zeros + str(next_id)
-
-    from django.utils import timezone
-    from datetime import timedelta
-    from django.conf import settings
-
-    if self.priority and not self.due_by:
-        sla_hours = getattr(settings, 'SLA_HOURS', {'High': 4, 'Moderate': 24, 'Low': 72})
-        hours = sla_hours.get(self.priority, 24)
-        self.due_by = timezone.now() + timedelta(hours=hours)
-
-    if self.status in ('Completed', 'Cancelled', 'Rejected') and not self.resolved_at:
-        self.resolved_at = timezone.now()
-
-    from django.db.models import Model
-    Model.save(self, *args, **kwargs)
+    def create_inbox(self):
+        now = timezone.now()
+        for i, mail in enumerate(HELD_EMAILS):
+            row = InboundEmail.objects.create(
+                message_id=f'<demo-held-{i}@example.invalid>', sender=mail['sender'], sender_name=mail['name'],
+                subject=mail['subject'], body=mail['body'], reason=mail['reason'], status=mail['status'])
+            InboundEmail.objects.filter(pk=row.pk).update(received_at=now - timedelta(hours=mail['hours']))
+        self.stdout.write(f'📥  {len(HELD_EMAILS)} emails in the inbox')
