@@ -68,7 +68,7 @@
           </li>
           {% endfor %}
         </ul>
-        <p style="margin-top: 0.75rem;">The SLA clock starts the moment a priority is first set.</p>
+        <p style="margin-top: 0.75rem;">The SLA clock starts the moment a priority is first set.{% if request.user.role == "Admin" %} These are the default hours. An <a href="{% url 'sla_policy_list' %}">SLA policy</a> for the ticket's customer, product, service or contact replaces them, and adds a response target.{% endif %}</p>
       </div>
     </section>
   </aside>

@@ -1,6 +1,6 @@
 from django import forms
 from registration.models import User
-from .models import Ticket, Category, Subcategory, Detail
+from .models import Ticket, Category, Subcategory, Detail, Customer, Product, Service, SlaPolicy
 
 
 def _person_label(user):
@@ -20,15 +20,24 @@ def _name_choices(form):
     if 'created_by' in form.fields:
         form.fields['created_by'].label_from_instance = _person_label
 
+def _optional_sla_fields(form):
+    """Product and service are optional; they only steer which SLA policy applies."""
+    for name in ('product', 'service'):
+        if name in form.fields:
+            form.fields[name].required = False
+            form.fields[name].empty_label = 'None'
+
+
 class TicketForm(forms.ModelForm):
     
     class Meta:
         model = Ticket
-        fields = ("category", "subcategory", "detail", "title","problem_descp")
+        fields = ("category", "subcategory", "detail", "product", "service", "title","problem_descp")
         labels = {'problem_descp': 'Problem description'}
         
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        _optional_sla_fields(self)
         # Optional in the database (emailed tickets), required on the form.
         self.fields['category'].required = True
         self.fields['subcategory'].required = True
@@ -45,10 +54,11 @@ class TicketApproveForm(forms.ModelForm):
     
     class Meta:
         model = Ticket
-        fields = ("category", "subcategory", "detail", "priority", "assigned_to")
+        fields = ("category", "subcategory", "detail", "product", "service", "priority", "assigned_to")
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        _optional_sla_fields(self)
         # Triage is where an emailed ticket gets its category, and where a
         # wrong one can be corrected.
         self.fields['category'].required = True
@@ -128,3 +138,84 @@ class DetailForm(forms.ModelForm):
     class Meta:
         model = Detail
         fields = ("name",)
+
+
+class NamedItemForm(forms.ModelForm):
+    """Customers, products and services: just a name."""
+
+    class Meta:
+        fields = ("name",)
+
+    @classmethod
+    def for_model(cls, model):
+        return forms.modelform_factory(model, form=cls, fields=("name",))
+
+
+class CustomerForm(forms.ModelForm):
+    """A customer and the contacts (users) who belong to it."""
+
+    contacts = forms.ModelMultipleChoiceField(
+        queryset=User.objects.order_by('first_name', 'last_name'), required=False,
+        widget=forms.SelectMultiple(attrs={'size': 10}),
+        help_text="People who raise tickets for this customer. A person belongs to one customer at most, "
+                  "so adding them here moves them from any other.",
+    )
+
+    class Meta:
+        model = Customer
+        fields = ("name",)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['contacts'].label_from_instance = lambda u: f"{_person_label(u)} ({u.email})"
+        if self.instance.pk:
+            self.fields['contacts'].initial = list(self.instance.contacts.values_list('pk', flat=True))
+
+    def save(self, commit=True):
+        customer = super().save(commit=commit)
+        if commit:
+            chosen = self.cleaned_data['contacts']
+            customer.contacts.exclude(pk__in=[u.pk for u in chosen]).update(customer=None)
+            User.objects.filter(pk__in=[u.pk for u in chosen]).update(customer=customer)
+        return customer
+
+
+class SlaPolicyForm(forms.ModelForm):
+
+    class Meta:
+        model = SlaPolicy
+        fields = (
+            "name", "is_active", "customer", "product", "service", "contact",
+            "high_response_hours", "high_resolution_hours",
+            "moderate_response_hours", "moderate_resolution_hours",
+            "low_response_hours", "low_resolution_hours",
+        )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in SlaPolicy.CONDITIONS:
+            self.fields[name].empty_label = 'Any'
+        self.fields['contact'].label_from_instance = lambda u: f"{_person_label(u)} ({u.email})"
+        self.fields['contact'].queryset = User.objects.order_by('first_name', 'last_name')
+
+    def clean(self):
+        data = super().clean()
+        if data.get('is_active'):
+            same = SlaPolicy.objects.filter(is_active=True)
+            for name in SlaPolicy.CONDITIONS:
+                value = data.get(name)
+                same = same.filter(**{name: value}) if value else same.filter(**{f"{name}__isnull": True})
+            if self.instance.pk:
+                same = same.exclude(pk=self.instance.pk)
+            clash = same.first()
+            if clash:
+                raise forms.ValidationError(
+                    f'The active policy "{clash.name}" already covers exactly these conditions. '
+                    'Change the conditions, or switch one of the two off.'
+                )
+        for level in ('high', 'moderate', 'low'):
+            response = data.get(f'{level}_response_hours')
+            resolution = data.get(f'{level}_resolution_hours')
+            if response is not None and resolution is not None and response > resolution:
+                self.add_error(f'{level}_response_hours', 'The response target should not be longer than the resolution target.')
+        return data

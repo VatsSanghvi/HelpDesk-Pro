@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+{% load ui_extras %}
+{% block title %}{% if policy %}Edit {{ policy.name }}{% else %}New SLA policy{% endif %}{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+
+{% block body %}
+
+<a class="back" href="{% url 'sla_policy_list' %}">{% icon 'arrow-left' 'i-sm' %}Back</a>
+
+<div class="page-head">
+  <div>
+    <h1>{% if policy %}Edit SLA policy{% else %}New SLA policy{% endif %}</h1>
+    <p class="lede">Leave a condition on Any to match every value. Response targets are optional.</p>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-body panel-body-top">
+    <form method="POST" class="form">
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+      <div class="alert alert-error alert-inline">{% icon 'triangle-alert' %}<span>{{ form.non_field_errors.0 }}</span></div>
+      {% endif %}
+
+      {% for field in form %}
+      {% if field.name == "customer" %}<h2>Applies to</h2>{% endif %}
+      {% if field.name == "high_response_hours" %}<h2>Targets in hours</h2>{% endif %}
+      {% if field.name in "customer,service,high_response_hours,moderate_response_hours,low_response_hours" %}<div class="form-row">{% endif %}
+      <div class="field{% if field.errors %} has-error{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.errors %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}{{ field.errors.0 }}</p>{% endif %}
+      </div>
+      {% if field.name in "product,contact,high_resolution_hours,moderate_resolution_hours,low_resolution_hours" %}</div>{% endif %}
+      {% endfor %}
+
+      <div class="form-foot">
+        <a class="btn btn-secondary" href="{% url 'sla_policy_list' %}">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save policy</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+{% endblock %}

@@ -64,6 +64,123 @@ class Detail(models.Model):
         return self.name
 
 
+class Customer(models.Model):
+    """A client organisation. Contacts (users) belong to one; an SLA policy can target it."""
+
+    name = models.CharField(_("Name"), max_length=100, unique=True)
+
+    class Meta:
+        verbose_name = _("Customer")
+        verbose_name_plural = _("Customers")
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Product(models.Model):
+    """Something a customer uses and raises tickets about. An SLA policy can target it."""
+
+    name = models.CharField(_("Name"), max_length=100, unique=True)
+
+    class Meta:
+        verbose_name = _("Product")
+        verbose_name_plural = _("Products")
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class Service(models.Model):
+    """A support service a ticket falls under. An SLA policy can target it."""
+
+    name = models.CharField(_("Name"), max_length=100, unique=True)
+
+    class Meta:
+        verbose_name = _("Service")
+        verbose_name_plural = _("Services")
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+def _hours_field(label, required=True):
+    from decimal import Decimal
+    from django.core.validators import MaxValueValidator, MinValueValidator
+    return models.DecimalField(
+        label, max_digits=6, decimal_places=2,
+        null=not required, blank=not required,
+        validators=[MinValueValidator(Decimal("0.25")), MaxValueValidator(Decimal("8760"))],
+    )
+
+
+class SlaPolicy(models.Model):
+    """
+    Response and resolution targets, per priority, for a slice of tickets.
+
+    A policy applies to a ticket when every condition it sets matches; a blank
+    condition matches anything. When several apply, the most specific wins
+    (see vats/sla.py). With no matching policy, settings.SLA_HOURS is used.
+
+    Response SLA: hours from the ticket being raised to a Manager's first
+    response. Resolution SLA: hours from that first response to completion.
+    """
+
+    name = models.CharField(_("Name"), max_length=100)
+    is_active = models.BooleanField(_("Active"), default=True)
+
+    customer = models.ForeignKey("vats.Customer", verbose_name=_("Customer"), on_delete=models.CASCADE, null=True, blank=True)
+    product  = models.ForeignKey("vats.Product",  verbose_name=_("Product"),  on_delete=models.CASCADE, null=True, blank=True)
+    service  = models.ForeignKey("vats.Service",  verbose_name=_("Service"),  on_delete=models.CASCADE, null=True, blank=True)
+    contact  = models.ForeignKey(
+        "registration.User", verbose_name=_("Contact"), related_name="sla_policies",
+        on_delete=models.CASCADE, null=True, blank=True,
+    )
+
+    high_response_hours       = _hours_field(_("High: response (hours)"), required=False)
+    high_resolution_hours     = _hours_field(_("High: resolution (hours)"))
+    moderate_response_hours   = _hours_field(_("Moderate: response (hours)"), required=False)
+    moderate_resolution_hours = _hours_field(_("Moderate: resolution (hours)"))
+    low_response_hours        = _hours_field(_("Low: response (hours)"), required=False)
+    low_resolution_hours      = _hours_field(_("Low: resolution (hours)"))
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    CONDITIONS = ("contact", "customer", "service", "product")   # also the tie-break order
+
+    class Meta:
+        verbose_name = _("SLA policy")
+        verbose_name_plural = _("SLA policies")
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+    def targets(self, priority):
+        """(response_hours, resolution_hours) for a priority, as Decimals; response may be None."""
+        key = (priority or "").lower()
+        if key not in ("high", "moderate", "low"):
+            return None, None
+        return getattr(self, f"{key}_response_hours"), getattr(self, f"{key}_resolution_hours")
+
+    @property
+    def condition_count(self):
+        return sum(1 for f in self.CONDITIONS if getattr(self, f"{f}_id"))
+
+    @property
+    def scope_text(self):
+        parts = []
+        for f in self.CONDITIONS:
+            value = getattr(self, f)
+            if value is not None:
+                label = value.get_full_name() if f == "contact" else str(value)
+                parts.append(f"{f.title()}: {label}")
+        return " · ".join(parts) or "Everything (default)"
+
+
 class Ticket(models.Model):
     # ── Status choices (UNCHANGED) ────────────────────────────────────────────
     status_choice = (
@@ -145,6 +262,25 @@ class Ticket(models.Model):
         _("Source"), max_length=10, default="Web", choices=(("Web", "Web"), ("Email", "Email")),
     )
 
+    # ── Configurable SLA (v2.3) ───────────────────────────────────────────────
+    # Customer comes from the contact who raised the ticket; product and
+    # service are picked on the form and confirmed by the Admin at triage.
+    customer     = models.ForeignKey("vats.Customer", verbose_name=_("Customer"), on_delete=models.SET_NULL, null=True, blank=True)
+    product      = models.ForeignKey("vats.Product",  verbose_name=_("Product"),  on_delete=models.SET_NULL, null=True, blank=True)
+    service      = models.ForeignKey("vats.Service",  verbose_name=_("Service"),  on_delete=models.SET_NULL, null=True, blank=True)
+    sla_policy   = models.ForeignKey(
+        "vats.SlaPolicy", verbose_name=_("SLA policy"), on_delete=models.SET_NULL, null=True, blank=True,
+        help_text="The policy that set this ticket's targets. Empty means the default hours from settings.",
+    )
+    # The targets are copied onto the ticket at triage, so editing a policy
+    # later never moves the deadlines of tickets already on the clock.
+    response_hours   = models.DecimalField(_("Response target (hours)"), max_digits=6, decimal_places=2, null=True, blank=True)
+    resolution_hours = models.DecimalField(_("Resolution target (hours)"), max_digits=6, decimal_places=2, null=True, blank=True)
+    response_due_by  = models.DateTimeField(
+        _("Response Due By"), null=True, blank=True,
+        help_text="Response SLA deadline: raised time plus the response target.",
+    )
+
     class Meta:
         verbose_name = _("Ticket")
         verbose_name_plural = _("Tickets")
@@ -164,13 +300,17 @@ class Ticket(models.Model):
             str_zeros = "0" * (6 - len(str(number)))
             self.number = "TKT" + str_zeros + str(number)
 
-        # ── NEW: auto-set SLA deadline when priority is first assigned ────────
+        # Customer follows the contact who raised the ticket, unless set.
+        if not self.customer_id and self.created_by_id:
+            self.customer_id = self.created_by.customer_id
+
+        # ── SLA: start the clock when priority is first set (triage) ─────────
+        # With a response target, due_by is the response deadline until the
+        # first response, then the resolution deadline counted from it.
+        # Without one, due_by is the resolution deadline from now, as before.
         if self.priority and not self.due_by:
-            sla_hours = getattr(settings, 'SLA_HOURS', {
-                'High': 4, 'Moderate': 24, 'Low': 72
-            })
-            hours = sla_hours.get(self.priority, 24)
-            self.due_by = timezone.now() + timedelta(hours=hours)
+            from .sla import start_sla
+            start_sla(self, timezone.now())
 
         # ── NEW: stamp resolved_at when ticket is first completed/cancelled ───
         if self.status in ('Completed', 'Cancelled', 'Rejected') and not self.resolved_at:
@@ -180,6 +320,9 @@ class Ticket(models.Model):
         #    engages with the ticket (i.e. it leaves Pending/Assigned) ────────
         if self.status not in (None, 'Pending', 'Assigned') and not self.first_response_at:
             self.first_response_at = timezone.now()
+            # Response SLA done: the resolution SLA starts now.
+            if self.in_response_phase_until(self.first_response_at):
+                self.due_by = self.first_response_at + timedelta(hours=float(self.resolution_hours))
 
         # ── Twilio WhatsApp notification (FIXED: credentials from settings) ───
         account_sid = getattr(settings, 'TWILIO_ACCOUNT_SID', '')
@@ -357,9 +500,43 @@ class Ticket(models.Model):
             'no_sla':    'ban',
         }.get(self.sla_state, 'clock')
 
+    def in_response_phase_until(self, responded_at):
+        """True while due_by still holds the response deadline (set by start_sla)."""
+        return bool(
+            self.response_due_by and self.resolution_hours is not None
+            and self.due_by == self.response_due_by and responded_at
+        )
+
+    @property
+    def sla_phase(self):
+        """'response' while waiting on the first response, 'resolution' after, None with no clock."""
+        if not self.due_by:
+            return None
+        if self.response_due_by and not self.first_response_at and self.due_by == self.response_due_by:
+            return 'response'
+        return 'resolution'
+
+    @property
+    def response_sla_state(self):
+        """met | missed | breached | pending | None (no response target)."""
+        if not self.response_due_by:
+            return None
+        if self.first_response_at:
+            return 'met' if self.first_response_at <= self.response_due_by else 'missed'
+        if self.status in ('Completed', 'Cancelled', 'Rejected'):
+            return None
+        return 'breached' if timezone.now() > self.response_due_by else 'pending'
+
+    def get_response_due_by(self):
+        return self.response_due_by + timedelta(hours=5, minutes=30) if self.response_due_by else None
+
     @property
     def sla_window_hours(self):
-        """Hours this ticket's priority allows, from settings.SLA_HOURS."""
+        """Hours allowed for the clock now running: the response or resolution target."""
+        if self.sla_phase == 'response' and self.response_hours is not None:
+            return float(self.response_hours)
+        if self.resolution_hours is not None:
+            return float(self.resolution_hours)
         sla_hours = getattr(settings, 'SLA_HOURS', {'High': 4, 'Moderate': 24, 'Low': 72})
         return sla_hours.get(self.priority)
 

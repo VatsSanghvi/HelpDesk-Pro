@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% load ui_extras %}
+{% block title %}{% if item %}Edit {{ item.name }}{% else %}New {{ singular }}{% endif %}{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+
+{% block body %}
+
+<a class="back" href="{% url 'sla_item_list' kind %}">{% icon 'arrow-left' 'i-sm' %}Back</a>
+
+<div class="page-head">
+  <div>
+    <h1>{% if item %}Edit {{ singular }}{% else %}New {{ singular }}{% endif %}</h1>
+  </div>
+</div>
+
+<section class="panel">
+  <div class="panel-body panel-body-top">
+    <form method="POST" class="form">
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="field{% if field.errors %} has-error{% endif %}">
+        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+        {{ field }}
+        {% if field.errors %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}{{ field.errors.0 }}</p>{% endif %}
+        {% if field.help_text %}<p class="field-help">{{ field.help_text }}</p>{% endif %}
+      </div>
+      {% endfor %}
+      <div class="form-foot">
+        <a class="btn btn-secondary" href="{% url 'sla_item_list' kind %}">Cancel</a>
+        <button type="submit" class="btn btn-primary">Save {{ singular }}</button>
+      </div>
+    </form>
+  </div>
+</section>
+
+{% endblock %}

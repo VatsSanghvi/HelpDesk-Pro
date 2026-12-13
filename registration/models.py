@@ -60,6 +60,12 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_staff        = models.BooleanField(_('Staff'), default=False)
     date_joined     = models.DateTimeField(_('Date Joined'), default=timezone.now)
     role = models.CharField(_("Role"), max_length=50,choices=role_choice,null=True,blank=True)
+    # The customer organisation this contact belongs to. Drives which SLA
+    # policy their tickets get. Set by an Admin only, never by the user.
+    customer = models.ForeignKey(
+        "vats.Customer", verbose_name=_("Customer"), related_name="contacts",
+        on_delete=models.SET_NULL, null=True, blank=True,
+    )
     
 
 

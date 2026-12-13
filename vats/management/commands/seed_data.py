@@ -24,7 +24,8 @@ from django.utils import timezone
 from datetime import timedelta
 
 from registration.models import User
-from vats.models import Category, Subcategory, Ticket, Worknote
+from decimal import Decimal
+from vats.models import Category, Customer, Product, Service, SlaPolicy, Subcategory, Ticket, Worknote
 
 
 class Command(BaseCommand):
@@ -45,6 +46,9 @@ class Command(BaseCommand):
         created = self.create_tickets()
         if created or kwargs.get('retime'):
             self.retime_tickets()
+        # After the tickets, so the demo tickets keep the clocks dated above;
+        # tickets triaged from now on get these policies.
+        self.create_sla_setup()
 
         self.stdout.write(self.style.SUCCESS('\n✅  Done! Database seeded successfully.\n'))
         self.stdout.write('Login credentials:\n')
@@ -170,6 +174,39 @@ class Command(BaseCommand):
                 u = User.objects.get(email=v['email'])
             self.viewers.append(u)
             self.stdout.write(f'   ✓ Viewer:  {v["email"]}')
+
+    # ── SLA setup ─────────────────────────────────────────────────
+
+    def create_sla_setup(self):
+        self.stdout.write('⏱  Creating customers, products, services and SLA policies...')
+        wealth, _ = Customer.objects.get_or_create(name='Wealth Management')
+        retail, _ = Customer.objects.get_or_create(name='Retail Banking')
+        for email, customer in (
+            ('james.wilson@vatsfinancial.com', wealth), ('emily.zhang@vatsfinancial.com', wealth),
+            ('robert.patel@vatsfinancial.com', retail), ('jessica.kim@vatsfinancial.com', retail),
+        ):
+            User.objects.filter(email=email, customer__isnull=True).update(customer=customer)
+
+        bloomberg, _ = Product.objects.get_or_create(name='Bloomberg Terminal')
+        for name in ('Salesforce CRM', 'SAP Finance', 'Microsoft 365'):
+            Product.objects.get_or_create(name=name)
+        trading, _ = Service.objects.get_or_create(name='Trading Floor Support')
+        Service.objects.get_or_create(name='Standard IT Support')
+
+        def hrs(*values):
+            keys = ('high_response_hours', 'high_resolution_hours', 'moderate_response_hours',
+                    'moderate_resolution_hours', 'low_response_hours', 'low_resolution_hours')
+            return dict(zip(keys, (Decimal(str(v)) for v in values)))
+
+        policies = (
+            ('Standard', {}, hrs(1, 4, 4, 24, 8, 72)),
+            ('Trading floor', {'service': trading}, hrs(0.25, 2, 1, 8, 4, 24)),
+            ('Wealth Management', {'customer': wealth}, hrs(0.5, 4, 2, 12, 4, 48)),
+            ('Wealth Management on Bloomberg', {'customer': wealth, 'product': bloomberg}, hrs(0.25, 2, 1, 6, 2, 24)),
+        )
+        for name, conditions, targets in policies:
+            SlaPolicy.objects.get_or_create(name=name, defaults={**conditions, **targets})
+            self.stdout.write(f'   ✓ SLA policy: {name}')
 
     # ── Tickets ───────────────────────────────────────────────────
 

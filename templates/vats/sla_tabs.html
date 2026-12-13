@@ -1,0 +1,6 @@
+<nav class="tabs" aria-label="SLA setup">
+  <a class="tab" href="{% url 'sla_policy_list' %}"{% if not kind %} aria-current="page"{% endif %}>Policies</a>
+  {% for k, label in kinds %}
+  <a class="tab" href="{% url 'sla_item_list' k %}"{% if kind == k %} aria-current="page"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>

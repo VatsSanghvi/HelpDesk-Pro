@@ -1,4 +1,4 @@
-from . import views
+from . import views, sla_views
 from django.urls import path
 
 urlpatterns = [
@@ -41,5 +41,14 @@ urlpatterns = [
     path('detail_create/<int:id>', views.detail_create, name='detail_create'),
     path('detail_delete/<int:id>', views.detail_delete, name='detail_delete'),
     path('ajax/load-details/', views.load_details, name='ajax_load_details'),
+    # SLA SETUP (Admin only)
+    path('sla/policies/', sla_views.sla_policy_list, name='sla_policy_list'),
+    path('sla/policies/new/', sla_views.sla_policy_edit, name='sla_policy_create'),
+    path('sla/policies/<int:id>/', sla_views.sla_policy_edit, name='sla_policy_edit'),
+    path('sla/policies/<int:id>/delete/', sla_views.sla_policy_delete, name='sla_policy_delete'),
+    path('sla/<str:kind>/', sla_views.sla_item_list, name='sla_item_list'),
+    path('sla/<str:kind>/new/', sla_views.sla_item_edit, name='sla_item_create'),
+    path('sla/<str:kind>/<int:id>/', sla_views.sla_item_edit, name='sla_item_edit'),
+    path('sla/<str:kind>/<int:id>/delete/', sla_views.sla_item_delete, name='sla_item_delete'),
     path('ajax/load-subcategories/', views.load_subcategories, name='ajax_load_subcategories'),
 ]
