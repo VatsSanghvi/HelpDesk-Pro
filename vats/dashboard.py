@@ -8,6 +8,7 @@ fetched from the analytics API.
 """
 from django.db.models import Count
 from django.urls import reverse
+from django.utils import timezone
 
 from registration.models import User
 from .models import InboundEmail, Ticket
@@ -18,6 +19,16 @@ CLOSED_STATUSES = ('Completed', 'Cancelled', 'Rejected')
 
 BOARD_ROWS = 7      # open tickets shown before "All tickets"; keeps the figures row in the first screen
 TRIAGE_ROWS = 4     # untriaged tickets shown before "and N more"
+
+# The runway: every open ticket on the clock, placed by how long it has left.
+# The scale is piecewise so the next hour gets as much room as the next two
+# days: (seconds left, % across the runway). Overdue tickets sit left of now.
+RUNWAY_STOPS = (
+    (-3 * 3600, 2), (0, 12), (3600, 28), (4 * 3600, 48), (24 * 3600, 78), (72 * 3600, 98),
+)
+RUNWAY_TICKS = ((5, 'Overdue'), (28, '1 hour'), (48, '4 hours'), (78, '24 hours'), (98, '3 days'))
+RUNWAY_LANES = ('P1', 'P2', 'P3', 'P4')
+RUNWAY_GAP = 7      # % two chips in one lane keep apart before the second drops a row
 
 
 def _plural(count, singular, plural=None):
@@ -55,6 +66,59 @@ def _headline(late, soon, untriaged, open_count, mine=False):
     if open_count:
         return f"All {open_count} of your open tickets are on time" if mine else f"All {open_count} open tickets are on time"
     return "No open tickets"
+
+
+def _runway_x(seconds_left):
+    """Where a deadline sits across the runway, as a percentage of its width."""
+    stops = RUNWAY_STOPS
+    if seconds_left <= stops[0][0]:
+        return stops[0][1]
+    for (s0, x0), (s1, x1) in zip(stops, stops[1:]):
+        if seconds_left <= s1:
+            return round(x0 + (seconds_left - s0) / (s1 - s0) * (x1 - x0), 1)
+    return stops[-1][1]
+
+
+def _runway(clocked, clocks):
+    """
+    One lane per priority, each open ticket a chip at its deadline. Chips that
+    would overlap drop to the next row of their lane. Tone follows the waiting
+    clock: late (overdue), soon (last quarter of its time) or ok.
+    """
+    now = timezone.now()
+    lanes = []
+    for priority in RUNWAY_LANES:
+        placed, chips = [], []
+        for t in clocked:
+            if t.priority != priority or not clocks.get(t.pk):
+                continue
+            seconds_left = (t.due_by - now).total_seconds()
+            x = _runway_x(seconds_left)
+            row = 0
+            while any(r == row and abs(px - x) < RUNWAY_GAP for px, r in placed):
+                row += 1
+            placed.append((x, row))
+            number = (t.number or '')[3:].lstrip('0') or str(t.pk)
+            chips.append({
+                'ticket': t,
+                'x': x,
+                'row': row,
+                'tone': clocks[t.pk]['tone'],
+                'number': number,
+                'phase': 'Response' if t.sla_phase == 'response' else 'Resolution',
+                'beyond': seconds_left > RUNWAY_STOPS[-1][0],
+            })
+        lanes.append({
+            'priority': priority,
+            'chips': chips,
+            'rows': max([r for _, r in placed], default=0) + 1,
+        })
+    return {
+        'lanes': lanes,
+        'ticks': [{'x': x, 'label': label} for x, label in RUNWAY_TICKS],
+        'now_x': RUNWAY_STOPS[1][1],
+        'count': sum(len(lane['chips']) for lane in lanes),
+    }
 
 
 def build_dashboard(user):
@@ -121,6 +185,7 @@ def build_dashboard(user):
         'soon_count': len(soon),
         'untriaged_count': len(untriaged),
         'avg_resolution': avg_resolution,
+        'runway': _runway(clocked, clocks) if user.role in ('Admin', 'Manager') else None,
     }
 
     if user.role == 'Admin':

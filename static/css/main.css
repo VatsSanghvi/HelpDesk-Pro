@@ -1,10 +1,13 @@
+/* Hallmark · v2.0.0 · theme: custom · idea: "the deadline is the interface: every open ticket sits on one runway from overdue, through now, to days out" · vibe: "a control tower for IT work" · posture: light/grotesk-condensed/chromatic-vermilion · scope: app · redesign: restyle · signature: the deadline runway on the dashboard */
+/* critique: urgency is carried by fill (solid ink overdue, vermilion when time runs short, outline on track) so every screen still reads in greyscale; one family, Archivo, whose width axis sets the countdowns */
 /* ================================================================
-   HelpDesk Pro — design system
+   HelpDesk Pro: design system ("Runway")
    Self-contained: no framework underneath, no outside requests.
 
-   The look is a triage board. The room is a calm green so that red
-   is unmissable, priority is a numbered square, and every open
-   ticket carries a clock against its SLA.
+   The look is a control tower for IT work. Graphite ink on warm
+   paper, one vermilion signal that means "time is running out",
+   and every open ticket counted down against its SLA in condensed
+   figures. Overdue is solid ink, never a second alarm colour.
 
      1. Fonts          2. Tokens         3. Base
      4. Band & menus   5. Page           6. Buttons
@@ -13,78 +16,114 @@
     13. Lists         14. Lifecycle     15. Activity feed
     16. Forms         17. Alerts        18. Empty states
     19. Sign-in       20. Motion        21. Small screens
+    22. Narrow tables 23. Runway
    ================================================================ */
 
 /* ── 1. Fonts ───────────────────────────────────────────────────── */
+/* Archivo, variable in weight (100 to 900) and width (62% to 125%).
+   Body text runs at 100% width; countdowns and figures at about 72%. */
 @font-face {
-  font-family: 'Atkinson Hyperlegible Next';
-  src: url('../fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2') format('woff2-variations');
-  font-weight: 200 800;
+  font-family: 'Archivo';
+  src: url('../fonts/archivo-latin-wdth-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-style: normal;
   font-display: swap;
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Atkinson Hyperlegible Next';
-  src: url('../fonts/atkinson-hyperlegible-next-latin-ext-wght-normal.woff2') format('woff2-variations');
-  font-weight: 200 800;
+  font-family: 'Archivo';
+  src: url('../fonts/archivo-latin-ext-wdth-wght-normal.woff2') format('woff2-variations');
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-style: normal;
   font-display: swap;
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 
 /* ── 2. Tokens ──────────────────────────────────────────────────── */
+/* Token names are kept from the first design so every rule below reads the
+   new values; the comments say what each name now holds. */
 :root {
-  /* Ink */
-  --ink:        #0f211a;
-  --ink-2:      #3a4d44;
-  --ink-3:      #55675e;
+  /* Ink: graphite, slightly blue */
+  --ink:        #1c1f25;
+  --ink-2:      #3d424b;
+  --ink-3:      #5d626b;
 
-  /* The frame: a deep theatre green around the board */
-  --theatre:       #0f3d2e;
-  --theatre-hi:    #1b4d3b;
-  --theatre-edge:  #0a2c21;
-  --theatre-ink-2: #a9cbbb;
+  /* The frame: the band and the sign-in side, in ink */
+  --theatre:       #1c1f25;
+  --theatre-hi:    #2f333b;
+  --theatre-edge:  #101216;
+  --theatre-ink-2: #b9bcc3;
 
-  /* The room: selected states, chips, tints */
-  --room:       #d5e6dc;
-  --room-deep:  #bdd5c7;
-  --room-edge:  #a9c6b6;
-  --room-ink:   #17382b;
-  --room-ink-2: #36574a;
+  /* The room: selected states, chips, tints, in warm stone */
+  --room:       #e9e5de;
+  --room-deep:  #dcd6cc;
+  --room-edge:  #c9c2b6;
+  --room-ink:   #1c1f25;
+  --room-ink-2: #4a4e57;
 
-  /* Surfaces */
-  --ground:     #edf0ee;
-  --paper:      #ffffff;
-  --rule:       #dfe5e1;
-  --rule-strong:#c6d0ca;
-  --panel-edge: #b3c0b9;
-  --head:       #f6f8f7;
-  --field-edge: #7d918a;
+  /* Surfaces: warm paper, near-white cards */
+  --ground:     #f4f2ee;
+  --paper:      #fcfbf9;
+  --rule:       #e3dfd7;
+  --rule-strong:#cfc8bd;
+  --panel-edge: #d8d2c7;
+  --head:       #f8f6f2;
+  --field-edge: #767a83;
 
-  /* Action */
-  --green:      #0d5a41;
-  --green-deep: #0a4634;
-  --green-wash: #e2f0e9;
+  /* Action: primary controls are ink, not a colour */
+  --green:      #1c1f25;
+  --green-deep: #343842;
+  --green-wash: #ece8e1;
 
-  /* Triage scale */
-  --p1:         #c5162a;
-  --p1-wash:    #fdeaea;
-  --p1-edge:    #f0b9b9;
-  --p2:         #e39a00;
-  --p2-ink:     #7a4c00;
-  --p2-wash:    #fff4d1;
-  --p2-edge:    #edd08a;
-  --p3:         #22774a;
+  /* The one signal: vermilion, for time running out and for errors */
+  --signal:      #ec5a2c;
+  --signal-text: #b8401a;
+  --signal-wash: #fbe7dd;
+  --signal-edge: #f0b69c;
 
-  /* Clock zones: pale for time still ahead, deep for time already used */
-  --zone-warn:  #ffeab0;
-  --zone-over:  #f9cfcb;
-  --zone-used:      #b5c8be;
-  --zone-warn-used: #efbb35;
-  --zone-over-used: #df5d55;
+  /* Triage scale, by weight of fill: P1 solid ink, P2 deep stone,
+     P3 an outline, P4 a pale chip. --p1 also names "something is wrong"
+     text (errors, missed), which reads in the signal's dark shade. */
+  --p1:         #b8401a;
+  --p1-wash:    #fbe7dd;
+  --p1-edge:    #f0b69c;
+  --p2:         #ec5a2c;
+  --p2-ink:     #b8401a;
+  --p2-wash:    #fdf0e6;
+  --p2-edge:    #f2c9ab;
+  --p3:         #3d424b;
 
-  --font: 'Atkinson Hyperlegible Next', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Clock zones: pale for time still ahead, deep for time already used.
+     The last quarter of the window is vermilion; overtime is ink. */
+  --zone-warn:  #fbe7dd;
+  --zone-over:  #dedad3;
+  --zone-used:      #a7abb2;
+  --zone-warn-used: #ec5a2c;
+  --zone-over-used: #1c1f25;
+
+  /* Text and fills on the ink frame */
+  --on-ink:     #fcfbf9;
+  --on-ink-a14: rgb(252 251 249 / 0.14);
+  --on-ink-a55: rgb(252 251 249 / 0.55);
+  --tint-hover: rgb(28 31 37 / 0.05);
+  --tint-press: rgb(28 31 37 / 0.08);
+  --tint-lift:  rgb(28 31 37 / 0.12);
+  --focus-ring: rgb(236 90 44 / 0.28);
+  --scrim:      rgb(16 18 22 / 0.3);
+
+  /* One tint per person, all in the stone range, clear of the signal */
+  --av-0-bg: #e6e1d8; --av-0-ink: #2c2f36;
+  --av-1-bg: #dde1e6; --av-1-ink: #27303b;
+  --av-2-bg: #e4e2d6; --av-2-ink: #3b3a2c;
+  --av-3-bg: #e2dcd9; --av-3-ink: #3e2f2b;
+  --av-4-bg: #d9dcd5; --av-4-ink: #2d3429;
+  --av-5-bg: #e8e4dc; --av-5-ink: #3d3a33;
+
+  --font: 'Archivo', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --stretch-tight: 72%;   /* countdowns and figures */
+  --stretch-head:  82%;   /* page headings */
 
   --fs-xs:   0.8125rem;
   --fs-sm:   0.875rem;
@@ -92,17 +131,18 @@
   --fs-md:   1.0625rem;
   --fs-lg:   1.1875rem;
   --fs-xl:   1.5rem;
-  --fs-2xl:  2.125rem;
+  --fs-2xl:  2.75rem;
 
   --r-sm: 4px;
   --r:    6px;
-  --r-lg: 8px;
+  --r-lg: 12px;
 
-  --shadow-menu: 0 2px 6px rgb(15 33 26 / 0.08), 0 14px 28px -10px rgb(15 33 26 / 0.28);
+  --shadow-menu: 0 2px 6px rgb(28 31 37 / 0.08), 0 14px 28px -10px rgb(28 31 37 / 0.28);
+  --shadow-chip: 0 6px 14px -6px rgb(28 31 37 / 0.45);
 
   /* The page runs the width of the window. The cap only stops lines of
      tickets becoming too long to follow on a very wide monitor. */
-  --band-h: 4rem;
+  --band-h: 3.75rem;
   --page-max: 120rem;
   --gutter: clamp(1.5rem, 2.5vw, 3rem);
   --inset: 1.5rem;
@@ -114,6 +154,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--rule-strong) var(--ground); }
+html, body { overflow-x: clip; }
 /* Everything is sized in rem, so on a large monitor the whole board steps up
    with the window: text, squares, clocks and spacing together. */
 @media (min-width: 100rem) { html { font-size: 106.25%; } }
@@ -121,6 +162,7 @@ html { -webkit-text-size-adjust: 100%; scrollbar-color: var(--rule-strong) var(-
 
 body {
   margin: 0;
+  font-stretch: 100%;
   min-height: 100vh;
   background: var(--ground);
   color: var(--ink);
@@ -145,9 +187,9 @@ img, svg { display: block; max-width: 100%; }
 table { border-collapse: collapse; width: 100%; }
 [hidden] { display: none !important; }
 
-:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; border-radius: var(--r-sm); }
+:focus-visible { outline: 2px solid var(--signal-text); outline-offset: 2px; border-radius: var(--r-sm); }
 /* On the dark frame the focus ring turns white so it stays visible. */
-.band :focus-visible, .auth-side :focus-visible { outline-color: #fff; }
+.band :focus-visible, .auth-side :focus-visible { outline-color: var(--on-ink); }
 
 .i {
   width: 1.125rem; height: 1.125rem; flex: none;
@@ -176,12 +218,11 @@ table { border-collapse: collapse; width: 100%; }
 .skip:focus { top: 0.625rem; }
 
 /* ── 4. Band & menus ────────────────────────────────────────────── */
-/* The band is the board's frame: deep theatre green, so the page below reads
-   as one lit surface. The current page is a tab cut from the frame, the same
-   colour as the page it opens onto. */
+/* The band is the frame: ink, so the page below reads as one lit sheet of
+   paper. The current page is marked by the signal, underlined on the frame. */
 .band {
   position: sticky; top: 0; z-index: 50;
-  background: var(--theatre); color: #fff;
+  background: var(--theatre); color: var(--on-ink);
   border-bottom: 1px solid var(--theatre-edge);
 }
 .band-inner {
@@ -192,34 +233,35 @@ table { border-collapse: collapse; width: 100%; }
 .brand {
   display: inline-flex; align-items: center; gap: 0.75rem;
   color: var(--room-ink); text-decoration: none;
-  font-weight: 700; font-size: 1.3125rem; letter-spacing: -0.012em; white-space: nowrap;
+  font-weight: 800; font-stretch: 108%; font-size: 1.25rem; letter-spacing: -0.012em; white-space: nowrap;
 }
 .brand:hover { color: var(--room-ink); }
-.mark { width: 2.125rem; height: 2.125rem; color: var(--green); flex: none; }
-.band .brand, .band .brand:hover { color: #fff; }
-/* On the frame the mark inverts: a white tile holding a green ticket. */
-.band .mark, .auth-side .mark { color: #fff; --mark-ticket: var(--theatre); }
+.mark { width: 2rem; height: 2rem; color: var(--signal); --mark-ticket: var(--ink); flex: none; }
+.band .brand, .band .brand:hover { color: var(--on-ink); }
+/* On the frame the mark is the signal: a vermilion tile holding an ink ticket. */
+.band .mark, .auth-side .mark { color: var(--signal); --mark-ticket: var(--theatre); }
 
-.nav { display: flex; align-items: stretch; gap: 0.25rem; align-self: stretch; padding-top: 0.75rem; }
+.nav { display: flex; align-items: stretch; gap: 0.25rem; align-self: stretch; }
 .nav-link {
   display: inline-flex; align-items: center; gap: 0.5rem;
-  padding: 0 1rem; border-radius: var(--r-lg) var(--r-lg) 0 0;
-  color: var(--theatre-ink-2); text-decoration: none; font-weight: 600; white-space: nowrap;
-  transition: background-color 150ms, color 150ms;
+  padding: 0 1rem; border-radius: 0;
+  color: var(--theatre-ink-2); text-decoration: none; font-weight: 500; white-space: nowrap;
+  box-shadow: inset 0 -3px 0 transparent;
+  transition: background-color 150ms, color 150ms, box-shadow 150ms;
 }
-.nav-link:hover { background: var(--theatre-hi); color: #fff; }
-.nav-link[aria-current="page"] { background: var(--ground); color: var(--ink); font-weight: 700; }
+.nav-link:hover { background: var(--theatre-hi); color: var(--on-ink); }
+.nav-link[aria-current="page"] { color: var(--on-ink); font-weight: 600; box-shadow: inset 0 -3px 0 var(--signal); }
 .nav-count {
   font-size: var(--fs-xs); font-weight: 700; line-height: 1.25rem;
   padding: 0 0.4rem; border-radius: var(--r-sm);
-  background: rgb(255 255 255 / 0.14); color: #fff;
+  background: var(--on-ink-a14); color: var(--on-ink);
 }
-.nav-link[aria-current="page"] .nav-count { background: var(--room); color: var(--room-ink); }
+.nav-link[aria-current="page"] .nav-count { background: var(--on-ink-a14); color: var(--on-ink); }
 
 .band-actions { margin-left: auto; display: flex; align-items: center; gap: 0.75rem; }
 /* The role's main action is the one light thing on the frame. */
-.band .btn-primary { background: #fff; color: var(--theatre); }
-.band .btn-primary:hover { background: var(--green-wash); color: var(--theatre); }
+.band .btn-primary { background: var(--on-ink); color: var(--theatre); }
+.band .btn-primary:hover { background: var(--room); color: var(--theatre); }
 
 .icon-btn {
   position: relative; display: inline-grid; place-items: center;
@@ -227,14 +269,14 @@ table { border-collapse: collapse; width: 100%; }
   border: 0; background: transparent; color: var(--room-ink);
   transition: background-color 150ms;
 }
-.icon-btn:hover, .icon-btn[aria-expanded="true"] { background: rgb(255 255 255 / 0.55); }
-.band .icon-btn { color: #fff; }
+.icon-btn:hover, .icon-btn[aria-expanded="true"] { background: var(--on-ink-a55); }
+.band .icon-btn { color: var(--on-ink); }
 .band .icon-btn:hover, .band .icon-btn[aria-expanded="true"] { background: var(--theatre-hi); }
 .band .count-dot { box-shadow: 0 0 0 2px var(--theatre); }
 .count-dot {
   position: absolute; top: 0.125rem; right: 0.125rem;
   min-width: 1.0625rem; height: 1.0625rem; padding: 0 0.25rem;
-  border-radius: 1rem; background: var(--p1); color: #fff;
+  border-radius: 1rem; background: var(--signal); color: var(--ink);
   font-size: 0.6875rem; font-weight: 700; line-height: 1.0625rem; text-align: center;
 }
 
@@ -260,8 +302,8 @@ table { border-collapse: collapse; width: 100%; }
   border: 0; background: transparent; color: var(--room-ink); text-align: left;
   transition: background-color 150ms;
 }
-.user-btn:hover, .user-btn[aria-expanded="true"] { background: rgb(255 255 255 / 0.55); }
-.band .user-btn { color: #fff; }
+.user-btn:hover, .user-btn[aria-expanded="true"] { background: var(--on-ink-a55); }
+.band .user-btn { color: var(--on-ink); }
 .band .user-btn:hover, .band .user-btn[aria-expanded="true"] { background: var(--theatre-hi); }
 .user-name { display: block; font-weight: 700; line-height: 1.2; white-space: nowrap; }
 .user-role { display: block; font-size: var(--fs-xs); color: var(--room-ink-2); line-height: 1.3; }
@@ -276,13 +318,13 @@ table { border-collapse: collapse; width: 100%; }
 .avatar-sm { width: 1.75rem; height: 1.75rem; font-size: 0.75rem; }
 .avatar-lg { width: 3.5rem; height: 3.5rem; font-size: var(--fs-lg); }
 /* One tint per person, stable across pages (see ui_extras.avatar_class).
-   All six sit in the room's green-to-stone range, clear of the triage colours. */
-.av-0 { background: #d5e6dc; color: #17382b; }
-.av-1 { background: #cfe1e3; color: #17414a; }
-.av-2 { background: #e2e8d3; color: #3b4917; }
-.av-3 { background: #dbe3e6; color: #2a3f4b; }
-.av-4 { background: #e7e5d8; color: #49452f; }
-.av-5 { background: #c5dccd; color: #164030; }
+   All six sit in the stone range, clear of the signal colour. */
+.av-0 { background: var(--av-0-bg); color: var(--av-0-ink); }
+.av-1 { background: var(--av-1-bg); color: var(--av-1-ink); }
+.av-2 { background: var(--av-2-bg); color: var(--av-2-ink); }
+.av-3 { background: var(--av-3-bg); color: var(--av-3-ink); }
+.av-4 { background: var(--av-4-bg); color: var(--av-4-ink); }
+.av-5 { background: var(--av-5-bg); color: var(--av-5-ink); }
 
 .nav-toggle { display: none; }
 
@@ -318,12 +360,13 @@ table { border-collapse: collapse; width: 100%; }
   display: flex; align-items: flex-end; justify-content: space-between;
   flex-wrap: wrap; gap: 1rem 1.5rem; margin-bottom: 1.75rem;
 }
-.page-head h1 { font-size: var(--fs-2xl); line-height: 1.15; font-weight: 700; letter-spacing: -0.018em; }
+.page-head h1 { font-size: var(--fs-2xl); line-height: 1.02; font-weight: 700; font-stretch: var(--stretch-head); letter-spacing: -0.015em; }
 .page-head .lede { margin-top: 0.5rem; font-size: var(--fs-lg); color: var(--ink-2); max-width: 70ch; }
 .page-head .lede a { color: inherit; }
-.page-head .lede a:hover { color: var(--green); }
-/* When something is late the count leads the headline in triage red. */
-.page-head h1.is-late .head-n { color: var(--p1); }
+.page-head .lede a:hover { color: var(--signal-text); }
+/* The count that leads the headline stays the headline's colour: the runway
+   below carries the alarm, the sentence only says it. */
+.page-head h1.is-late .head-n { color: inherit; }
 .head-n { font-variant-numeric: tabular-nums; }
 .page-stamp { display: inline-flex; align-items: center; gap: 0.4375rem; color: var(--ink-2); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; padding-bottom: 0.25rem; }
 .page-stamp .i { color: var(--ink-3); }
@@ -333,7 +376,7 @@ table { border-collapse: collapse; width: 100%; }
   display: inline-flex; align-items: center; gap: 0.375rem; margin-bottom: 0.75rem;
   font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); text-decoration: none;
 }
-.back:hover { color: var(--green); }
+.back:hover { color: var(--signal-text); }
 
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(22rem, 27vw, 31rem); gap: 2rem; align-items: start; }
 .cols-even { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
@@ -353,7 +396,7 @@ table { border-collapse: collapse; width: 100%; }
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   height: 2.5rem; padding: 0 1rem; border-radius: var(--r);
   border: 1px solid transparent; background: none;
-  font-weight: 700; font-size: 0.9375rem; line-height: 1; white-space: nowrap;
+  font-weight: 600; font-size: 0.9375rem; line-height: 1; white-space: nowrap;
   text-decoration: none; cursor: pointer;
   transition: background-color 150ms, border-color 150ms, color 150ms;
 }
@@ -362,13 +405,13 @@ table { border-collapse: collapse; width: 100%; }
   background: var(--ground); border-color: var(--rule); color: var(--ink-3); pointer-events: none;
 }
 
-.btn-primary { background: var(--green); color: #fff; }
-.btn-primary:hover { background: var(--green-deep); color: #fff; }
+.btn-primary { background: var(--green); color: var(--on-ink); }
+.btn-primary:hover { background: var(--green-deep); color: var(--on-ink); }
 
-.btn-secondary { background: var(--paper); border-color: var(--rule-strong); color: var(--ink); }
-.btn-secondary:hover { background: var(--green-wash); border-color: var(--room-edge); color: var(--ink); }
+.btn-secondary { background: var(--paper); border-color: var(--field-edge); color: var(--ink); }
+.btn-secondary:hover { background: var(--green-wash); border-color: var(--ink); color: var(--ink); }
 
-.btn-quiet { color: var(--green); padding: 0 0.625rem; }
+.btn-quiet { color: var(--ink); padding: 0 0.625rem; text-decoration: underline; text-decoration-color: var(--rule-strong); text-underline-offset: 0.2em; }
 .btn-quiet:hover { background: var(--green-wash); color: var(--green-deep); }
 
 .btn-danger { background: var(--paper); border-color: var(--p1-edge); color: var(--p1); }
@@ -415,7 +458,7 @@ table { border-collapse: collapse; width: 100%; }
   text-align: left; white-space: nowrap;
   font-size: var(--fs-xs); font-weight: 600; color: var(--ink-3);
   padding: 0.625rem 0.875rem; background: var(--paper);
-  border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule-strong);
+  border-top: 1px solid var(--rule); border-bottom: 2px solid var(--ink);
 }
 .table td { padding: 0.8125rem 0.875rem; border-bottom: 1px solid var(--rule); vertical-align: middle; }
 .table tbody tr:last-child td { border-bottom: 0; }
@@ -431,7 +474,7 @@ table { border-collapse: collapse; width: 100%; }
 .t-title {
   display: block; font-weight: 700; color: var(--ink); text-decoration: none; line-height: 1.35;
 }
-a.t-title:hover { color: var(--green); text-decoration: underline; }
+a.t-title:hover { color: var(--ink); text-decoration: underline; text-decoration-color: var(--signal); }
 .t-meta { display: block; font-size: var(--fs-sm); color: var(--ink-3); line-height: 1.4; margin-top: 0.0625rem; }
 /* The ticket table has fixed columns so the subject takes whatever is left,
    and the one-line summary under it is cut instead of widening the table. */
@@ -451,17 +494,19 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 .person-none { color: var(--ink-3); }
 
 /* ── 9. Priority & status ───────────────────────────────────────── */
-/* Priority is a numbered square: the number carries the rank without colour. */
+/* Priority is a numbered square, weighted by fill: P1 solid ink, P2 stone
+   with an ink edge, P3 an outline, P4 a pale chip. The number carries the
+   rank without colour, and the signal stays free for time. */
 .prio { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; white-space: nowrap; }
 .prio-sq {
   display: inline-grid; place-items: center; flex: none;
   min-width: 1.75rem; height: 1.75rem; padding: 0 0.25rem; border-radius: var(--r-sm);
   font-size: 0.8125rem; font-weight: 700; line-height: 1;
 }
-.prio-p1 .prio-sq { background: var(--p1); color: #fff; }
-.prio-p2 .prio-sq { background: var(--p2); color: var(--ink); }
-.prio-p3 .prio-sq { background: var(--p3); color: #fff; }
-.prio-p4 .prio-sq { background: var(--room); color: var(--room-ink); }
+.prio-p1 .prio-sq { background: var(--ink); color: var(--on-ink); }
+.prio-p2 .prio-sq { background: var(--room-deep); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.prio-p3 .prio-sq { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.prio-p4 .prio-sq { background: var(--room); color: var(--ink-2); }
 /* Untriaged is a real state, drawn as provisional: dashed, unfilled. */
 .prio-none { font-weight: 600; color: var(--ink-2); }
 .prio-none .prio-sq { border: 1.5px dashed var(--ink-3); color: var(--ink-3); }
@@ -484,7 +529,7 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 .status-scoping { --fill: 50; }
 .status-in-progress { --fill: 75; }
 .status-completed { border-color: var(--room-edge); background: var(--green-wash); color: var(--room-ink); }
-.status-completed .i { color: var(--green); }
+.status-completed .i { color: var(--ink); }
 .status-cancelled, .status-rejected { color: var(--ink-2); background: var(--ground); }
 .status-rejected .i { color: var(--p1); }
 .status .i { width: 0.875rem; height: 0.875rem; stroke-width: 2.5; }
@@ -493,7 +538,7 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
   display: inline-block; padding: 0.0625rem 0.5rem; border-radius: var(--r-sm);
   border: 1px solid var(--rule-strong); font-size: var(--fs-sm); font-weight: 600; white-space: nowrap;
 }
-.role-admin { background: var(--ink); border-color: var(--ink); color: #fff; }
+.role-admin { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .role-manager { background: var(--room); border-color: var(--room-edge); color: var(--room-ink); }
 
 .state-on { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 600; white-space: nowrap; }
@@ -503,8 +548,9 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 
 /* ── 10. Waiting clock ──────────────────────────────────────────── */
 /* The track is the SLA window plus a third of overtime. Clear while there is
-   time, amber for the last quarter of the window, red once it has passed.
-   The marker is where the ticket stands now. */
+   time, vermilion for the last quarter of the window, ink once it has passed.
+   The marker is where the ticket stands now, and the label is the countdown,
+   set condensed so it reads at a glance. */
 .clock {
   display: inline-grid; grid-template-columns: var(--track-w, 10rem) auto;
   align-items: center; gap: 0.875rem; white-space: nowrap;
@@ -515,7 +561,7 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
   background: linear-gradient(to right, var(--paper) 0 56.25%, var(--zone-warn) 56.25% 75%, var(--zone-over) 75% 100%);
 }
 /* Time already used fills in with the deep shade of its zone, so the clock
-   reads as a gauge: sage while there is time, amber near the end, red once late.
+   reads as a gauge: stone while there is time, vermilion near the end, ink once late.
    The fill carries the whole track's bands, sized to the track, and is clipped
    to the time used. */
 .track::before {
@@ -526,27 +572,28 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 /* The deadline: a notch above the track where the window ends. */
 .track::after {
   content: ''; position: absolute; left: 75%; top: -5px; height: 4px; width: 2px; margin-left: -1px;
-  background: var(--p1);
+  background: var(--signal);
 }
 .track-mark {
   position: absolute; top: -4px; bottom: -4px; left: var(--at, 0%);
   width: 3px; margin-left: -1.5px; border-radius: 2px; background: var(--ink);
 }
-.clock-label { font-weight: 600; }
-.clock-soon .clock-label { color: var(--p2-ink); font-weight: 700; }
-.clock-late .clock-label { color: var(--p1); font-weight: 700; }
+.clock-label { font-weight: 700; font-stretch: var(--stretch-tight); font-size: 1.125rem; line-height: 1.2; letter-spacing: -0.005em; }
+.clock-soon .clock-label { color: var(--signal-text); }
+/* Overdue is solid ink: the heaviest mark on the page, not a second alarm colour. */
+.clock-late .clock-label { color: var(--on-ink); background: var(--ink); padding: 0.0625rem 0.5rem; border-radius: var(--r-sm); }
 .clock-wide { --track-w: 15rem; }
 
 /* Closed tickets get a verdict, not a clock */
 .verdict { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 600; white-space: nowrap; color: var(--ink-2); }
 .verdict .i { width: 1rem; height: 1rem; }
-.verdict-met .i { color: var(--p3); }
+.verdict-met .i { color: var(--ink); }
 .verdict-missed { color: var(--p1); }
 .verdict-none { color: var(--ink-3); font-weight: 400; }
 
 .tip {
   position: fixed; z-index: 90; max-width: calc(100vw - 1rem); pointer-events: none;
-  background: var(--ink); color: #fff; border-radius: var(--r-sm);
+  background: var(--ink); color: var(--on-ink); border-radius: var(--r-sm);
   padding: 0.3125rem 0.625rem; font-size: var(--fs-xs); line-height: 1.4; white-space: nowrap;
   font-variant-numeric: tabular-nums; box-shadow: var(--shadow-menu);
 }
@@ -562,14 +609,14 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
   /* A hairline to the right and below; the container clips the outer ones. */
   box-shadow: 1px 0 0 var(--rule), 0 1px 0 var(--rule);
 }
-.figure b { font-size: 2rem; font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; white-space: nowrap; }
+.figure b { font-size: 2.5rem; font-weight: 700; font-stretch: var(--stretch-tight); line-height: 1.05; letter-spacing: -0.01em; white-space: nowrap; }
 .figure span { color: var(--ink-2); line-height: 1.3; }
 .figures-4 { --figure-cols: 4; }
 .figures-6 { --figure-cols: 6; }
 .figures-6 .figure { flex-direction: column; align-items: flex-start; gap: 0.25rem; padding: 1.125rem var(--inset); }
 .figure.is-alert b { color: var(--p1); }
 /* Six figures need room for "under 1 min"; on a laptop the number steps down. */
-@media (max-width: 96rem) { .figures-6 .figure b { font-size: 1.625rem; } }
+@media (max-width: 96rem) { .figures-6 .figure b { font-size: 2rem; } }
 .figure.is-empty b { color: var(--ink-3); font-weight: 600; }
 
 /* ── 12. Tabs & filters ─────────────────────────────────────────── */
@@ -588,8 +635,8 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
   border-bottom: 3px solid transparent;
   color: var(--ink-2); text-decoration: none; font-weight: 600; white-space: nowrap;
 }
-.tab:hover { color: var(--ink); background: rgb(13 90 65 / 0.05); }
-.tab[aria-current] { color: var(--ink); font-weight: 700; border-bottom-color: var(--green); }
+.tab:hover { color: var(--ink); background: var(--tint-hover); }
+.tab[aria-current] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
 .tab-count {
   font-size: var(--fs-xs); font-weight: 700; line-height: 1.3125rem;
   padding: 0 0.375rem; border-radius: var(--r-sm); background: var(--room); color: var(--room-ink);
@@ -601,8 +648,8 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
   border-radius: var(--r-sm); color: var(--room-ink); text-decoration: none;
   font-weight: 600; font-size: var(--fs-sm); white-space: nowrap;
 }
-.segmented a:hover { background: rgb(255 255 255 / 0.5); }
-.segmented a[aria-current] { background: var(--paper); font-weight: 700; box-shadow: 0 1px 2px rgb(15 33 26 / 0.12); }
+.segmented a:hover { background: var(--on-ink-a55); }
+.segmented a[aria-current] { background: var(--paper); font-weight: 700; box-shadow: 0 1px 2px var(--tint-lift); }
 
 .search { position: relative; }
 .search .i { position: absolute; left: 0.8125rem; top: 50%; transform: translateY(-50%); color: var(--ink-3); pointer-events: none; }
@@ -627,14 +674,14 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
   border-radius: var(--r); font-weight: 600; text-decoration: none; color: var(--ink);
 }
 .pager-links a:hover { background: var(--green-wash); }
-.pager-links .is-current { background: var(--green); color: #fff; }
+.pager-links .is-current { background: var(--green); color: var(--on-ink); }
 .pager-links .is-off { color: var(--ink-3); font-weight: 400; }
 
 /* ── 13. Lists ──────────────────────────────────────────────────── */
 .rows > li, .rows > .row { border-top: 1px solid var(--rule); }
 .row-link { display: block; padding: 0.8125rem var(--inset); color: var(--ink); text-decoration: none; transition: background-color 120ms; }
 .row-link:hover { background: var(--head); color: var(--ink); }
-.row-link:hover .row-title { color: var(--green); text-decoration: underline; }
+.row-link:hover .row-title { text-decoration: underline; text-decoration-color: var(--signal); }
 .row-title { display: block; font-weight: 700; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row-meta { display: block; font-size: var(--fs-sm); color: var(--ink-3); }
 .row-more { display: block; padding: 0.75rem var(--inset); font-size: var(--fs-sm); color: var(--ink-2); }
@@ -652,10 +699,10 @@ a.t-title:hover { color: var(--green); text-decoration: underline; }
 .bar-n { color: var(--ink-2); }
 .bar .meter { height: 10px; border-radius: 2px; }
 .bar .meter i { border-radius: 2px; }
-.bar-p1 .meter i { background: var(--p1); }
-.bar-p2 .meter i { background: var(--p2); }
-.bar-p3 .meter i { background: var(--p3); }
-.bar-p4 .meter i { background: var(--room-ink); }
+.bar-p1 .meter i { background: var(--ink); }
+.bar-p2 .meter i { background: var(--ink-3); }
+.bar-p3 .meter i { background: var(--zone-used); }
+.bar-p4 .meter i { background: var(--room-edge); }
 /* Untriaged has no rank yet: an outline, not a fill, like its dashed square. */
 .bar-none .meter i { background: var(--paper); border: 1.5px dashed var(--ink-3); }
 
@@ -744,12 +791,12 @@ input[type="tel"], input[type="number"], input[type="url"], select, textarea {
 textarea { height: 10.5rem; min-height: 5rem; padding: 0.6875rem 0.875rem; line-height: 1.5; resize: vertical; }
 select {
   appearance: none; padding-right: 2.25rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233a4d44' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233d424b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 0.625rem center; background-size: 1rem;
 }
 input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
 input:hover, select:hover, textarea:hover { border-color: var(--ink-3); }
-input:focus, select:focus, textarea:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 3px rgb(13 90 65 / 0.18); }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px var(--focus-ring); }
 input:disabled, select:disabled, textarea:disabled { background: var(--ground); color: var(--ink-2); border-color: var(--rule-strong); cursor: not-allowed; }
 .field.has-error input, .field.has-error select, .field.has-error textarea { border-color: var(--p1); }
 input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin: 0; }
@@ -776,7 +823,7 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
 .rating label .i { width: 1.75rem; height: 1.75rem; fill: currentColor; stroke: currentColor; stroke-width: 1.5; }
 .rating label:hover, .rating label:hover ~ label,
 .rating input:checked ~ label { color: var(--p2); }
-.rating input:focus-visible + label { outline: 2px solid var(--green); outline-offset: 2px; }
+.rating input:focus-visible + label { outline: 2px solid var(--signal-text); outline-offset: 2px; }
 .stars { display: inline-flex; gap: 0.125rem; color: var(--rule-strong); }
 .stars .i { width: 1.125rem; height: 1.125rem; fill: currentColor; stroke: currentColor; stroke-width: 1.5; }
 .stars .is-on { color: var(--p2); }
@@ -789,13 +836,13 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
   border: 1px solid var(--rule-strong); background: var(--paper); font-weight: 600;
 }
 .alert-success { background: var(--green-wash); border-color: var(--room-edge); }
-.alert-success > .i { color: var(--green); }
+.alert-success > .i { color: var(--ink); }
 .alert-warning { background: var(--p2-wash); border-color: var(--p2-edge); }
 .alert-warning > .i { color: var(--p2-ink); }
 .alert-error, .alert-danger { background: var(--p1-wash); border-color: var(--p1-edge); }
 .alert-error > .i, .alert-danger > .i { color: var(--p1); }
 .alert-close { display: grid; place-items: center; width: 1.75rem; height: 1.75rem; border: 0; border-radius: var(--r-sm); background: none; color: var(--ink-2); }
-.alert-close:hover { background: rgb(15 33 26 / 0.08); }
+.alert-close:hover { background: var(--tint-press); }
 .alert-inline { grid-template-columns: auto minmax(0, 1fr); font-weight: 400; }
 
 /* ── 18. Empty states ───────────────────────────────────────────── */
@@ -808,13 +855,13 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
 /* ── 19. Sign-in ────────────────────────────────────────────────── */
 .auth { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
 .auth-side {
-  background: var(--theatre); color: #fff;
+  background: var(--theatre); color: var(--on-ink);
   padding: clamp(2rem, 3.5vw, 3.5rem) clamp(2rem, 5.5vw, 6.5rem); display: flex; flex-direction: column;
 }
-.auth-side .brand, .auth-side .brand:hover { font-size: 1.5rem; gap: 0.875rem; color: #fff; }
+.auth-side .brand, .auth-side .brand:hover { font-size: 1.5rem; gap: 0.875rem; color: var(--on-ink); }
 .auth-side .mark { width: 2.5rem; height: 2.5rem; }
 .auth-pitch { margin: auto 0; max-width: 42rem; padding: 3rem 0; }
-.auth-pitch h1 { font-size: clamp(2.5rem, 3.3vw, 3.75rem); line-height: 1.06; font-weight: 700; letter-spacing: -0.028em; }
+.auth-pitch h1 { font-size: clamp(2.75rem, 4vw, 4.5rem); line-height: 1; font-weight: 700; font-stretch: var(--stretch-head); letter-spacing: -0.015em; }
 .auth-pitch p { margin-top: 1.25rem; font-size: 1.3125rem; line-height: 1.45; color: var(--theatre-ink-2); max-width: 44ch; text-wrap: pretty; }
 .auth-sample { margin-top: 3rem; background: var(--paper); color: var(--ink); border: 1px solid var(--theatre-edge); border-radius: var(--r-lg); }
 .auth-sample-row {
@@ -830,7 +877,7 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
 
 .auth-main { display: grid; place-items: center; padding: 2.5rem clamp(1.5rem, 4vw, 4rem); background: var(--paper); }
 .auth-form { width: 100%; max-width: 28rem; }
-.auth-form h2 { font-size: 2.25rem; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.auth-form h2 { font-size: 2.5rem; line-height: 1.05; font-weight: 700; font-stretch: var(--stretch-head); letter-spacing: -0.015em; }
 .auth-form .lede { margin: 0.5rem 0 2.25rem; font-size: var(--fs-lg); color: var(--ink-2); }
 .auth-form .form { gap: 1.375rem; }
 .auth-form .field label { font-size: var(--fs-md); margin-bottom: 0.5rem; }
@@ -864,8 +911,8 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
   transition: transform 150ms var(--ease-out);
 }
 .tree details[open] > summary::before { transform: rotate(90deg); }
-.tree summary:hover { color: var(--green); }
-.tree summary:hover::before { background: var(--green); }
+.tree summary:hover { color: var(--signal-text); }
+.tree summary:hover::before { background: var(--signal-text); }
 .tree summary > span:first-of-type { flex: 1; }
 .tree .tree-n { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 .tree .tree-kids { margin: 0 0 0.375rem 1rem; padding-left: 0.75rem; border-left: 1px solid var(--rule); }
@@ -885,11 +932,11 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
 /* ── 20. Motion ─────────────────────────────────────────────────── */
 /* One authored moment: on load each clock's marker travels from the start of
    its window to where the ticket stands. Everything else is state feedback. */
-@keyframes travel { from { left: 0%; } }
-@keyframes fill { from { width: 0%; } }
+@keyframes travel { from { opacity: 0; } }
+@keyframes fill { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: no-preference) {
   .track-mark { animation: travel 900ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
-  .track::before { animation: fill 900ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); }
+  .track::before { animation: fill 900ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 45ms); transform-origin: left; }
   .meter i { animation: grow 700ms var(--ease-out) both; transform-origin: left; }
   .menu-panel { animation: drop 160ms var(--ease-out); transform-origin: top right; }
 }
@@ -912,7 +959,7 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
     display: none; position: absolute; left: 0; right: 0; top: 100%;
     flex-direction: column; align-items: stretch; gap: 0.125rem;
     padding: 0.5rem var(--gutter) 0.875rem; background: var(--theatre);
-    border-bottom: 1px solid var(--theatre-edge); box-shadow: 0 12px 20px -12px rgb(15 33 26 / 0.3);
+    border-bottom: 1px solid var(--theatre-edge); box-shadow: 0 12px 20px -12px var(--scrim);
   }
   .band[data-nav-open] .nav { display: flex; }
   .nav-link { height: 2.75rem; border-radius: var(--r); }
@@ -1019,4 +1066,81 @@ input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin:
   .table-stack.has-check tr { padding-left: 3.75rem; }
   .table-stack .c-check { position: absolute; left: var(--inset); top: 1.125rem; }
   .table-stack .t-meta-clip { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
+
+/* ── 23. Runway ─────────────────────────────────────────────────── */
+/* The dashboard's signature: one lane per priority, every open ticket a chip
+   placed at its deadline. Left of the vermilion "now" line is overdue; the
+   scale to the right gives the next hour as much room as the next two days.
+   A chip is filled by urgency, the same three weights as the clock. */
+.runway { margin-bottom: 2rem; }
+.runway .panel-head { align-items: center; }
+.runway-key { margin-left: auto; display: flex; flex-wrap: wrap; gap: 0.375rem 1.25rem; font-size: var(--fs-sm); color: var(--ink-2); }
+.runway-key li { display: inline-flex; align-items: center; gap: 0.4375rem; }
+.sw { width: 1.125rem; height: 0.75rem; border-radius: 3px; }
+.sw-late { background: var(--ink); }
+.sw-soon { background: var(--signal); }
+.sw-ok { background: var(--paper); box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+.runway-body { padding: 2.25rem var(--inset) 1rem; overflow-x: auto; }
+.runway-track {
+  --lane-label: 8.5rem;
+  position: relative; display: grid; grid-template-columns: var(--lane-label) minmax(0, 1fr);
+  min-width: 46rem;
+}
+/* Overdue ground and the now line share the lanes' coordinate space. */
+.runway-overdue {
+  position: absolute; top: 0; bottom: 1.75rem; left: var(--lane-label);
+  width: calc((100% - var(--lane-label)) * var(--now) / 100);
+  background: repeating-linear-gradient(135deg, var(--ground) 0 6px, var(--room) 6px 7px);
+}
+.runway-now {
+  position: absolute; top: -0.75rem; bottom: 1.25rem; width: 2px; margin-left: -1px; z-index: 2;
+  left: calc(var(--lane-label) + (100% - var(--lane-label)) * var(--now) / 100);
+  background: var(--signal);
+}
+.runway-now span {
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  font-size: var(--fs-xs); font-weight: 700; color: var(--signal-text); white-space: nowrap; padding-bottom: 0.125rem;
+}
+.runway-name {
+  display: flex; align-items: center; border-top: 1px solid var(--rule);
+  font-size: var(--fs-sm);
+}
+.runway-name .prio { font-weight: 600; }
+.runway-lane {
+  position: relative; border-top: 1px solid var(--rule);
+  height: calc(var(--rows, 1) * 2.125rem + 0.875rem);
+}
+.runway-chip-slot { position: absolute; left: var(--x); top: calc(0.4375rem + var(--row, 0) * 2.125rem); transform: translateX(-50%); z-index: 3; }
+.chip {
+  display: inline-flex; align-items: center; gap: 0.3125rem; height: 1.625rem; padding: 0 0.5rem;
+  border-radius: var(--r-sm); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap;
+  text-decoration: none; font-variant-numeric: tabular-nums;
+  transition: transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+.chip span { font-weight: 500; }
+.chip:hover { transform: translateY(-2px); box-shadow: var(--shadow-chip); }
+.chip-late, .chip-late:hover { background: var(--ink); color: var(--on-ink); }
+.chip-soon, .chip-soon:hover { background: var(--signal); color: var(--ink); }
+.chip-ok, .chip-ok:hover { background: var(--paper); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+.chip-ok:hover { box-shadow: inset 0 0 0 1.5px var(--ink), var(--shadow-chip); }
+.runway-ticks {
+  grid-column: 2; position: relative; height: 1.75rem; border-top: 1px solid var(--rule-strong);
+}
+.runway-ticks span {
+  position: absolute; top: 0.375rem; left: var(--x); transform: translateX(-50%);
+  font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap;
+}
+.runway-ticks span:last-child { transform: translateX(-100%); }
+@media (prefers-reduced-motion: no-preference) {
+  .runway-chip-slot { animation: land 500ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * 40ms); }
+}
+@keyframes land { from { opacity: 0; } }
+@media (max-width: 44rem) {
+  .runway-key { margin-left: 0; }
+  .runway-track { --lane-label: 3rem; min-width: 38rem; }
+  /* On a phone each lane keeps only its numbered square. */
+  .runway-name .prio { font-size: 0; gap: 0; }
+  .runway-name .prio-sq { font-size: 0.8125rem; }
 }
