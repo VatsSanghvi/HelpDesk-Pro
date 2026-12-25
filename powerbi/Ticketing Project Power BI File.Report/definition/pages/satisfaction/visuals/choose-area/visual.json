@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "choose-area",
   "position": {
-    "x": 968,
+    "x": 946,
     "y": 67,
     "z": 17000,
     "height": 40,
-    "width": 172,
+    "width": 194,
     "tabOrder": 17000
   },
   "visual": {

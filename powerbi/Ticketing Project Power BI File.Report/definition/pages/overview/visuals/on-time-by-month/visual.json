@@ -211,6 +211,18 @@
                   "Value": "1D"
                 }
               }
+            },
+            "start": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tickets"
+                    }
+                  },
+                  "Property": "Chart starts at"
+                }
+              }
             }
           }
         }

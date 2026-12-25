@@ -224,6 +224,13 @@
                     "Value": "false"
                   }
                 }
+              },
+              "hideText": {
+                "expr": {
+                  "Literal": {
+                    "Value": "false"
+                  }
+                }
               }
             }
           },

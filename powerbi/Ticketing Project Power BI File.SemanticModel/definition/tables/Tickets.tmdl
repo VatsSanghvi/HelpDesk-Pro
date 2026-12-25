@@ -1139,6 +1139,14 @@ table Tickets
 		displayFolder: 9 Colours and bars
 		lineageTag: fd744f6c-b284-5cff-9cff-cda26c005ddb
 
+	/// Where the on-time chart starts: below its lowest month, so that month's label has room.
+	measure 'Chart starts at' =
+			VAR Lowest = MIN(MINX(VALUES('Calendar'[Month start]), [On time by month]), [On-time target])
+			RETURN MAX(FLOOR(Lowest - 0.05, 0.05), 0)
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 2f1c034b-cd3b-44e2-aeca-a0143d09fe0d
+
 	measure 'Rest late' = IF(NOT ISBLANK([Late %]), 1 - [Late %])
 		isHidden
 		displayFolder: 9 Colours and bars

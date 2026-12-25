@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.9.0/schema.json",
   "name": "name-period",
   "position": {
-    "x": 816,
+    "x": 778,
     "y": 48,
     "z": 14000,
     "height": 18,
-    "width": 142,
+    "width": 158,
     "tabOrder": 14000
   },
   "visual": {
