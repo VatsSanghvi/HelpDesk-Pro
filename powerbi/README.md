@@ -17,6 +17,8 @@ Six pages about the help desk, made for people who never open the app. Each page
 2. Open `Ticketing Project Power BI File.pbip` in Power BI Desktop.
 3. Click **Refresh**. If Power BI asks how to connect, choose **Web API** and paste the `POWERBI_API_KEY` from your `.env` file.
 
+If the refresh says access was denied, Power BI is still using an old key. Go to **File → Options and settings → Data source settings**, select the website's address, choose **Clear Permissions**, then refresh and paste the current key.
+
 If the files changed while the report was open (after a `git pull`, for example), close Power BI without saving and open the report again. Power BI only reads the files when it starts.
 
 If a page still looks wrong after that, close Power BI, delete `Ticketing Project Power BI File.SemanticModel/.pbi/cache.abf` if it is there, then open and refresh. That file is only a saved copy of the data.

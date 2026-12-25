@@ -346,7 +346,9 @@ class DemoDataTests(TestCase):
     def seed(self, *args):
         from io import StringIO
         from django.core.management import call_command
-        call_command("seed_data", *args, stdout=StringIO())
+        said = StringIO()
+        call_command("seed_data", *args, stdout=said)
+        return said.getvalue()
 
     def test_every_case_is_present(self):
         self.seed("--showcase-only")
@@ -372,6 +374,10 @@ class DemoDataTests(TestCase):
         self.assertFalse(User.objects.exclude(email__endswith="@vatsfinancial.com").exists())
         self.assertEqual(SlaPolicy.objects.count(), 7)
 
+    def test_what_it_prints_works_in_a_plain_windows_window(self):
+        said = self.seed("--showcase-only") + self.seed("--reset", "--showcase-only")
+        self.assertEqual(said, said.encode("ascii", "ignore").decode())
+
     def test_the_year_of_history_is_possible_and_tells_its_story(self):
         self.seed()
         now, tickets = timezone.now(), list(Ticket.objects.order_by("number"))
@@ -391,7 +397,7 @@ class DemoDataTests(TestCase):
 
     def test_the_sign_in_list_names_every_demo_user(self):
         self.seed("--showcase-only")
-        listed = (settings.BASE_DIR / "ID_passwords.txt").read_text()
+        listed = (settings.BASE_DIR / "ID_passwords.txt").read_text(encoding="utf-8")
         for user in User.objects.all():
             self.assertIn(f"{user.role}\t{user.email}", listed)
             self.assertTrue(user.check_password(listed.split("Password for everyone: ")[1].split()[0]))

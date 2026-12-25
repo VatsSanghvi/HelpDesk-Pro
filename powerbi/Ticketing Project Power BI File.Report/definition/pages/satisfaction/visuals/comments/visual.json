@@ -23,6 +23,20 @@
                       "Entity": "Tickets"
                     }
                   },
+                  "Property": "Ticket"
+                }
+              },
+              "queryRef": "Tickets.Ticket",
+              "nativeQueryRef": "Ticket"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tickets"
+                    }
+                  },
                   "Property": "Finished date"
                 }
               },
@@ -58,20 +72,6 @@
               },
               "queryRef": "Tickets.Comment",
               "nativeQueryRef": "Comment"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Tickets"
-                    }
-                  },
-                  "Property": "Category"
-                }
-              },
-              "queryRef": "Tickets.Category",
-              "nativeQueryRef": "Category"
             }
           ]
         }
@@ -253,6 +253,20 @@
             "value": {
               "expr": {
                 "Literal": {
+                  "Value": "84D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Tickets.Ticket"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
                   "Value": "92D"
                 }
               }
@@ -267,7 +281,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "50D"
+                  "Value": "52D"
                 }
               }
             }
@@ -281,27 +295,13 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "356D"
+                  "Value": "432D"
                 }
               }
             }
           },
           "selector": {
             "metadata": "Tickets.Comment"
-          }
-        },
-        {
-          "properties": {
-            "value": {
-              "expr": {
-                "Literal": {
-                  "Value": "162D"
-                }
-              }
-            }
-          },
-          "selector": {
-            "metadata": "Tickets.Category"
           }
         }
       ],
@@ -380,6 +380,32 @@
                 }
               }
             }
+          }
+        },
+        {
+          "properties": {
+            "webURL": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Tickets"
+                    }
+                  },
+                  "Property": "Ticket link"
+                }
+              }
+            }
+          },
+          "selector": {
+            "data": [
+              {
+                "dataViewWildcard": {
+                  "matchingOption": 1
+                }
+              }
+            ],
+            "metadata": "Tickets.Ticket"
           }
         }
       ]

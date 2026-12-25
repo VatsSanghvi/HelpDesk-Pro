@@ -320,7 +320,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        self.stdout.write('\n🏢  Vats Financial Services — IT HelpDesk — Seeding demo data...\n')
+        self.stdout.write('Making the demo data of Vats Financial Services')
         with transaction.atomic():
             self.create_categories()
             self.create_users()
@@ -328,19 +328,19 @@ class Command(BaseCommand):
                 self.reset()
             self.create_sla_setup()
             if Ticket.objects.exists():
-                self.stdout.write('🎫  Tickets already exist. Run with --reset to rebuild them dated from now.')
+                self.stdout.write('Tickets already exist. Run with --reset to rebuild them dated from now.')
             else:
                 self.create_tickets(with_history=not options['showcase_only'])
                 self.create_inbox()
 
-        self.stdout.write(self.style.SUCCESS('\n✅  Done! Database seeded successfully.\n'))
+        self.stdout.write(self.style.SUCCESS('\nDone.'))
         self.stdout.write(f'Sign-ins (password for all: {PASSWORD}), see ID_passwords.txt:\n')
-        self.stdout.write('  Admin   → admin@vatsfinancial.com\n')
-        self.stdout.write('  Manager → sarah.chen@vatsfinancial.com\n')
-        self.stdout.write('  Viewer  → james.wilson@vatsfinancial.com\n')
+        self.stdout.write('  Admin    admin@vatsfinancial.com')
+        self.stdout.write('  Manager  sarah.chen@vatsfinancial.com')
+        self.stdout.write('  Viewer   james.wilson@vatsfinancial.com')
 
     def reset(self):
-        self.stdout.write('🧹  Clearing tickets, inbox, notifications and SLA setup...')
+        self.stdout.write('Clearing tickets, inbox, notifications and SLA setup...')
         Notification.objects.all().delete()
         InboundEmail.objects.all().delete()
         Ticket.objects.all().delete()          # work notes go with them
@@ -350,13 +350,13 @@ class Command(BaseCommand):
         Service.objects.all().delete()
         extra = User.objects.exclude(email__endswith=DEMO_DOMAIN)
         if extra.exists():
-            self.stdout.write(f'   ✓ Removed {extra.count()} non-demo user(s)')
+            self.stdout.write(f'  Removed {extra.count()} non-demo user(s)')
             extra.delete()
 
     # ── Categories ────────────────────────────────────────────────
 
     def create_categories(self):
-        self.stdout.write('📁  Creating categories...')
+        self.stdout.write('Creating categories...')
 
         data = {
             'Hardware': [
@@ -406,12 +406,12 @@ class Command(BaseCommand):
             for sub_name in subs:
                 sub, _ = Subcategory.objects.get_or_create(category=cat, name=sub_name)
                 self.subcategories[cat_name].append(sub)
-            self.stdout.write(f'   ✓ {cat_name} ({len(subs)} subcategories)')
+            self.stdout.write(f'  {cat_name} ({len(subs)} subcategories)')
 
     # ── Users ─────────────────────────────────────────────────────
 
     def create_users(self):
-        self.stdout.write('👥  Creating users...')
+        self.stdout.write('Creating users...')
         password = make_password(PASSWORD)          # hashed once: it is slow on purpose
 
         def person(names, role, email=None, **extra):
@@ -429,12 +429,12 @@ class Command(BaseCommand):
             for names in people:
                 self.viewers[area].append(person(names, 'Viewer', phone_number=f'416555{phone:04d}'))
                 phone += 1
-        self.stdout.write(f'   ✓ 1 Admin, {len(self.managers)} Managers, {sum(map(len, self.viewers.values()))} Viewers')
+        self.stdout.write(f'  1 Admin, {len(self.managers)} Managers, {sum(map(len, self.viewers.values()))} Viewers')
 
     # ── SLA setup ─────────────────────────────────────────────────
 
     def create_sla_setup(self):
-        self.stdout.write('⏱  Customers, products, services and SLA policies...')
+        self.stdout.write('Customers, products, services and SLA policies...')
         customers = {}
         for name, people in self.viewers.items():
             customers[name], _ = Customer.objects.get_or_create(name=name)
@@ -453,13 +453,13 @@ class Command(BaseCommand):
                 values[f'{level}_response_hours'] = Decimal(str(response))
                 values[f'{level}_resolution_hours'] = Decimal(str(resolution))
             SlaPolicy.objects.get_or_create(name=name, defaults=values)
-            self.stdout.write(f'   ✓ {name}{"" if active else " (off)"}')
+            self.stdout.write(f'  {name}{"" if active else " (off)"}')
         self.products, self.services = products, services
 
     # ── Tickets ───────────────────────────────────────────────────
 
     def create_tickets(self, with_history):
-        self.stdout.write('🎫  Creating tickets...')
+        self.stdout.write('Creating tickets...')
         now = timezone.now()
         everyone = {p.first_name: p for people in self.viewers.values() for p in people}
         self.showcase_viewers = [everyone[name] for name in SHOWCASE_VIEWERS]
@@ -493,7 +493,7 @@ class Command(BaseCommand):
         with dates_as_given():
             for model, rows in ((Ticket, tickets), (Worknote, notes), (Notification, events), (InboundEmail, emails)):
                 model.objects.bulk_create(rows, batch_size=500)
-        self.stdout.write(f'   ✓ {len(tickets):,} tickets')
+        self.stdout.write(f'  {len(tickets):,} tickets')
 
     def policy(self, viewer, spec):
         """The policy a ticket would get, looked up once for each combination of conditions."""
@@ -656,4 +656,4 @@ class Command(BaseCommand):
                 message_id=f'<demo-held-{i}@example.invalid>', sender=mail['sender'], sender_name=mail['name'],
                 subject=mail['subject'], body=mail['body'], reason=mail['reason'], status=mail['status'],
                 received_at=now - timedelta(hours=mail['hours'])) for i, mail in enumerate(HELD_EMAILS))
-        self.stdout.write(f'📥  {len(HELD_EMAILS)} emails in the inbox')
+        self.stdout.write(f'{len(HELD_EMAILS)} emails in the inbox')
