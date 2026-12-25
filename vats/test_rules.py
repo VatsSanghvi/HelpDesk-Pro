@@ -5,6 +5,7 @@ REST API and Power BI feed all read these, so they are tested once, here.
 """
 import random
 from datetime import date, datetime, timedelta
+from unittest import mock
 from zoneinfo import ZoneInfo
 
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -218,12 +219,12 @@ class WorkingHoursDeadlineTests(RuleData):
         start_sla(ticket, at(2026, 10, 12, 9, 30))
         self.assertEqual(ticket.due_by, at(2026, 10, 13, 12, 30))                    # 12 working hours later
 
-    def test_reply_and_fix_times_are_measured_the_same_way(self):
-        ticket = self.ticket(created_at=at(2026, 10, 9, 17), first_response_at=at(2026, 10, 12, 9, 30),
+    def test_reply_and_turnaround_are_measured_the_same_way(self):
+        ticket = self.ticket(created_at=at(2026, 10, 9, 17), assigned_at=at(2026, 10, 12, 9), first_response_at=at(2026, 10, 12, 9, 30),
                              resolved_at=at(2026, 10, 13, 10), status="Completed", priority="P2",
                              due_by=at(2026, 10, 13, 12, 30), assigned_to=self.agent)
         self.assertEqual(ticket.first_reply_seconds, 90 * 60)
-        self.assertEqual(ticket.fix_seconds, int(9.5 * 3600))
+        self.assertEqual(ticket.turnaround_seconds, 10 * 3600)
 
     def test_the_clock_uses_working_time(self):
         now = timezone.now()
@@ -296,6 +297,17 @@ class ReportedFigureTests(RuleData):
         self.assertEqual(sum(d["open"] + d["resolved"] + d["pending"] for d in week), 5)
         self.assertEqual(data["charts"]["priority_dist"], {"P1": 1, "P2": 2, "null": 2})
 
+    def test_one_very_long_ticket_does_not_distort_the_typical_time(self):
+        # The dashboard shows the middle value, as the Power BI report does.
+        monday = at(2026, 10, 12, 9)
+        for hours in (1, 2, 60):
+            self.ticket(title=f"{hours} h", status="Completed", assigned_to=self.other_agent, created_at=monday, assigned_at=monday,
+                        first_response_at=monday, resolved_at=add_working_hours(monday, hours))
+        self.client.force_login(self.other_agent)
+        with mock.patch("django.utils.timezone.now", return_value=at(2026, 10, 30, 9)):
+            context = self.client.get("/").context
+        self.assertEqual(context["turnaround"], "2 h")
+
     def test_a_manager_only_gets_their_own_numbers(self):
         self.client.force_login(self.other_agent)
         self.assertEqual(self.client.get("/api/v1/analytics/dashboard/").json()["kpis"]["total"], 0)
@@ -351,11 +363,12 @@ class ReportedFigureTests(RuleData):
 
     def test_the_feed_measures_in_working_time_and_local_time(self):
         Ticket.objects.filter(pk=self.late.pk).update(
-            created_at=at(2026, 10, 9, 17), first_response_at=at(2026, 10, 12, 9, 30), response_due_by=at(2026, 10, 12, 9),
+            created_at=at(2026, 10, 9, 17), assigned_at=at(2026, 10, 12, 9), first_response_at=at(2026, 10, 12, 9, 30),
+            response_due_by=at(2026, 10, 12, 9),
             resolved_at=at(2026, 10, 13, 10))
         with override_settings(**OFFICE):
             row = self.feed()["Finished late"]
-        self.assertEqual((row["first_reply_minutes"], row["fix_hours"], row["reply_on_time"]), (90, 9.5, False))
+        self.assertEqual((row["first_reply_minutes"], row["fix_hours"], row["reply_on_time"]), (90, 10, False))
         self.assertEqual((row["raised_local"], row["finished_local"]), ("2026-10-09T17:00:00", "2026-10-13T10:00:00"))
         self.assertEqual((row["hours_left"], row["url"]), (None, f"http://testserver/ticket_detail/{self.late.pk}"))
         self.assertRegex(row["as_of"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")

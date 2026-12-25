@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 
 from registration.decorators import adminnotallowed, admin_required, assigned_manager_required, viewer_required, viewernotallowed
 from . import inbound, workflow
-from .dashboard import average_first_response
+from .dashboard import typical_first_response
 from .forms import CategoryForm, DetailForm, SubcategoryForm, TicketApproveForm, TicketForm, TicketTransferForm, TicketUpdateForm
 from .mailer import one_delivery
 from .models import Category, Detail, InboundEmail, Notification, Subcategory, Ticket
@@ -111,7 +111,7 @@ def ticket_list_context(request, tickets, status=None, page_title=None, my_view=
         'stats': {
             'unassigned':   figures['unassigned'],
             'breached':     figures['overdue'],
-            'avg_response': average_first_response(scoped),
+            'first_response': typical_first_response(scoped),
             'resolution_rate': round(figures['closed'] / figures['total'] * 100, 1) if figures['total'] else None,
         },
     }

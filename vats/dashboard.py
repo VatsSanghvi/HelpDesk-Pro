@@ -8,6 +8,7 @@ fetched from the analytics API.
 """
 from collections import defaultdict
 from datetime import timedelta
+from statistics import median
 
 from django.db.models import Avg, Count, Q
 from django.urls import reverse
@@ -18,7 +19,7 @@ from .models import InboundEmail, Ticket
 from .querysets import CLOSED_STATUSES, OPEN_STATUSES
 from .worktime import counted_seconds, duration_text, working_seconds
 
-RECENT_DAYS = 90    # averages cover this long, so they move when the service does
+RECENT_DAYS = 90    # typical times and the rating cover this long, so they move when the service does
 BOARD_ROWS = 7      # open tickets shown before "All tickets"; keeps the figures row in the first screen
 TRIAGE_ROWS = 4     # untriaged tickets shown before "and N more"
 
@@ -37,14 +38,19 @@ def _plural(count, singular, plural=None):
     return singular if count == 1 else (plural or singular + 's')
 
 
-def _mean_text(seconds):
-    return duration_text(sum(seconds) / len(seconds)) if seconds else None
+def _typical(seconds):
+    """
+    The middle value as text, or None. A few tickets that wait for weeks pull an
+    average far away from what most people experience, but not the middle. The
+    Power BI report does the same, so both show the same times.
+    """
+    return duration_text(median(seconds)) if seconds else None
 
 
-def average_first_response(tickets):
-    """Average time to a first response over the last RECENT_DAYS, as text, or None."""
+def typical_first_response(tickets):
+    """Typical time to a first response over the last RECENT_DAYS, as text, or None."""
     since = timezone.now() - timedelta(days=RECENT_DAYS)
-    return _mean_text([counted_seconds(raised, replied) for raised, replied in
+    return _typical([counted_seconds(raised, replied) for raised, replied in
                        tickets.filter(first_response_at__gte=since).values_list('created_at', 'first_response_at')])
 
 
@@ -176,8 +182,8 @@ def build_dashboard(user):
 
     context = {
         'recent_days': RECENT_DAYS,
-        'avg_turnaround': _mean_text([seconds for person in turnarounds.values() for seconds in person]),
-        'avg_first_response': average_first_response(scoped),
+        'turnaround': _typical([seconds for person in turnarounds.values() for seconds in person]),
+        'first_response': typical_first_response(scoped),
         'avg_csat': None if ratings['average'] is None else round(ratings['average'], 1),
         'rated_count': ratings['rated'],
         'statuses': [{'status': name, 'count': by_status.get(name, 0)} for name in OPEN_STATUSES + CLOSED_STATUSES],
@@ -224,7 +230,7 @@ def build_dashboard(user):
             'user': person,
             **{key: load.get(person.pk, {}).get(key, 0) for key in ('total', 'open', 'resolved')},
             'late': late_by_person[person.pk],
-            'turnaround': _mean_text(turnarounds.get(person.pk)),
+            'turnaround': _typical(turnarounds.get(person.pk)),
         } for person in User.objects.managers().order_by('first_name')]
         context['team'] = sorted(team, key=lambda m: -m['open'])
         context['held_count'] = InboundEmail.objects.filter(status='Held').count()

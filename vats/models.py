@@ -385,13 +385,6 @@ class Ticket(models.Model):
             return None
         return counted_seconds(self.created_at, self.first_response_at)
 
-    @property
-    def fix_seconds(self):
-        """First response to completion, counted the way the resolution target is."""
-        if self.status != 'Completed' or not self.resolved_at:
-            return None
-        return counted_seconds(self.first_response_at or self.created_at, self.resolved_at)
-
     def work_note_list(self):
         return self.Worknotes.select_related('commented_by').order_by('-created_at', '-id')
 

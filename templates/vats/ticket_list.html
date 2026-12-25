@@ -172,9 +172,9 @@
 <div class="figures figures-4 section-gap" aria-label="Queue figures">
   <div class="figure"><b>{{ stats.unassigned }}</b><span>unassigned backlog</span></div>
   <div class="figure{% if stats.breached %} is-alert{% endif %}"><b>{{ stats.breached }}</b><span>past SLA deadline</span></div>
-  <div class="figure{% if not stats.avg_response %} is-empty{% endif %}">
-    <b>{{ stats.avg_response|default:"–" }}</b>
-    <span>average first response{% if not stats.avg_response %}, none lately{% endif %}</span>
+  <div class="figure{% if not stats.first_response %} is-empty{% endif %}">
+    <b>{{ stats.first_response|default:"–" }}</b>
+    <span>typical first response{% if not stats.first_response %}, none lately{% endif %}</span>
   </div>
   <div class="figure{% if not stats.resolution_rate %} is-empty{% endif %}">
     <b>{% if stats.resolution_rate %}{{ stats.resolution_rate }}%{% else %}–{% endif %}</b><span>resolution rate</span>

@@ -70,7 +70,7 @@ def ticket_facts(t, as_of, address):
 
         # Durations, counted the way deadlines are (working hours by default)
         'first_reply_minutes':  _divided(t.first_reply_seconds, 60, 0),
-        'fix_hours':            _divided(t.fix_seconds, 3600, 2),
+        'fix_hours':            _divided(t.turnaround_seconds, 3600, 2),
         'hours_left':           _divided(t.seconds_left, 3600, 2),     # open tickets, negative when late
         'late_by_hours':        _divided(t.late_by_seconds, 3600, 2),  # tickets finished late
 

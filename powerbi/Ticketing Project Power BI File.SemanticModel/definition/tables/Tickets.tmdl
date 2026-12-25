@@ -75,7 +75,7 @@ table Tickets
 		displayFolder: 1 Results in the chosen period
 		lineageTag: 12feb8d8-a0f3-5bdc-9f8d-8b82abc7a586
 
-	/// Working hours from first reply to finished. The middle value, so one very long ticket does not distort it.
+	/// Working hours from assigned to finished. The middle value, so one very long ticket does not distort it.
 	measure 'Time to fix' =
 			VAR Oldest = [Days in period]
 			RETURN
@@ -1335,7 +1335,7 @@ table Tickets
 
 		annotation SummarizationSetBy = User
 
-	/// Working hours from the first reply to finished.
+	/// Working hours from assigned to finished, the same as Turnaround on the website.
 	column 'Fix hours'
 		dataType: double
 		formatString: #,0.0
