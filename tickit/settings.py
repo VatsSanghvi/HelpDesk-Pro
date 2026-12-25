@@ -140,6 +140,10 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        # The site and `manage.py background` write to this file at the same time.
+        # Each waits for its turn, up to 20 seconds, before it starts. Otherwise the
+        # second one stops halfway with "database is locked".
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE', 'timeout': 20},
     }
 }
 
@@ -248,6 +252,21 @@ if USE_HTTPS:
     SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=3600)
     if BEHIND_HTTPS_PROXY:
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# ── Log ────────────────────────────────────────────────────────────
+# What goes wrong is written to the console with its time, on a live site too.
+# On its own, Django only does that while DEBUG is on.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {'dated': {'format': '{asctime} {levelname} {message}', 'datefmt': '%Y-%m-%d %H:%M:%S', 'style': '{'}},
+    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'dated'}},
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        'django': {'level': 'INFO'},
+        'django.request': {'level': 'ERROR'},       # a page that does not exist is not a fault
+    },
+}
 
 # ── Misc ───────────────────────────────────────────────────────────
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'

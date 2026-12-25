@@ -7,14 +7,19 @@ Run with:  python manage.py test
 """
 import imaplib
 import ssl
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from datetime import timezone as dt_timezone
 from io import StringIO
 from unittest import mock
 
+from django.conf import settings
 from django.core import mail
 from django.core.management import CommandError, call_command
-from django.test import override_settings
+from django.db.utils import ConnectionHandler
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import strip_tags
@@ -415,3 +420,29 @@ class BackgroundTests(WarningFixture):
         BackgroundRun.objects.update(at=datetime(2026, 1, 15, 15, 0, tzinfo=dt_timezone.utc))
         with override_settings(TIME_ZONE="America/Toronto"):
             self.assertContains(page(), "It last ran on 15 Jan 2026, 10:00.")
+
+
+class TwoProgramsTests(SimpleTestCase):
+    """The site and the background program write to the same database file."""
+
+    def test_the_second_waits_for_the_first(self):
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            database = ConnectionHandler({"default": {}, "file": {**settings.DATABASES["default"], "NAME": f"{folder}/two.sqlite3"}})
+
+            def add_one(_):
+                connection = database["file"]            # each thread gets its own
+                connection.set_autocommit(False, force_begin_transaction_with_broken_autocommit=True)     # as atomic() does
+                with connection.cursor() as cursor:
+                    [number] = cursor.execute("SELECT number FROM tickets").fetchone()
+                    time.sleep(0.1)
+                    cursor.execute("UPDATE tickets SET number = %s", [number + 1])
+                connection.commit()
+                connection.close()
+
+            with database["file"].cursor() as cursor:
+                cursor.execute("CREATE TABLE tickets AS SELECT 0 AS number")
+            with ThreadPoolExecutor(2) as programs:
+                list(programs.map(add_one, range(2)))       # raises what a program raised
+            with database["file"].cursor() as cursor:
+                self.assertEqual(cursor.execute("SELECT number FROM tickets").fetchone(), (2,))
+            database["file"].close()

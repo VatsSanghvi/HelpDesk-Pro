@@ -1,0 +1,14 @@
+{% extends 'base_auth.html' %}
+{# The frame of the pages people get when something goes wrong: 404, 403_csrf and 413. #}
+{% block body %}
+<main class="auth-solo">
+  <div class="panel">
+    <a class="brand" href="{% url 'home' %}">{% include 'partials/brand.html' %}</a>
+    <div class="auth-form">
+      <h2>{% block heading %}{% endblock %}</h2>
+      <p class="lede">{% block message %}{% endblock %}</p>
+      <a class="btn btn-primary btn-lg btn-block" href="{% url 'home' %}">Open the dashboard</a>
+    </div>
+  </div>
+</main>
+{% endblock %}

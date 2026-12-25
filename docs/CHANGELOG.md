@@ -64,12 +64,26 @@ deadline before it is missed instead of after.
   afterwards.
 - The mail server did not have to prove who it was before it got the password.
 
+**When something goes wrong**
+
+- A missing page, a form that was open too long and a fault in the program each
+  have a page that says what happened and what to do. A live site used to show
+  the framework's bare text.
+- A fault is written to the console with its time, on a live site too. Before,
+  it left no trace there.
+- With the site and the background program writing at the same time, SQLite could
+  stop one of them halfway with "database is locked". Under a load far above any
+  office's, approving a ticket failed 71 times out of 78. Now each waits for its
+  turn, and the same test fails 0 times.
+
 **Tests**
 
-- 336, up from 239. For the warnings, every rule in the code was also broken on
+- 342, up from 239. For the warnings, every rule in the code was also broken on
   purpose to see that a test fails. That found two rules no test was watching.
 - The new program was run against a real mail server, and picked up again by
   itself after the connection was cut.
+- The running site was attacked over the network with the files, the logo and
+  the settings: 56 attempts, none got through.
 
 ---
 

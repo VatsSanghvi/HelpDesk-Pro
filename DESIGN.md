@@ -301,6 +301,9 @@ Newest first: a round icon, who and when, then a sentence for a change or a Grou
 ### Files
 Under the description, and under the note they came with. A picture shows itself 9rem high on Ground, with its name and size on a line below; anything else is one line: icon, name, size. Both are paper with a 1px edge and 6px corners, and the name underlines in vermilion on hover, like a link in a table. The remove button is a quiet cross that turns to the danger colours under the pointer, and it asks first. In a form, the browser's own "Choose files" button is drawn as a secondary button, and what was chosen is listed the same way before it is sent. A file that will be refused gets a vermilion edge and a sentence that names it.
 
+### When something goes wrong
+One panel alone on Ground, like the password pages: the company's mark, a heading that says what happened, one or two sentences on why and what to do, and one ink button to the dashboard. No status codes and no apology. The page for a fault in the program leaves the mark out, because it may not ask the database for anything.
+
 ### Emails
 Every email shares one frame (`templates/emails/layout.html`): an ink band with the help desk's name and the ticket number, then a paper sheet up to 600px wide. The heading says what happened ("Your ticket is now In Progress"), the ticket's title follows, then the change itself.
 

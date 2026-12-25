@@ -38,6 +38,7 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 - **REST API** (`/api/v1/`) — read and create, filtering, search, pagination, analytics endpoints
 - **Dedicated reporting endpoint** — flat denormalised JSON feed for BI tools, key-authenticated
 - **Secure config** — all secrets in `.env`, never committed
+- **Plain words when something goes wrong** — people read what happened and what to do next, and the details go to the server's log
 
 ---
 

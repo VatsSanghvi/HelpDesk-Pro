@@ -887,6 +887,8 @@ input[type="file"]:hover::file-selector-button { background: var(--green-wash); 
 }
 .sla-key { display: grid; gap: 0.5rem; }
 .sla-key li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.sla-key .prio { flex: 0 0 7rem; }          /* so the texts beside them start in one line */
+.sla-key .prio + span { flex: 1; }
 
 /* Satisfaction rating: five radio stars, filled up to the chosen one */
 .rating { display: inline-flex; flex-direction: row-reverse; gap: 0.125rem; }

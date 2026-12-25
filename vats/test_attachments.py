@@ -197,7 +197,7 @@ class WhatIsAcceptedTests(FileFixture):
     def test_a_request_far_too_large_is_refused_before_it_is_read(self):
         ticket = self.ticket("Printer jam")
         response = self.note(self.viewer, ticket, *[upload(f"{n}.pdf", PDF + b" " * 1_500_000) for n in range(5)])
-        self.assertEqual(response.status_code, 413)
+        self.assertContains(response, "Go back and send up to 5 files of 1 MB each.", status_code=413)
         self.assertFalse(ticket.Worknotes.filter(type="Comment").exists())
 
     def test_a_name_cannot_carry_anything_but_a_name(self):

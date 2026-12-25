@@ -170,6 +170,11 @@ Say the last sentence only once you have clicked through every page yourself.
 
 The word for this is **idempotent**: doing it twice has the same effect as doing it once.
 
+**"Tell me about a problem you found before your users did."**
+> "I added a second program that writes to the same database as the website, so I ran both at full speed to see what happens. Approving a ticket failed 71 times out of 78 with 'database is locked'. SQLite lets a transaction start by reading, and then refuses its write if another program got there first. In a real office it would have been a rare, random error, the kind support can never reproduce. One setting makes each program wait for its turn. The same test then ran without a single failure, and it's an automatic test now."
+
+Why this lands: you went looking, you have a number before and after, and you can say why it happened.
+
 **"Which rule did you find hardest to get right?"**
 > "What counts as a working day. I wanted a customer to choose their province and get the right public holidays for any year. Easter moves, Victoria Day is the Monday before 25 May, and Yukon has a day nobody else has. I wrote the rules down once and compared 35 years of dates for all 13 provinces and territories with a public library: over 4,000 dates, no differences."
 
@@ -241,7 +246,7 @@ been working on lately.
   page with the company's name, logo, working hours and province, which brings
   its public holidays. Warnings by email before a deadline is missed, sent by
   a program that runs beside the site. Found and fixed a flaw that could lose
-  an email. The test count went from 239 to 336.
+  an email. The test count went from 239 to 342.
 
 - **2026-12-25** — Got it ready to show customers. Found and fixed a wrong
   on-time figure (90% reported, 75% true), rebuilt the Power BI report as six

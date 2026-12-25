@@ -61,7 +61,7 @@
           {% for window in windows %}
           <li>
             {% include 'partials/priority.html' with priority=window.priority %}
-            <span>{% if window.response %}respond within {{ window.response|hours }}, then {% endif %}resolve within {{ window.hours|hours }} {% hour_unit %}</span>
+            <span>{% if window.response %}respond in {{ window.response|hours }}, then {% endif %}resolve in {{ window.hours|hours }} {% hour_unit %}</span>
           </li>
           {% endfor %}
         </ul>

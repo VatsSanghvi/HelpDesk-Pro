@@ -1,0 +1,22 @@
+{% load static %}<!DOCTYPE html>
+{# Stands on its own and asks the database nothing: the fault may lie there. #}
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Something went wrong</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=23">
+</head>
+<body>
+<main class="auth-solo">
+  <div class="panel">
+    <div class="auth-form">
+      <h2>Something went wrong</h2>
+      <p class="lede">This is a fault in the program, not something you did. What you just entered may not have been saved. Go back and try again. If it happens again, tell your IT team what time it was.</p>
+      <a class="btn btn-primary btn-lg btn-block" href="{% url 'home' %}">Open the dashboard</a>
+    </div>
+  </div>
+</main>
+</body>
+</html>
