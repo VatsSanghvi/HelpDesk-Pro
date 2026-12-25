@@ -1,27 +1,19 @@
-from dataclasses import field
-from django.urls import reverse
-import importlib
-from django.http import HttpResponse
-from django.shortcuts import redirect, render
-from .models import  Ticket, Category, Subcategory, Detail, Worknote, Notification, InboundEmail, notify
-from .forms import TicketForm, CategoryForm, TicketUpdateForm, SubcategoryForm, TicketApproveForm, TicketRejectForm, TicketTransferForm, DetailForm
-from .mailer import send_ticket_mail
-from django.utils import timezone
-from registration.models import User
-from django.conf import settings
-from django.core.mail import EmailMessage
-from django.template.loader import render_to_string
-from tickit import settings
-from django.test import Client
-
-from registration.decorators import adminnotallowed, assigned_manager_required, manager_required, viewer_required, admin_required, viewernotallowed
-from django.views.decorators.http import require_POST
-from django.shortcuts import get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Q, Count, Avg, Case, When, Value, IntegerField, F
+from django.db.models import Case, Count, F, IntegerField, Q, Value, When
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from registration.decorators import adminnotallowed, admin_required, assigned_manager_required, viewer_required, viewernotallowed
+from registration.models import User
+from .dashboard import average_first_response
+from .forms import CategoryForm, DetailForm, SubcategoryForm, TicketApproveForm, TicketForm, TicketTransferForm, TicketUpdateForm
+from .mailer import send_ticket_mail
+from .models import Category, Detail, InboundEmail, Notification, Subcategory, Ticket, Worknote, notify
+from .sla import start_sla
 
 def work_note_update(request, ticket_id, field_name, old_value, new_value):
     work_note = Worknote()
@@ -74,19 +66,8 @@ def ticket_create(request):
     return render(request, 'vats/ticket_create.html', context)
 
 def role_scoped_tickets(user):
-    """
-    The one place role visibility is decided.
-
-    Admin sees everything, Manager sees what is assigned to them, Viewer sees
-    what they raised. Previously this branch was copy-pasted into several
-    views, which is how visibility rules drift apart.
-    """
-    base = Ticket.objects.select_related('category', 'subcategory', 'created_by', 'assigned_to')
-    if user.role == "Admin":
-        return base.all()
-    if user.role == "Manager":
-        return base.filter(assigned_to=user)
-    return base.filter(created_by=user)
+    """The tickets this person may see, with the names each row prints."""
+    return Ticket.objects.visible_to(user).with_names()
 
 
 def ticket_list_context(request, tickets, status=None, page_title=None, my_view=False):
@@ -105,26 +86,17 @@ def ticket_list_context(request, tickets, status=None, page_title=None, my_view=
     # Counts come off the role-scoped set before status filtering, so the pills
     # show totals rather than "7" next to the status you already picked.
     scoped = role_scoped_tickets(request.user)
-    raw_counts = dict(
-        scoped.values_list('status').annotate(n=Count('id')).values_list('status', 'n')
-    )
+    raw_counts = dict(scoped.order_by().values_list('status').annotate(n=Count('id')))
     # Django templates can't resolve a dict key containing a space, so
     # "In Progress" is exposed as "InProgress".
     counts = {(k or '').replace(' ', ''): v for k, v in raw_counts.items()}
-
-    open_statuses   = ('Pending', 'Assigned', 'Scoping', 'In Progress')
-    closed_statuses = ('Completed', 'Cancelled', 'Rejected')
-
-    resolved = [t for t in scoped if t.resolution_time_hours is not None]
-    responded = [t for t in scoped if t.first_response_time_hours is not None]
-    total = scoped.count()
-    closed = scoped.filter(status__in=closed_statuses).count()
+    figures = scoped.figures()
 
     # What needs attention next comes first: tickets on the clock by deadline,
     # then untriaged ones longest-waiting first, then closed ones newest first.
     tickets = tickets.annotate(
         urgency=Case(
-            When(status__in=closed_statuses, then=Value(2)),
+            When(status__in=Ticket.CLOSED_STATUSES, then=Value(2)),
             When(due_by__isnull=True, then=Value(1)),
             default=Value(0),
             output_field=IntegerField(),
@@ -148,10 +120,10 @@ def ticket_list_context(request, tickets, status=None, page_title=None, my_view=
         'search': search,
         'status_counts': counts,
         'stats': {
-            'unassigned':   scoped.filter(assigned_to__isnull=True).exclude(status__in=closed_statuses).count(),
-            'breached':     sum(1 for t in scoped if t.is_sla_breached),
-            'avg_response': round(sum(t.first_response_time_hours for t in responded) / len(responded), 1) if responded else None,
-            'resolution_rate': round(closed / total * 100, 1) if total else None,
+            'unassigned':   figures['unassigned'],
+            'breached':     figures['overdue'],
+            'avg_response': average_first_response(scoped),
+            'resolution_rate': round(figures['closed'] / figures['total'] * 100, 1) if figures['total'] else None,
         },
     }
 
@@ -208,13 +180,11 @@ def my_tickets(request):
     Manager -> tickets assigned to them that are still open
     Viewer  -> tickets they raised that are still open
     """
-    closed_statuses = ('Completed', 'Cancelled', 'Rejected')
-
     if request.user.role == "Admin":
-        tickets = Ticket.objects.filter(status='Pending')
+        tickets = role_scoped_tickets(request.user).filter(status='Pending')
         title = 'Waiting for your approval'
     else:
-        tickets = role_scoped_tickets(request.user).exclude(status__in=closed_statuses)
+        tickets = role_scoped_tickets(request.user).open()
         title = ('Your open tickets' if request.user.role == "Viewer"
                  else 'Open and assigned to you')
 
@@ -463,9 +433,11 @@ def ticket_update(request, id):
     if request.method == 'POST':
         form = TicketUpdateForm(request.POST, instance=ticket)
         if form.is_valid():
-            ticket = form.save()
+            ticket = form.save(commit=False)
+            if ticket_old_priority != ticket.priority and ticket.is_open():
+                start_sla(ticket, ticket.assigned_at or timezone.now())
             ticket.save()
-            
+
             if ticket_old_priority !=ticket.priority:
                 work_note_update(request, id, "Priority", ticket_old_priority, ticket.priority)
             if ticket_old_assigned_to != ticket.assigned_to:

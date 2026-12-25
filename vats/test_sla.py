@@ -33,7 +33,11 @@ def targets(p1=(1, 4), p2=(2, 12), p3=(4, 24), p4=(8, 72)):
     return out
 
 
+@override_settings(SLA_WORKING_HOURS_ONLY=False)
 class SlaFixture(TestCase):
+    """Deadlines run day and night here, so exact hours can be checked at any
+    time of day. Working-hours deadlines are tested in test_rules.py."""
+
     @classmethod
     def setUpTestData(cls):
         cls.category = Category.objects.create(name="Hardware")

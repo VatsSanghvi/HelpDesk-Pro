@@ -64,11 +64,11 @@
           {% for window in windows %}
           <li>
             {% include 'partials/priority.html' with priority=window.priority %}
-            <span>{% if window.response %}respond within {{ window.response|hours }} h, then {% endif %}resolve within {{ window.hours|hours }} h</span>
+            <span>{% if window.response %}respond within {{ window.response|hours }}, then {% endif %}resolve within {{ window.hours|hours }} {% hour_unit %}</span>
           </li>
           {% endfor %}
         </ul>
-        <p style="margin-top: 0.75rem;">The SLA clock starts the moment a priority is first set.{% if request.user.role == "Admin" %} These are the standard targets. A more specific <a href="{% url 'sla_policy_list' %}">SLA policy</a> for the ticket's customer, product, service or contact replaces them.{% endif %}</p>
+        <p style="margin-top: 0.75rem;">{% counted_hours %} The SLA clock starts the moment a priority is first set, and changing the priority later moves the deadline.{% if request.user.role == "Admin" %} These are the standard targets. A more specific <a href="{% url 'sla_policy_list' %}">SLA policy</a> for the ticket's customer, product, service or contact replaces them.{% endif %}</p>
       </div>
     </section>
   </aside>

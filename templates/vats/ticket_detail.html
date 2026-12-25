@@ -132,7 +132,7 @@
               <div>
                 <div class="feed-head">
                   <span class="feed-who">{{ work_note.commented_by|display_name }}</span>
-                  <span class="feed-when">{{ work_note.get_created_at|date:"d M, H:i" }}</span>
+                  <span class="feed-when">{{ work_note.created_at|date:"d M, H:i" }}</span>
                 </div>
                 <p class="feed-note">{{ work_note.comment }}</p>
               </div>
@@ -143,7 +143,7 @@
               <div>
                 <div class="feed-head">
                   <span class="feed-who">{{ work_note.commented_by|display_name }}</span>
-                  <span class="feed-when">{{ work_note.get_created_at|date:"d M, H:i" }}</span>
+                  <span class="feed-when">{{ work_note.created_at|date:"d M, H:i" }}</span>
                 </div>
                 <p class="feed-change">
                   {% if work_note.old_value|is_unset %}{% if work_note.field_name == "Assigned to" %}Assigned to{% else %}{{ work_note.field_name }} set to{% endif %} <b>{{ work_note.new_value }}</b>
@@ -157,7 +157,7 @@
               <div>
                 <div class="feed-head">
                   <span class="feed-who">{{ work_note.commented_by|display_name }}</span>
-                  <span class="feed-when">{{ work_note.get_created_at|date:"d M, H:i" }}</span>
+                  <span class="feed-when">{{ work_note.created_at|date:"d M, H:i" }}</span>
                 </div>
                 <p class="feed-change">Ticket created</p>
               </div>
@@ -185,21 +185,21 @@
           {% endif %}
           <dt>Assigned to</dt>
           <dd>{% if ticket.assigned_to %}{{ ticket.assigned_to|display_name }}{% else %}<span class="muted">Unassigned</span>{% endif %}</dd>
-          <dt>Raised at</dt><dd>{{ ticket.get_created_at|date:"d M Y, H:i" }}</dd>
-          {% if ticket.assigned_at %}<dt>Assigned at</dt><dd>{{ ticket.get_assigned_at|date:"d M Y, H:i" }}</dd>{% endif %}
-          {% if ticket.first_response_at %}<dt>Work started</dt><dd>{{ ticket.get_started_at|date:"d M Y, H:i" }}</dd>{% endif %}
-          <dt>Last updated</dt><dd>{{ ticket.get_updated_at|date:"d M Y, H:i" }}</dd>
+          <dt>Raised at</dt><dd>{{ ticket.created_at|date:"d M Y, H:i" }}</dd>
+          {% if ticket.assigned_at %}<dt>Assigned at</dt><dd>{{ ticket.assigned_at|date:"d M Y, H:i" }}</dd>{% endif %}
+          {% if ticket.first_response_at %}<dt>Work started</dt><dd>{{ ticket.first_response_at|date:"d M Y, H:i" }}</dd>{% endif %}
+          <dt>Last updated</dt><dd>{{ ticket.updated_at|date:"d M Y, H:i" }}</dd>
           {% if ticket.customer %}<dt>Customer</dt><dd>{{ ticket.customer }}</dd>{% endif %}
           {% if ticket.product %}<dt>Product</dt><dd>{{ ticket.product }}</dd>{% endif %}
           {% if ticket.service %}<dt>Service</dt><dd>{{ ticket.service }}</dd>{% endif %}
           {% if ticket.response_due_by %}
           <dt>Response due</dt>
-          <dd>{{ ticket.get_response_due_by|date:"d M Y, H:i" }}{% with rs=ticket.response_sla_state %}{% if rs == "met" %}<span class="sub">Responded on time</span>{% elif rs == "missed" %}<span class="sub" style="color: var(--p1); font-weight: 700;">Responded late</span>{% elif rs == "breached" %}<span class="sub" style="color: var(--p1); font-weight: 700;">Breached</span>{% endif %}{% endwith %}</dd>
+          <dd>{{ ticket.response_due_by|date:"d M Y, H:i" }}{% with rs=ticket.response_sla_state %}{% if rs == "met" %}<span class="sub">Responded on time</span>{% elif rs == "missed" %}<span class="sub" style="color: var(--p1); font-weight: 700;">Responded late</span>{% elif rs == "breached" %}<span class="sub" style="color: var(--p1); font-weight: 700;">Breached</span>{% endif %}{% endwith %}</dd>
           {% endif %}
           {% if ticket.due_by %}
           <dt>{% if ticket.response_due_by %}Resolution due{% else %}SLA due{% endif %}</dt>
-          {% if ticket.sla_phase == "response" %}<dd><span class="muted">Starts at first response ({{ ticket.resolution_hours|hours }} h)</span></dd>{% else %}
-          <dd>{{ ticket.get_due_by|date:"d M Y, H:i" }}{% if ticket.is_sla_breached %}<span class="sub" style="color: var(--p1); font-weight: 700;">Breached</span>{% endif %}</dd>
+          {% if ticket.sla_phase == "response" %}<dd><span class="muted">Starts at first response ({{ ticket.resolution_hours|hours }} {% hour_unit %})</span></dd>{% else %}
+          <dd>{{ ticket.due_by|date:"d M Y, H:i" }}{% if ticket.is_sla_breached %}<span class="sub" style="color: var(--p1); font-weight: 700;">Breached</span>{% endif %}</dd>
           {% endif %}
           {% endif %}
           {% if request.user.role != "Viewer" and ticket.due_by %}

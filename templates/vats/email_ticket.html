@@ -14,7 +14,7 @@
         {% if ticket.priority %}<tr><td style="padding:6px 0;color:#55675e;border-top:1px solid #d3e0d8;">Priority</td><td style="padding:6px 0;border-top:1px solid #d3e0d8;">{{ ticket.priority }}</td></tr>{% endif %}
         <tr><td style="padding:6px 0;color:#55675e;border-top:1px solid #d3e0d8;">Raised by</td><td style="padding:6px 0;border-top:1px solid #d3e0d8;">{{ ticket.created_by|display_name }}</td></tr>
         <tr><td style="padding:6px 0;color:#55675e;border-top:1px solid #d3e0d8;">Assigned to</td><td style="padding:6px 0;border-top:1px solid #d3e0d8;">{% if ticket.assigned_to %}{{ ticket.assigned_to|display_name }}{% else %}Not assigned yet{% endif %}</td></tr>
-        <tr><td style="padding:6px 0;color:#55675e;border-top:1px solid #d3e0d8;">Raised at</td><td style="padding:6px 0;border-top:1px solid #d3e0d8;">{{ ticket.get_created_at|date:"d M Y, H:i" }}</td></tr>
+        <tr><td style="padding:6px 0;color:#55675e;border-top:1px solid #d3e0d8;">Raised at</td><td style="padding:6px 0;border-top:1px solid #d3e0d8;">{{ ticket.created_at|date:"d M Y, H:i" }}</td></tr>
         {% if ticket.turnaround_text %}<tr><td style="padding:6px 0;color:#55675e;border-top:1px solid #d3e0d8;">Turnaround time</td><td style="padding:6px 0;border-top:1px solid #d3e0d8;">{{ ticket.turnaround_text }}</td></tr>{% endif %}
       </table>
       <p style="margin:20px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;color:#0f211a;">{{ ticket.problem_descp }}</p>

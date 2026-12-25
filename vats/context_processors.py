@@ -15,18 +15,10 @@ def notifications(request):
 
     qs = Notification.objects.filter(recipient=request.user).select_related("ticket", "actor")
 
-    # Open tickets in this person's own scope, for the count beside "Tickets"
-    # in the navigation: all of them for an Admin, assigned for a Manager,
-    # raised for a Viewer.
-    open_tickets = Ticket.objects.filter(status__in=("Pending", "Assigned", "Scoping", "In Progress"))
-    if request.user.role == "Manager":
-        open_tickets = open_tickets.filter(assigned_to=request.user)
-    elif request.user.role != "Admin":
-        open_tickets = open_tickets.filter(created_by=request.user)
-
     return {
         "notif_unread_count": qs.filter(is_read=False).count(),
         # Capped deliberately — the dropdown is a glance, not an archive.
         "notif_recent": qs[:8],
-        "nav_open_count": open_tickets.count(),
+        # Open tickets this person can see, for the count beside "Tickets".
+        "nav_open_count": Ticket.objects.visible_to(request.user).open().count(),
     }

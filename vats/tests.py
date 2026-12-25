@@ -5,10 +5,10 @@ the SLA clock and the dashboard summary.
 Run with:  python manage.py test
 """
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.conf import settings
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -31,8 +31,14 @@ def make_user(email, role, first="Test", last="Person"):
     return user
 
 
+@override_settings(SLA_WORKING_HOURS_ONLY=False)
 class Fixture(TestCase):
-    """One category, three people, and a helper that builds dated tickets."""
+    """
+    One category, three people, and a helper that builds dated tickets.
+    Deadlines run day and night here, so a ticket placed "halfway through its
+    window" is halfway at any time of day the tests run. Working-hours
+    deadlines have their own tests in test_rules.py.
+    """
 
     @classmethod
     def setUpTestData(cls):
@@ -88,9 +94,18 @@ class SlaClockTests(Fixture):
         self.assertIsNone(self.ticket("New", status="Pending").sla_clock)
         self.assertIsNone(self.ticket("Done", status="Completed").sla_clock)
 
-    def test_due_time_uses_the_same_display_offset_as_created(self):
+    def test_every_time_on_the_page_is_in_the_company_time_zone(self):
         ticket = self.ticket("Offsets")
-        self.assertEqual(ticket.get_due_by() - ticket.due_by, ticket.get_created_at() - ticket.created_at)
+        Ticket.objects.filter(pk=ticket.pk).update(
+            created_at=datetime(2026, 1, 15, 15, 0, tzinfo=dt_timezone.utc),
+            due_by=datetime(2026, 7, 15, 15, 0, tzinfo=dt_timezone.utc))
+        self.client.force_login(self.admin)
+        for zone, raised, due in (("America/Toronto", "15 Jan 2026, 10:00", "15 Jul 2026, 11:00"),
+                                  ("America/Vancouver", "15 Jan 2026, 07:00", "15 Jul 2026, 08:00")):
+            with override_settings(TIME_ZONE=zone):
+                page = self.client.get(reverse("ticket_detail", args=[ticket.pk]))
+            self.assertContains(page, raised)
+            self.assertContains(page, due)
 
 
 class DashboardTests(Fixture):
@@ -262,11 +277,9 @@ class ScreenTests(Fixture):
 
 
 # ── Assignment emails, transfer, turnaround time, email-to-ticket ─────────
-from datetime import datetime, timezone as dt_timezone
 from email.message import EmailMessage as RawEmail
 
 from django.core import mail
-from django.test import override_settings
 
 from vats.inbound import guess_category, process_message
 from vats.models import Detail, InboundEmail
@@ -274,11 +287,13 @@ from vats.worktime import duration_text, working_seconds
 
 
 def utc(day, hour, minute=0):
-    """A UTC time in November 2026. The working day (09:00-18:00 at +5:30) is 03:30-12:30 UTC."""
+    """A UTC time in November 2026. The working day (09:00-18:00 in India, +5:30) is 03:30-12:30 UTC."""
     return datetime(2026, 11, day, hour, minute, tzinfo=dt_timezone.utc)
 
 
+@override_settings(TIME_ZONE="Asia/Kolkata")
 class WorkingTimeTests(TestCase):
+    """The same rules on another country's clock; test_rules.py covers Toronto."""
 
     def test_ten_minutes_inside_the_working_day(self):
         self.assertEqual(working_seconds(utc(16, 4, 0), utc(16, 4, 10)), 600)   # Monday
@@ -352,7 +367,8 @@ class AssignmentAndTransferTests(Fixture):
         ticket = self.ticket("Done", status="Completed")
         Ticket.objects.filter(pk=ticket.pk).update(assigned_at=utc(16, 4, 5), resolved_at=utc(16, 4, 15))
         ticket.refresh_from_db()
-        self.assertEqual(ticket.turnaround_text, "10 min")
+        with override_settings(TIME_ZONE="Asia/Kolkata"):
+            self.assertEqual(ticket.turnaround_text, "10 min")
 
 
 def raw_email(sender, subject, body, message_id="<m1@mail>", verified=True, **headers):

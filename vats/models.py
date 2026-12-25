@@ -1,24 +1,18 @@
 """
-vats/models.py  —  HelpDesk Pro v2
-Upgrades from original:
-  1. Twilio credentials moved to settings.py (read from .env) — fixes the
-     hardcoded API keys that were exposed in your public GitHub repo
-  2. Added `due_by`      — SLA deadline auto-set from priority on creation
-  3. Added `resolved_at` — timestamp when ticket first hits Completed/Cancelled
-  4. Added `is_sla_breached` property — used by dashboard analytics
-  5. Added `resolution_time_hours` property — avg resolution time for reports
-  6. All existing field names UNCHANGED (problem_descp, priority choices, etc.)
-  7. Existing Worknote model UNCHANGED — it already serves as your audit trail
+The help desk's records: tickets and their history, the categories and SLA
+policies that sort them, in-app notifications, and emails waiting for review.
+
+Times are stored in UTC. Templates show them in the company's TIME_ZONE by
+themselves; Python code that prints one uses timezone.localtime().
 """
-from urllib import request as urllib_request
-from django.db import models
-from django.forms import Textarea
-from django.utils.translation import gettext as _
-from django.urls import reverse
-from datetime import timedelta
-from django.utils import timezone
 from django.conf import settings
-import os
+from django.db import models
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from .querysets import CLOSED_STATUSES, OPEN_STATUSES, TicketQuerySet
+from .worktime import counted_seconds, deadline, duration_text, working_seconds
 
 
 class Category(models.Model):
@@ -184,6 +178,9 @@ class SlaPolicy(models.Model):
 
 
 class Ticket(models.Model):
+    OPEN_STATUSES = OPEN_STATUSES
+    CLOSED_STATUSES = CLOSED_STATUSES
+
     # ── Status choices (UNCHANGED) ────────────────────────────────────────────
     status_choice = (
         ("Pending",     "Pending"),
@@ -285,6 +282,8 @@ class Ticket(models.Model):
         help_text="Response SLA deadline: raised time plus the response target.",
     )
 
+    objects = TicketQuerySet.as_manager()
+
     class Meta:
         verbose_name = _("Ticket")
         verbose_name_plural = _("Tickets")
@@ -317,7 +316,7 @@ class Ticket(models.Model):
             start_sla(self, timezone.now())
 
         # ── NEW: stamp resolved_at when ticket is first completed/cancelled ───
-        if self.status in ('Completed', 'Cancelled', 'Rejected') and not self.resolved_at:
+        if self.status in CLOSED_STATUSES and not self.resolved_at:
             self.resolved_at = timezone.now()
 
         # ── NEW: stamp first_response_at the first time a Manager actually
@@ -326,7 +325,7 @@ class Ticket(models.Model):
             self.first_response_at = timezone.now()
             # Response SLA done: the resolution SLA starts now.
             if self.in_response_phase_until(self.first_response_at):
-                self.due_by = self.first_response_at + timedelta(hours=float(self.resolution_hours))
+                self.due_by = deadline(self.first_response_at, self.resolution_hours)
 
         # ── Twilio WhatsApp notification (FIXED: credentials from settings) ───
         account_sid = getattr(settings, 'TWILIO_ACCOUNT_SID', '')
@@ -349,26 +348,9 @@ class Ticket(models.Model):
 
         return super(Ticket, self).save(*args, **kwargs)
 
-    # ── Original helper methods (UNCHANGED) ──────────────────────────────────
+    # ── What the ticket says about itself ────────────────────────────────────
     def is_open(self):
-        if self.status == 'Completed' or self.status == 'Cancelled':
-            return False
-        return True
-
-    def get_created_at(self):
-        date = self.created_at + timedelta(days=0, hours=5, minutes=30)
-        return date
-
-    def get_updated_at(self):
-        date = self.updated_at + timedelta(days=0, hours=5, minutes=30)
-        return date
-
-    def get_assigned_at(self):
-        return self.assigned_at + timedelta(hours=5, minutes=30) if self.assigned_at else None
-
-    def get_started_at(self):
-        """Start time: when a Manager first began working on the ticket."""
-        return self.first_response_at + timedelta(hours=5, minutes=30) if self.first_response_at else None
+        return self.status in OPEN_STATUSES
 
     @property
     def turnaround_seconds(self):
@@ -379,36 +361,51 @@ class Ticket(models.Model):
         """
         if self.status != 'Completed' or not self.assigned_at or not self.resolved_at:
             return None
-        from .worktime import working_seconds
         return working_seconds(self.assigned_at, self.resolved_at)
 
     @property
     def turnaround_text(self):
         seconds = self.turnaround_seconds
-        if seconds is None:
-            return ''
-        from .worktime import duration_text
-        return duration_text(seconds)
+        return '' if seconds is None else duration_text(seconds)
 
-    def get_due_by(self):
-        """The SLA deadline in the same display offset as the other timestamps,
-        so a ticket's created, updated and due times can be read together."""
-        if not self.due_by:
+    @property
+    def first_reply_seconds(self):
+        """Raised to first response, counted the way the response target is."""
+        if not self.first_response_at:
             return None
-        return self.due_by + timedelta(days=0, hours=5, minutes=30)
+        return counted_seconds(self.created_at, self.first_response_at)
+
+    @property
+    def fix_seconds(self):
+        """First response to completion, counted the way the resolution target is."""
+        if self.status != 'Completed' or not self.resolved_at:
+            return None
+        return counted_seconds(self.first_response_at or self.created_at, self.resolved_at)
 
     def work_note_list(self):
         return Worknote.objects.filter(ticket=self).order_by('-created_at')
 
-    # ── NEW computed properties for analytics dashboard ───────────────────────
+    # ── On time or late (the same rules as TicketQuerySet.figures) ────────────
+    @property
+    def on_time(self):
+        """
+        The verdict on finished work: True when it was completed by its
+        deadline, False when it was completed late. None while the ticket is
+        open, when it was cancelled or rejected, and when it had no deadline.
+        """
+        if self.status != 'Completed' or not self.due_by or not self.resolved_at:
+            return None
+        return self.resolved_at <= self.due_by
+
     @property
     def is_sla_breached(self):
-        """True if ticket is overdue and not yet resolved. Powers dashboard red badges."""
-        if not self.due_by:
-            return False
-        if self.status in ('Completed', 'Cancelled', 'Rejected'):
-            return False
-        return timezone.now() > self.due_by
+        """Still open and past its deadline."""
+        return bool(self.due_by and self.is_open() and timezone.now() > self.due_by)
+
+    @property
+    def is_late(self):
+        """Missed its deadline, whether it is still open or was finished late."""
+        return self.is_sla_breached or self.on_time is False
 
     @property
     def resolution_time_hours(self):
@@ -456,14 +453,14 @@ class Ticket(models.Model):
         if not self.due_by:
             return None
         if self.status == 'Completed':
-            if not self.resolved_at:
-                return None
-            return 'met' if self.resolved_at <= self.due_by else 'missed'
+            return {True: 'met', False: 'missed'}.get(self.on_time)
 
-        seconds_left = (self.due_by - timezone.now()).total_seconds()
-        if seconds_left < 0:
+        now = timezone.now()
+        if now > self.due_by:
             return 'breached'
-        return 'critical' if seconds_left <= 3600 else 'remaining'
+        # An hour of working time: a ticket due at 09:30 on Monday is already
+        # critical on Friday evening.
+        return 'critical' if counted_seconds(now, self.due_by) <= 3600 else 'remaining'
 
     @property
     def sla_label(self):
@@ -527,12 +524,9 @@ class Ticket(models.Model):
             return None
         if self.first_response_at:
             return 'met' if self.first_response_at <= self.response_due_by else 'missed'
-        if self.status in ('Completed', 'Cancelled', 'Rejected'):
+        if not self.is_open():
             return None
         return 'breached' if timezone.now() > self.response_due_by else 'pending'
-
-    def get_response_due_by(self):
-        return self.response_due_by + timedelta(hours=5, minutes=30) if self.response_due_by else None
 
     @property
     def sla_window_hours(self):
@@ -563,17 +557,15 @@ class Ticket(models.Model):
         whichever comes first, so a 72-hour ticket warns earlier than one hour
         out while a 4-hour ticket is not amber for most of its life.
         """
-        if self.sla_state not in ('remaining', 'critical', 'breached'):
+        state = self.sla_state
+        if state not in ('remaining', 'critical', 'breached'):
             return None
-        window = (self.sla_window_hours or 24) * 3600
-        seconds_left = (self.due_by - timezone.now()).total_seconds()
-        used = (window - seconds_left) / window
-        if seconds_left < 0:
-            tone = 'late'
-        elif used >= 0.75 or seconds_left <= 3600:
-            tone = 'soon'
+        now, window = timezone.now(), float(self.sla_window_hours or 24) * 3600
+        if state == 'breached':
+            used, tone = 1 + counted_seconds(self.due_by, now) / window, 'late'
         else:
-            tone = 'ok'
+            used = 1 - counted_seconds(now, self.due_by) / window
+            tone = 'soon' if used >= 0.75 or state == 'critical' else 'ok'
         pct = max(0.0, min(used / self.SLA_TRACK_SPAN, 1.0)) * 100
         return {'pct': round(pct, 1), 'tone': tone, 'used': max(0, round(used * 100))}
 
@@ -622,10 +614,6 @@ class Worknote(models.Model):
 
     def get_absolute_url(self):
         return reverse("Worknote_detail", kwargs={"id": self.id})
-
-    def get_created_at(self):
-        date = self.created_at + timedelta(days=0, hours=5, minutes=30)
-        return date
 
 
 class Notification(models.Model):
@@ -678,9 +666,6 @@ class Notification(models.Model):
             "SLA":      "triangle-alert",
         }.get(self.kind, "bell")
 
-    def get_created_at(self):
-        return self.created_at + timedelta(days=0, hours=5, minutes=30)
-
 
 def notify(recipient, text, kind="Status", ticket=None, actor=None):
     """
@@ -720,6 +705,3 @@ class InboundEmail(models.Model):
 
     def __str__(self):
         return f"{self.sender}: {self.subject[:40]}"
-
-    def get_received_at(self):
-        return self.received_at + timedelta(hours=5, minutes=30)

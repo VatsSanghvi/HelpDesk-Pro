@@ -56,7 +56,7 @@
             {% icon n.icon %}
             <span>
               <span class="notif-text">{{ n.text }}</span>
-              <span class="notif-time">{{ n.get_created_at|date:"d M, H:i" }}</span>
+              <span class="notif-time">{{ n.created_at|date:"d M, H:i" }}</span>
             </span>
           </a>
           {% empty %}

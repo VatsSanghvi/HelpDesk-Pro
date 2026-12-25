@@ -1,47 +1,104 @@
 """
-vats/powerbi_views.py
+The data feed behind the Power BI report.
 
-A dedicated, flattened data endpoint built specifically for Power BI.
+Power BI refreshes on its own, so it cannot sign in the way a person does. It
+sends a shared key instead: POWERBI_API_KEY in .env, in an X-API-Key header or
+as ?key=, which is what Power BI's own "Web API" sign-in adds.
 
-Why this exists separately from /api/v1/tickets/:
-  - The main API uses session-based authentication (cookies), which Power BI's
-    Web connector cannot use interactively when you click "Refresh."
-  - Power BI needs a URL it can hit repeatedly with a simple, stable credential.
-  - This endpoint uses a single secret key (from .env) passed as a query
-    parameter instead — simple, and good enough for a portfolio/demo project.
-  - It also flattens all foreign keys (category, assigned_to, etc.) into
-    plain strings, since Power BI's JSON parser handles flat objects far
-    more easily than nested ones.
+    GET /api/v1/powerbi/tickets/
 
-Usage from Power BI:
-  Get Data > Web > paste this URL:
-  http://127.0.0.1:8000/api/v1/powerbi/tickets/?key=YOUR_SECRET_KEY
+The feed is one flat row per ticket. Every verdict and duration comes from the
+Ticket model, so the report and the website can never disagree. Times ending
+in _local are on the company's clock (TIME_ZONE) and carry no offset, because
+Power BI would otherwise shift them to the zone of whoever opens the report.
 
-Security note: this is intended for local/demo use only. If you ever deploy
-this publicly, treat POWERBI_API_KEY exactly like a password.
+The key gives access to every ticket. Treat it like a password.
 """
 import hmac
 
-from django.http import JsonResponse
 from django.conf import settings
+from django.http import JsonResponse
+from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
 
 from .models import Ticket
 
 
+def _utc(moment):
+    return moment.isoformat() if moment else None
+
+
+def _local(moment):
+    return timezone.localtime(moment).replace(tzinfo=None).isoformat(timespec='seconds') if moment else None
+
+
+def _name(record):
+    return record.name if record else None
+
+
+def _divided(seconds, by, digits):
+    return None if seconds is None else round(seconds / by, digits)
+
+
+def ticket_facts(t, as_of):
+    """One ticket as the report reads it. Load the tickets with .with_names() first."""
+    return {
+        'ticket_number':        t.number,
+        'title':                t.title,
+        'category':             _name(t.category),
+        'subcategory':          _name(t.subcategory),
+        'detail':               _name(t.detail),
+        'business_area':        _name(t.customer),
+        'product':              _name(t.product),
+        'service':              _name(t.service),
+        'source':               t.source,
+        'priority':             t.priority,
+        'status':               t.status,
+        'created_by':           t.created_by.get_full_name(),
+        'assigned_to':          t.assigned_to.get_full_name() if t.assigned_to else 'Unassigned',
+        'assigned_to_role':     t.assigned_to.role if t.assigned_to else None,
+
+        # Verdicts
+        'is_open':              t.is_open(),
+        'is_sla_breached':      t.is_sla_breached,          # open, and past its deadline
+        'on_time':              t.on_time,                  # finished tickets only, else null
+        'reply_on_time':        {'met': True, 'missed': False}.get(t.response_sla_state),
+        'waiting_for':          t.sla_phase if t.is_open() else None,
+
+        # Durations, counted the way deadlines are (working hours by default)
+        'first_reply_minutes':  _divided(t.first_reply_seconds, 60, 0),
+        'fix_hours':            _divided(t.fix_seconds, 3600, 2),
+
+        # Elapsed clock time
+        'resolution_time_hours':     t.resolution_time_hours,
+        'first_response_time_hours': t.first_response_time_hours,
+        'age_hours':            t.age_hours,
+
+        # Moments on the company's clock
+        'as_of':                as_of,
+        'raised_local':         _local(t.created_at),
+        'assigned_local':       _local(t.assigned_at),
+        'first_reply_local':    _local(t.first_response_at),
+        'due_local':            _local(t.due_by),
+        'finished_local':       _local(t.resolved_at),
+
+        # The same moments in UTC
+        'created_at':           _utc(t.created_at),
+        'updated_at':           _utc(t.updated_at),
+        'due_by':               _utc(t.due_by),
+        'resolved_at':          _utc(t.resolved_at),
+        'first_response_at':    _utc(t.first_response_at),
+
+        'csat_rating':          t.csat_rating,
+        'csat_feedback':        t.csat_feedback,
+    }
+
+
 @csrf_exempt
 @require_GET
 def powerbi_tickets_feed(request):
-    """
-    GET /api/v1/powerbi/tickets/?key=<POWERBI_API_KEY>
-
-    Returns ALL tickets (no role filtering — this is a reporting feed,
-    not a user-facing endpoint) as a flat JSON array, ready for Power BI's
-    Web connector to turn straight into a table.
-    """
-    # A header keeps the key out of server and proxy logs; ?key= still works
-    # for Power BI's plain Web connector.
+    """Every ticket, for whoever holds the key. No role filtering: this is the reporting feed."""
     provided_key = request.headers.get('X-API-Key') or request.GET.get('key', '')
     expected_key = getattr(settings, 'POWERBI_API_KEY', '')
 
@@ -49,34 +106,5 @@ def powerbi_tickets_feed(request):
     if not expected_key or not hmac.compare_digest(provided_key.encode(), expected_key.encode()):
         return JsonResponse({'error': 'Invalid or missing API key'}, status=403)
 
-    tickets = Ticket.objects.select_related(
-        'category', 'subcategory', 'created_by', 'assigned_to'
-    ).all()
-
-    data = []
-    for t in tickets:
-        data.append({
-            'ticket_number':        t.number,
-            'title':                t.title,
-            'category':             t.category.name if t.category else None,
-            'subcategory':          t.subcategory.name if t.subcategory else None,
-            'priority':             t.priority,
-            'status':               t.status,
-            'created_by':           t.created_by.get_full_name() if t.created_by else None,
-            'assigned_to':          t.assigned_to.get_full_name() if t.assigned_to else 'Unassigned',
-            'assigned_to_role':     t.assigned_to.role if t.assigned_to else None,
-            'created_at':           t.created_at.isoformat() if t.created_at else None,
-            'updated_at':           t.updated_at.isoformat() if t.updated_at else None,
-            'due_by':               t.due_by.isoformat() if t.due_by else None,
-            'resolved_at':          t.resolved_at.isoformat() if t.resolved_at else None,
-            'first_response_at':    t.first_response_at.isoformat() if t.first_response_at else None,
-            'resolution_time_hours': t.resolution_time_hours,
-            'first_response_time_hours': t.first_response_time_hours,
-            'age_hours':            t.age_hours,
-            'is_sla_breached':      t.is_sla_breached,
-            'is_open':              t.is_open(),
-            'csat_rating':          t.csat_rating,
-            'csat_feedback':        t.csat_feedback,
-        })
-
-    return JsonResponse(data, safe=False)
+    as_of = _local(timezone.now())
+    return JsonResponse([ticket_facts(t, as_of) for t in Ticket.objects.with_names().order_by('pk')], safe=False)

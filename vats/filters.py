@@ -7,25 +7,8 @@ from .models import Ticket
 
 
 class TicketFilter(django_filters.FilterSet):
-    # Match the exact choice values from the model ("Pending", "P1", etc.)
-    STATUS_CHOICES = (
-        ("Pending",     "Pending"),
-        ("Assigned",    "Assigned"),
-        ("Scoping",     "Scoping"),
-        ("In Progress", "In Progress"),
-        ("Completed",   "Completed"),
-        ("Cancelled",   "Cancelled"),
-        ("Rejected",    "Rejected"),
-    )
-    PRIORITY_CHOICES = (
-        ("P1", "P1"),
-        ("P2", "P2"),
-        ("P3", "P3"),
-        ("P4", "P4"),
-    )
-
-    status      = django_filters.ChoiceFilter(choices=STATUS_CHOICES)
-    priority    = django_filters.ChoiceFilter(choices=PRIORITY_CHOICES)
+    status      = django_filters.ChoiceFilter(choices=Ticket.status_choice)
+    priority    = django_filters.ChoiceFilter(choices=Ticket.priority_choice)
     assigned_to = django_filters.NumberFilter(field_name='assigned_to__id')
     created_by  = django_filters.NumberFilter(field_name='created_by__id')
     category    = django_filters.NumberFilter(field_name='category__id')
@@ -39,13 +22,7 @@ class TicketFilter(django_filters.FilterSet):
     sla_breached = django_filters.BooleanFilter(method='filter_sla_breached')
 
     def filter_sla_breached(self, queryset, name, value):
-        from django.utils import timezone
-        now = timezone.now()
-        if value:
-            return queryset.exclude(
-                status__in=['Completed', 'Cancelled', 'Rejected']
-            ).filter(due_by__lt=now)
-        return queryset
+        return queryset.overdue() if value else queryset
 
     class Meta:
         model  = Ticket

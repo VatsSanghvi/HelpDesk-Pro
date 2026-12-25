@@ -67,7 +67,8 @@
     <h2>How a ticket gets its SLA</h2>
     <p>When an Admin sets a ticket's priority, the app picks one active policy. A policy applies when every condition it sets matches the ticket. A blank condition matches anything.</p>
     <p style="margin-top: 0.625rem;">If several apply, the one with the most conditions wins. If they tie, Contact beats Customer, which beats Service, which beats Product. If none applies, the default hours from settings are used, with no response target.</p>
-    <p style="margin-top: 0.625rem;"><b>Response SLA</b> runs from when the ticket was raised to the Manager's first response (moving it to Scoping or beyond). <b>Resolution SLA</b> starts at that first response. The targets are copied onto the ticket, so editing a policy later never moves deadlines already running.</p>
+    <p style="margin-top: 0.625rem;">{% counted_hours %} Set the hours, days and holidays in <code>.env</code>.</p>
+    <p style="margin-top: 0.625rem;"><b>Response SLA</b> runs from when the ticket was raised to the Manager's first response (moving it to Scoping or beyond). <b>Resolution SLA</b> starts at that first response. The targets are copied onto the ticket, so editing a policy later never moves deadlines already running. Changing the ticket's priority does.</p>
   </div>
 </section>
 

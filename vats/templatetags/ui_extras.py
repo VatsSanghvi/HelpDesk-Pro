@@ -127,6 +127,21 @@ def sla_windows():
 
 
 @register.simple_tag
+def hour_unit():
+    """What a target's hours are: working hours, unless deadlines run day and night."""
+    return "working hours" if settings.SLA_WORKING_HOURS_ONLY else "hours"
+
+
+@register.simple_tag
+def counted_hours():
+    """One sentence on which hours count towards a deadline."""
+    if not settings.SLA_WORKING_HOURS_ONLY:
+        return "Deadlines run day and night, every day."
+    from vats.worktime import working_hours_text
+    return f"Only working hours count: {working_hours_text()}."
+
+
+@register.simple_tag
 def query_with(request, **changes):
     """Current query string with some keys replaced; empty values drop the key."""
     query = request.GET.copy()

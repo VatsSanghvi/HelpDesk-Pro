@@ -2,8 +2,11 @@
 Django settings for tickit project — HelpDesk Pro v2
 Compatible with Django 5.2 LTS + Python 3.13
 """
+from datetime import date
 from pathlib import Path
+
 import environ
+from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -32,10 +35,18 @@ SLA_HOURS = {
     'P4': env('SLA_P4_HOURS'),
 }
 
-# Working hours for turnaround time (TAT). Time outside them is not counted.
+# Working hours, on the company's own clock (TIME_ZONE below). Turnaround time
+# and SLA deadlines count only the time inside them.
 WORK_START_HOUR = env.int('WORK_START_HOUR', default=9)
 WORK_END_HOUR   = env.int('WORK_END_HOUR', default=18)
-WORK_DAYS       = tuple(int(d) for d in env('WORK_DAYS', default='0,1,2,3,4').split(','))  # 0 = Monday
+WORK_DAYS       = tuple(int(d) for d in env.list('WORK_DAYS', default=['0', '1', '2', '3', '4']))  # 0 = Monday
+WORK_HOLIDAYS   = tuple(date.fromisoformat(d) for d in env.list('WORK_HOLIDAYS', default=[]))
+if not WORK_DAYS or not 0 <= WORK_START_HOUR < WORK_END_HOUR <= 24 or not set(WORK_DAYS) <= set(range(7)):
+    raise ImproperlyConfigured(
+        'Check the working hours in .env: WORK_START_HOUR must come before WORK_END_HOUR (0 to 24), '
+        'and WORK_DAYS needs at least one day from 0 (Monday) to 6 (Sunday).')
+# False makes SLA deadlines run day and night instead.
+SLA_WORKING_HOURS_ONLY = env.bool('SLA_WORKING_HOURS_ONLY', default=True)
 
 # Support mailbox: emails sent here become tickets (python manage.py fetch_mail)
 SUPPORT_IMAP_HOST     = env('SUPPORT_IMAP_HOST', default='imap.gmail.com')
@@ -197,7 +208,9 @@ if USE_HTTPS:
 # ── Misc ───────────────────────────────────────────────────────────
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
+# The company's own time zone, e.g. America/Vancouver: every time shown, exported
+# or emailed is in it, and so are the working hours. Times are stored in UTC.
+TIME_ZONE = env('TIME_ZONE', default='America/Toronto')
 USE_I18N = True
 USE_TZ = True
 # NOTE: USE_L10N removed — it no longer exists in Django 4.0+, always True

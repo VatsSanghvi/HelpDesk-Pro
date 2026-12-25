@@ -12,12 +12,16 @@ Precedence when several apply:
      refuses): the oldest policy.
 With no matching active policy, settings.SLA_HOURS gives the resolution
 hours and there is no response target, which is how tickets worked before.
+
+Every target is counted by vats/worktime.py: in working hours, unless
+SLA_WORKING_HOURS_ONLY is off.
 """
-from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
 from django.db.models import Q
+
+from .worktime import deadline
 
 CONDITIONS = ("contact", "customer", "service", "product")
 
@@ -58,7 +62,10 @@ def policy_for(ticket):
 
 
 def start_sla(ticket, now):
-    """Pick the policy, copy its targets onto the ticket and set the deadlines."""
+    """
+    Pick the policy, copy its targets onto the ticket and set the deadlines.
+    Runs at triage, and again if the priority changes while the ticket is open.
+    """
     policy = policy_for(ticket)
     response = resolution = None
     if policy:
@@ -75,11 +82,11 @@ def start_sla(ticket, now):
     if response is not None:
         # The response clock runs from the moment the ticket was raised.
         raised = ticket.created_at or now
-        ticket.response_due_by = raised + timedelta(hours=float(response))
+        ticket.response_due_by = deadline(raised, response)
         if ticket.first_response_at:
-            ticket.due_by = ticket.first_response_at + timedelta(hours=float(resolution))
+            ticket.due_by = deadline(ticket.first_response_at, resolution)
         else:
             ticket.due_by = ticket.response_due_by
     else:
         ticket.response_due_by = None
-        ticket.due_by = now + timedelta(hours=float(resolution))
+        ticket.due_by = deadline(now, resolution)

@@ -6,17 +6,19 @@ lists here are ordered by urgency and built on the server: they are the page,
 not a widget that loads afterwards. Only the charts further down the page are
 fetched from the analytics API.
 """
-from django.db.models import Count
+from collections import defaultdict
+from datetime import timedelta
+
+from django.db.models import Avg, Count, Q
 from django.urls import reverse
 from django.utils import timezone
 
 from registration.models import User
 from .models import InboundEmail, Ticket
-from .worktime import duration_text
+from .querysets import CLOSED_STATUSES, OPEN_STATUSES
+from .worktime import counted_seconds, duration_text, working_seconds
 
-OPEN_STATUSES = ('Pending', 'Assigned', 'Scoping', 'In Progress')
-CLOSED_STATUSES = ('Completed', 'Cancelled', 'Rejected')
-
+RECENT_DAYS = 90    # averages cover this long, so they move when the service does
 BOARD_ROWS = 7      # open tickets shown before "All tickets"; keeps the figures row in the first screen
 TRIAGE_ROWS = 4     # untriaged tickets shown before "and N more"
 
@@ -35,13 +37,46 @@ def _plural(count, singular, plural=None):
     return singular if count == 1 else (plural or singular + 's')
 
 
-def _scoped(user):
-    base = Ticket.objects.select_related('category', 'subcategory', 'created_by', 'assigned_to')
-    if user.role == 'Admin':
-        return base
-    if user.role == 'Manager':
-        return base.filter(assigned_to=user)
-    return base.filter(created_by=user)
+def _mean_text(seconds):
+    return duration_text(sum(seconds) / len(seconds)) if seconds else None
+
+
+def average_first_response(tickets):
+    """Average time to a first response over the last RECENT_DAYS, as text, or None."""
+    since = timezone.now() - timedelta(days=RECENT_DAYS)
+    return _mean_text([counted_seconds(raised, replied) for raised, replied in
+                       tickets.filter(first_response_at__gte=since).values_list('created_at', 'first_response_at')])
+
+
+def _recent_turnarounds(tickets):
+    """Working seconds from assignment to completion, per person, over the last RECENT_DAYS."""
+    since, by_person = timezone.now() - timedelta(days=RECENT_DAYS), defaultdict(list)
+    done = tickets.filter(status='Completed', resolved_at__gte=since, assigned_at__isnull=False)
+    for person, assigned, finished in done.values_list('assigned_to_id', 'assigned_at', 'resolved_at'):
+        by_person[person].append(working_seconds(assigned, finished))
+    return by_person
+
+
+def _category_tree(tickets):
+    """Ticket counts by category, subcategory and detail, largest first."""
+    tree = {}
+    rows = tickets.order_by().values_list('category__name', 'subcategory__name', 'detail__name').annotate(n=Count('pk'))
+    for category, subcategory, detail, n in rows:
+        cat = tree.setdefault(category or 'No category yet', {'count': 0, 'subs': {}})
+        cat['count'] += n
+        if subcategory:
+            sub = cat['subs'].setdefault(subcategory, {'count': 0, 'details': {}})
+            sub['count'] += n
+            if detail:
+                sub['details'][detail] = sub['details'].get(detail, 0) + n
+    largest_first = lambda items: sorted(items, key=lambda kv: (-kv[1]['count'], kv[0]))
+    return [
+        {'name': name, 'count': cat['count'], 'subs': [
+            {'name': sub_name, 'count': sub['count'], 'details': sorted(sub['details'].items(), key=lambda kv: -kv[1])}
+            for sub_name, sub in largest_first(cat['subs'].items())
+        ]}
+        for name, cat in largest_first(tree.items())
+    ]
 
 
 def _headline(late, soon, untriaged, open_count, mine=False):
@@ -122,8 +157,9 @@ def _runway(clocked, clocks):
 
 
 def build_dashboard(user):
-    scoped = _scoped(user)
-    open_tickets = list(scoped.filter(status__in=OPEN_STATUSES))
+    scoped = Ticket.objects.visible_to(user)
+    open_tickets = list(scoped.open().with_names())
+    figures = scoped.figures()
 
     # Tickets with a running clock, most urgent first. Untriaged tickets have
     # no deadline yet, so they are listed separately rather than sorted last.
@@ -133,58 +169,26 @@ def build_dashboard(user):
     soon = [t for t in clocked if clocks[t.pk] and clocks[t.pk]['tone'] == 'soon']
     untriaged = sorted((t for t in open_tickets if t.status == 'Pending'), key=lambda t: t.created_at)
 
-    resolved_hours = [t.resolution_time_hours for t in scoped if t.resolution_time_hours is not None]
-    avg_resolution = round(sum(resolved_hours) / len(resolved_hours), 1) if resolved_hours else None
-
-    everything = list(scoped)
-    turnarounds = [t.turnaround_seconds for t in everything if t.turnaround_seconds is not None]
-
-    # Status distribution, in lifecycle order
-    status_counts = {}
-    for t in everything:
-        status_counts[t.status] = status_counts.get(t.status, 0) + 1
-    statuses = [
-        {'status': name, 'count': status_counts.get(name, 0)}
-        for name in OPEN_STATUSES + CLOSED_STATUSES
-    ]
-
-    # Category, subcategory and detail counts as a tree
-    tree = {}
-    for t in everything:
-        cat = tree.setdefault(str(t.category) if t.category_id else 'No category yet', {'count': 0, 'subs': {}})
-        cat['count'] += 1
-        if t.subcategory_id:
-            sub = cat['subs'].setdefault(str(t.subcategory), {'count': 0, 'details': {}})
-            sub['count'] += 1
-            if t.detail_id:
-                sub['details'][str(t.detail)] = sub['details'].get(str(t.detail), 0) + 1
-    category_tree = [
-        {'name': name, 'count': cat['count'], 'subs': [
-            {'name': sub_name, 'count': sub['count'],
-             'details': sorted(sub['details'].items(), key=lambda kv: -kv[1])}
-            for sub_name, sub in sorted(cat['subs'].items(), key=lambda kv: -kv[1]['count'])
-        ]}
-        for name, cat in sorted(tree.items(), key=lambda kv: -kv[1]['count'])
-    ]
-
-    responded_hours = [t.first_response_time_hours for t in scoped if t.first_response_time_hours is not None]
-    ratings = [t.csat_rating for t in scoped if t.csat_rating is not None]
+    by_status = dict(scoped.order_by().values_list('status').annotate(n=Count('pk')))
+    turnarounds = _recent_turnarounds(scoped)
+    ratings = scoped.filter(resolved_at__gte=timezone.now() - timedelta(days=RECENT_DAYS)).aggregate(
+        average=Avg('csat_rating'), rated=Count('csat_rating'))
 
     context = {
-        'avg_turnaround': duration_text(sum(turnarounds) / len(turnarounds)) if turnarounds else None,
-        'statuses': statuses,
-        'total_count': len(everything),
-        'category_tree': category_tree,
-        'avg_first_response': round(sum(responded_hours) / len(responded_hours), 1) if responded_hours else None,
-        'avg_csat': round(sum(ratings) / len(ratings), 1) if ratings else None,
-        'rated_count': len(ratings),
+        'recent_days': RECENT_DAYS,
+        'avg_turnaround': _mean_text([seconds for person in turnarounds.values() for seconds in person]),
+        'avg_first_response': average_first_response(scoped),
+        'avg_csat': None if ratings['average'] is None else round(ratings['average'], 1),
+        'rated_count': ratings['rated'],
+        'statuses': [{'status': name, 'count': by_status.get(name, 0)} for name in OPEN_STATUSES + CLOSED_STATUSES],
+        'total_count': figures['total'],
+        'category_tree': _category_tree(scoped) if user.role in ('Admin', 'Manager') else [],
         'board': clocked[:BOARD_ROWS],
         'board_more': max(0, len(clocked) - BOARD_ROWS),
         'open_count': len(open_tickets),
         'late_count': len(late),
         'soon_count': len(soon),
         'untriaged_count': len(untriaged),
-        'avg_resolution': avg_resolution,
         'runway': _runway(clocked, clocks) if user.role in ('Admin', 'Manager') else None,
     }
 
@@ -210,19 +214,18 @@ def build_dashboard(user):
         context['untriaged'] = untriaged[:TRIAGE_ROWS]
         context['untriaged_more'] = max(0, len(untriaged) - TRIAGE_ROWS)
 
-        team = []
-        for manager in User.objects.filter(role='Manager', is_active=True).order_by('first_name'):
-            theirs = [t for t in everything if t.assigned_to_id == manager.pk]
-            mine = [t for t in theirs if t.status in OPEN_STATUSES]
-            done = [t.turnaround_seconds for t in theirs if t.turnaround_seconds is not None]
-            team.append({
-                'user': manager,
-                'total': len(theirs),
-                'open': len(mine),
-                'resolved': sum(1 for t in theirs if t.status == 'Completed'),
-                'late': sum(1 for t in mine if clocks.get(t.pk) and clocks[t.pk]['tone'] == 'late'),
-                'turnaround': duration_text(sum(done) / len(done)) if done else None,
-            })
+        load = {row['assigned_to']: row for row in scoped.order_by().values('assigned_to').annotate(
+            total=Count('pk'), open=Count('pk', filter=Q(status__in=OPEN_STATUSES)),
+            resolved=Count('pk', filter=Q(status='Completed')))}
+        late_by_person = defaultdict(int)
+        for ticket in late:
+            late_by_person[ticket.assigned_to_id] += 1
+        team = [{
+            'user': person,
+            **{key: load.get(person.pk, {}).get(key, 0) for key in ('total', 'open', 'resolved')},
+            'late': late_by_person[person.pk],
+            'turnaround': _mean_text(turnarounds.get(person.pk)),
+        } for person in User.objects.filter(role='Manager', is_active=True).order_by('first_name')]
         context['team'] = sorted(team, key=lambda m: -m['open'])
         context['held_count'] = InboundEmail.objects.filter(status='Held').count()
 
@@ -238,15 +241,11 @@ def build_dashboard(user):
             }]
         else:
             context['lede_parts'] = [{'text': "Tickets appear here when an Admin assigns them to you."}]
-        by_status = dict(
-            scoped.filter(status__in=OPEN_STATUSES)
-                  .values_list('status').annotate(n=Count('id')).values_list('status', 'n')
-        )
         context['stages'] = [
             {'status': name, 'count': by_status.get(name, 0)}
             for name in ('Assigned', 'Scoping', 'In Progress')
         ]
-        context['resolved_count'] = scoped.filter(status__in=CLOSED_STATUSES).count()
+        context['resolved_count'] = figures['closed']
 
     else:  # Viewer
         mine_open = sorted(open_tickets, key=lambda t: t.created_at, reverse=True)
@@ -258,8 +257,6 @@ def build_dashboard(user):
             context['headline'] = "You have no open tickets"
             context['lede_parts'] = [{'text': "Something not working? Raise a ticket and the IT team will pick it up."}]
         context['my_open'] = mine_open
-        context['my_closed'] = list(
-            scoped.filter(status__in=CLOSED_STATUSES).order_by('-updated_at')[:5]
-        )
+        context['my_closed'] = list(scoped.closed().order_by('-updated_at')[:5])
 
     return context
