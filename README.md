@@ -44,12 +44,20 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 
 ## 🖥 The interface
 
+![The Admin's dashboard: every open ticket placed at its deadline](docs/screenshots/dashboard.png)
+
 The app is designed as a **control tower for IT work** (the "Runway" design, see `DESIGN.md`). Graphite ink on warm paper, one vermilion signal for time running out, and urgency drawn by weight of fill: solid ink is overdue, vermilion is the last quarter of a ticket's time, an outline is on track. Priority is a numbered square (P1 Critical, P2 High, P3 Moderate, P4 Low, dashed for Untriaged), and every open ticket carries a **countdown** against its SLA, set in condensed figures beside a gauge that fills as the window is used.
 
 - **Dashboard, per role.** The Admin's opens with one sentence ("3 tickets are past their SLA deadline"), then the **deadline runway**: one lane per priority, every open ticket placed at its deadline, from overdue through "now" to three days out. Below it, the open tickets ordered by urgency, the tickets waiting for triage, and team workload. A Manager sees the same for their own queue. An employee sees each of their tickets on a five-step progress line.
 - **Ticket list.** Status tabs with live counts, search, bulk actions, CSV and Excel export. On a narrow screen each row becomes a readable block instead of a table that scrolls sideways.
 - **Ticket page.** Progress, description and the audit trail on the left, the facts on the right, and the next action for your role in the header.
 - **Nothing loads from outside.** Fonts, icons, styles and charts ship with the app, so it runs on a locked-down network and sends no visitor data to third parties.
+
+| A ticket, with the picture the employee sent along | The email they get, with the change highlighted |
+|---|---|
+| ![A ticket with its progress, files, notes and deadline](docs/screenshots/ticket.png) | ![An email that highlights what changed on the ticket](docs/screenshots/email.png) |
+
+More pictures: [ticket list](docs/screenshots/tickets.png), [triage](docs/screenshots/triage.png), [what an employee sees](docs/screenshots/employee.png), [on a phone](docs/screenshots/phone.png), [a deadline warning](docs/screenshots/warning.png), [company settings](docs/screenshots/settings.png) and [the sign-in page](docs/screenshots/sign-in.png) with a customer's own name and logo. The company and its tickets are made up.
 
 The reasoning behind the design is in [`docs/UI_PRODUCT_REDESIGN.md`](docs/UI_PRODUCT_REDESIGN.md); the rules it follows are in [`DESIGN.md`](DESIGN.md).
 
@@ -243,7 +251,8 @@ Two things hold everything a company puts in: the database (`db.sqlite3`) and th
 │   ├── UI_REDESIGN.md             # The first redesign write-up
 │   ├── CHANGELOG.md               # Full version history
 │   ├── PROJECT_EVOLUTION.md       # Before/after/next summary table
-│   ├── ui-product/                # Current screenshots of every main screen
+│   ├── screenshots/               # The app as it looks today
+│   ├── ui-product/                # Screenshots from the triage-board redesign
 │   ├── ui-before/ ui-after/       # Screenshots from the first redesign
 │   └── report/                    # Project report (.docx source + exported .pdf)
 ├── brag-output/                   # 30-second demo video, its shot plan, and the captures it is built from

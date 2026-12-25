@@ -9,6 +9,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.db.models import Max
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -373,6 +374,11 @@ class DemoDataTests(TestCase):
             self.assertEqual(sum(ticket.number in text and "ate since" in text for text in texts), 2)
         check_deadlines()
         self.assertFalse(Notification.objects.filter(kind="SLA", text__contains="late").exclude(text__in=texts).exists())
+
+    def test_a_ticket_was_last_updated_by_the_latest_line_of_its_history(self):
+        self.seed("--showcase-only")
+        for ticket in Ticket.objects.annotate(latest=Max("Worknotes__created_at")):
+            self.assertEqual(ticket.updated_at, ticket.latest, ticket)
 
     def test_some_tickets_carry_files_and_a_reset_leaves_none_behind(self):
         for args in (["--showcase-only"], ["--reset", "--showcase-only"]):

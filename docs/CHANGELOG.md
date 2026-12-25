@@ -76,9 +76,15 @@ deadline before it is missed instead of after.
   office's, approving a ticket failed 71 times out of 78. Now each waits for its
   turn, and the same test fails 0 times.
 
+**Demo data and pictures**
+
+- A demo ticket could say it was last updated hours before its latest note. The
+  time now comes from its own history.
+- `docs/screenshots/` shows the app as it looks today.
+
 **Tests**
 
-- 342, up from 239. For the warnings, every rule in the code was also broken on
+- 343, up from 239. For the warnings, every rule in the code was also broken on
   purpose to see that a test fails. That found two rules no test was watching.
 - The new program was run against a real mail server, and picked up again by
   itself after the connection was cut.

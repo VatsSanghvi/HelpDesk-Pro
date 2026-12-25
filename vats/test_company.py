@@ -126,7 +126,7 @@ class SettingsPageTests(CompanyFixture):
         self.save(name="Acme Service Desk", closes=17 * 60)
         saved = Company.objects.get()
         self.assertEqual((saved.name, saved.closes, saved.changed_by), ("Acme Service Desk", 17 * 60, self.admin))
-        self.assertContains(self.client.get(self.page), "Last changed by")
+        self.assertContains(self.client.get(self.page), f"by {self.admin.get_full_name()}.")
 
     def test_what_is_refused_says_why_and_keeps_what_was_typed(self):
         for changes, reason in (

@@ -86,8 +86,8 @@ and Excel export, a REST API, and a Power BI report.
   (`python manage.py seed_data`): 5 categories, 23 users, 30 hand-written tickets covering
   every SLA case, over 2,500 more covering a year, and 7 SLA policies.
 - 30-second demo video of the triage-board interface, with its shot plan and source captures: `brag-output/`.
-- Before and after screenshots of the previous redesign: `docs/ui-before/`,
-  `docs/ui-after/`.
+- Screenshots of the app as it looks today: `docs/screenshots/`. Older
+  versions: `docs/ui-before/`, `docs/ui-after/`, `docs/ui-product/`.
 - No customers, testimonials, benchmarks or published pricing exist. Future
   work must not invent them.
 

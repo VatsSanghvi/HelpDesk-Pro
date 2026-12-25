@@ -246,7 +246,7 @@ been working on lately.
   page with the company's name, logo, working hours and province, which brings
   its public holidays. Warnings by email before a deadline is missed, sent by
   a program that runs beside the site. Found and fixed a flaw that could lose
-  an email. The test count went from 239 to 342.
+  an email. The test count went from 239 to 343.
 
 - **2026-12-25** — Got it ready to show customers. Found and fixed a wrong
   on-time figure (90% reported, 75% true), rebuilt the Power BI report as six

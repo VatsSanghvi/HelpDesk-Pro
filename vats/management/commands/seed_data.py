@@ -540,11 +540,11 @@ class Command(BaseCommand):
         status = spec['status']
 
         if status == 'Pending':
-            plan['raised'] = plan['last'] = now - timedelta(minutes=spec['age_min'])
+            plan['raised'] = now - timedelta(minutes=spec['age_min'])
             return plan
         if status == 'Rejected':
             plan['raised'] = morning(now, spec['days'], 40)
-            plan['closed'] = plan['last'] = plan['raised'] + timedelta(minutes=95)
+            plan['closed'] = plan['raised'] + timedelta(minutes=95)
             return plan
 
         plan['policy'] = self.policy(viewer, spec)
@@ -558,7 +558,7 @@ class Command(BaseCommand):
             plan['raised'] = morning(now, spec['days'], (spec['days'] * 37) % 240)
             plan['responded'] = deadline(plan['raised'], R * spec['resp'])
             plan['closed'] = deadline(plan['responded'], S * spec['res'])
-        return self.finish_plan(plan, R, S, now)
+        return self.finish_plan(plan, R, S)
 
     def plan_history(self, spec, now):
         """One ticket of the year behind the showcase, as far as it has got by now."""
@@ -567,10 +567,10 @@ class Command(BaseCommand):
         plan = {**spec, 'viewer_user': viewer, 'manager_user': self.managers_by_name[spec['manager']]}
         raised = plan['raised']
         if spec['status'] == 'Rejected':
-            plan['closed'] = plan['last'] = deadline(raised, .8)
+            plan['closed'] = deadline(raised, .8)
             plan['notes'] = [('admin', 'Rejected: this is not something the IT team provides. Please ask your manager.')]
             if plan['closed'] > now:
-                plan.update(status='Pending', last=raised)
+                plan['status'] = 'Pending'
             return plan
 
         plan['policy'] = self.policy(viewer, spec)
@@ -589,21 +589,16 @@ class Command(BaseCommand):
             else:
                 worked = counted_seconds(responded, now) / 3600 / (S * spec['res'])
                 plan.update(status='Scoping' if worked < .3 else 'In Progress', notes=plan['notes'][:1])
-        plan = self.finish_plan(plan, R, S, now)
+        plan = self.finish_plan(plan, R, S)
         if plan['assigned'] > now:                    # nobody has looked at it yet
-            plan.update(status='Pending', last=raised)
+            plan['status'] = 'Pending'
         return plan
 
-    def finish_plan(self, plan, R, S, now):
-        """Triage time, last change and targets, from the moments already worked out."""
+    def finish_plan(self, plan, R, S):
+        """Triage time and targets, from the moments already worked out."""
         raised, responded = plan['raised'], plan['responded']
         waited = (counted_seconds(raised, responded) if responded else R * 3600) / 3600
         plan['assigned'] = deadline(raised, min(8 / 60, waited * .3))
-        if plan.get('closed'):
-            plan['last'] = plan['closed']
-        else:
-            since, share = (responded, .7) if responded else (min(plan['assigned'], now), .3)
-            plan['last'] = since + (now - since) * share
         plan['R'], plan['S'] = R, S
         return plan
 
@@ -614,7 +609,7 @@ class Command(BaseCommand):
             number=number, category=plan['subcategory'].category, subcategory=plan['subcategory'],
             product=self.products.get(plan.get('product')), service=self.services.get(plan.get('service')),
             title=plan['title'], problem_descp=plan['descp'], created_by=viewer, customer=viewer.customer,
-            status=status, source=plan.get('source', 'Web'), created_at=plan['raised'], updated_at=plan['last'],
+            status=status, source=plan.get('source', 'Web'), created_at=plan['raised'],
         )
         notes = [(viewer, plan['raised'], dict(type='Create'))]
         events = []                                   # (recipient, actor, kind, text, when)
@@ -675,6 +670,7 @@ class Command(BaseCommand):
                 # Told at the time, so `background` only sends what is news while the demo runs.
                 ticket.late_told_for = ticket.due_by
                 events += [(person, None, 'SLA', Alert(ticket, late=True).bell, ticket.due_by) for person in (manager, admin)]
+        ticket.updated_at = max(when for _, when, _ in notes)
         return ticket, notes, events
 
     def create_inbox(self):
