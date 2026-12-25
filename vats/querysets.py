@@ -8,6 +8,8 @@ counting instead of the app loading every ticket to count it.
 from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q, QuerySet
 from django.utils import timezone
 
+from .attachments import clean_name
+
 OPEN_STATUSES = ('Pending', 'Assigned', 'Scoping', 'In Progress')
 CLOSED_STATUSES = ('Completed', 'Cancelled', 'Rejected')
 
@@ -25,6 +27,25 @@ class WorknoteQuerySet(QuerySet):
     def visible_to(self, user):
         """A note marked for IT is kept from everyone else, wherever a ticket's history is shown."""
         return self if user.is_it else self.filter(only_it=False)
+
+
+class AttachmentQuerySet(QuerySet):
+
+    def visible_to(self, user):
+        """Files follow the note they came with (Attachment.seen_by says the same about one file)."""
+        return self if user.is_it else self.exclude(worknote__only_it=True)
+
+    def keep(self, files, **where):
+        """
+        Put files that passed the checks where they belong. One that waited with
+        a held email is on the disk already, so only its record moves.
+        """
+        for file in files:
+            attachment = file if isinstance(file, self.model) else self.model(
+                file=file, name=clean_name(file.name), size=file.size)
+            for field, value in where.items():
+                setattr(attachment, field, value)
+            attachment.save()
 
 
 class TicketQuerySet(QuerySet):

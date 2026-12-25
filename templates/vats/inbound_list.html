@@ -22,6 +22,7 @@
         <span class="t-title">{{ item.subject|default:"(no subject)" }}</span>
         <span class="t-meta">{{ item.sender_name|default:item.sender }}{% if item.sender_name %} · {{ item.sender }}{% endif %} · {{ item.received_at|date:"d M, H:i" }} · {{ item.reason }}</span>
         <p class="held-body">{{ item.body|truncatechars:320 }}</p>
+        {% include 'partials/files.html' with files=item.attachments.all %}
       </div>
       <form method="POST" action="{% url 'inbound_decide' item.id %}" class="row-actions">
         {% csrf_token %}

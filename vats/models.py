@@ -1,17 +1,20 @@
 """
 The help desk's records: tickets and their history, the categories and SLA
-policies that sort them, in-app notifications, and emails waiting for review.
+policies that sort them, files, in-app notifications, and emails waiting for review.
 
 Times are stored in UTC. Templates show them in the company's TIME_ZONE by
 themselves; Python code that prints one uses timezone.localtime().
 """
 from django.conf import settings
-from django.db import models
+from django.db import models, transaction
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from .querysets import CLOSED_STATUSES, OPEN_STATUSES, TicketQuerySet, WorknoteQuerySet
+from . import attachments
+from .querysets import CLOSED_STATUSES, OPEN_STATUSES, AttachmentQuerySet, TicketQuerySet, WorknoteQuerySet
 from .worktime import counted_seconds, deadline, duration_text, working_seconds
 
 
@@ -359,6 +362,10 @@ class Ticket(models.Model):
         return f'TKT{max(self.pk, int(highest) + 1 if highest.isdigit() else 0):06d}'
 
     # ── What the ticket says about itself ────────────────────────────────────
+    def seen_by(self, user):
+        """Whoever raised it, the Manager it is assigned to, and every Admin."""
+        return user.role == 'Admin' or user.pk in (self.created_by_id, self.assigned_to_id)
+
     def is_open(self):
         return self.status in OPEN_STATUSES
 
@@ -614,8 +621,8 @@ class Worknote(models.Model):
     commented_by = models.ForeignKey("registration.User", on_delete=models.PROTECT)
     created_at   = models.DateTimeField(_("Created Date/Time"), auto_now_add=True)
     field_name   = models.CharField(_("Field name"), max_length=40, blank=True, null=True)
-    old_value    = models.CharField(_("Old value"), max_length=40, blank=True, null=True)
-    new_value    = models.CharField(_("new value"), max_length=40, blank=True, null=True)
+    old_value    = models.CharField(_("Old value"), max_length=150, blank=True, null=True)
+    new_value    = models.CharField(_("new value"), max_length=150, blank=True, null=True)
 
     objects = WorknoteQuerySet.as_manager()
 
@@ -719,3 +726,63 @@ class InboundEmail(models.Model):
 
     def __str__(self):
         return f"{self.sender}: {self.subject[:40]}"
+
+
+class Attachment(models.Model):
+    """
+    A file on a ticket: sent along when it was raised, or with a note
+    (`worknote`). One on an email that waits for an Admin has no ticket yet.
+    What is accepted is decided in vats/attachments.py.
+    """
+    ticket      = models.ForeignKey("vats.Ticket", related_name="attachments", null=True, blank=True, on_delete=models.CASCADE)
+    worknote    = models.ForeignKey("vats.Worknote", related_name="attachments", null=True, blank=True, on_delete=models.CASCADE)
+    email       = models.ForeignKey("vats.InboundEmail", related_name="attachments", null=True, blank=True, on_delete=models.CASCADE)
+    file        = models.FileField(upload_to=attachments.disk_name)
+    name        = models.CharField(max_length=100, help_text="What the file was called. On the disk it has a random name.")
+    size        = models.PositiveIntegerField(help_text="In bytes.")
+    uploaded_by = models.ForeignKey("registration.User", null=True, blank=True, on_delete=models.PROTECT)
+    created_at  = models.DateTimeField(auto_now_add=True)
+
+    objects = AttachmentQuerySet.as_manager()
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
+
+    def get_absolute_url(self):
+        return reverse("attachment_open", args=[self.pk])
+
+    def seen_by(self, user):
+        """Whoever may see the ticket, unless it came with a note for IT. An Admin judges a waiting email's files."""
+        if self.ticket is None:
+            return user.role == 'Admin'
+        return self.ticket.seen_by(user) and (user.is_it or not (self.worknote and self.worknote.only_it))
+
+    def removable_by(self, user):
+        """Whoever added it can take it back, and so can an Admin."""
+        return self.ticket is not None and self.seen_by(user) and (user.role == 'Admin' or user.pk == self.uploaded_by_id)
+
+    @property
+    def content_type(self):
+        return attachments.KINDS[attachments.ending(self.name)][0]
+
+    @property
+    def is_picture(self):
+        return attachments.ending(self.name) in attachments.PICTURES
+
+    @property
+    def has_preview(self):
+        """The page shows the picture itself, unless that would make the page slow to load."""
+        return self.is_picture and self.size <= 3 * attachments.MB
+
+    @property
+    def size_text(self):
+        return attachments.size_text(self.size)
+
+
+@receiver(post_delete, sender=Attachment)
+def delete_from_disk(instance, **kwargs):
+    """The file goes when its record does, but not before the database is sure."""
+    transaction.on_commit(lambda: instance.file.delete(save=False), robust=True)

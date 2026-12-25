@@ -103,6 +103,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'tickit.middleware.security_headers',
+    'tickit.middleware.request_size',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -200,6 +201,12 @@ STATIC_URL  = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']   # your static/ folder with css/main.css
 STATIC_ROOT = BASE_DIR / 'staticfiles'     # for collectstatic in production
 
+# ── Files added to tickets ─────────────────────────────────────────
+# Where they are kept: back it up together with the database. Nothing serves
+# this folder; vats/views.py hands a file only to someone who may see it.
+MEDIA_ROOT        = env('MEDIA_ROOT', default=str(BASE_DIR / 'media'))
+ATTACHMENT_MAX_MB = env.int('ATTACHMENT_MAX_MB', default=10)
+
 # ── Signing in ─────────────────────────────────────────────────────
 # Failed sign-ins and password-reset requests allowed in LOGIN_LOCKOUT_MINUTES
 # before further tries are refused. The limit per network address is far higher,
@@ -225,7 +232,7 @@ X_FRAME_OPTIONS = 'DENY'
 # own files, so a script smuggled into a ticket would do nothing.
 SECURITY_HEADERS = {
     'Content-Security-Policy': (
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
         "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"),
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 }

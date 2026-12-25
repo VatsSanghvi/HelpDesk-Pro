@@ -7,22 +7,31 @@ and who hears about it, is in vats/workflow.py.
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
-from django.db.models import Case, Count, F, IntegerField, Q, Value, When
+from django.db.models import Case, Count, F, IntegerField, Prefetch, Q, Value, When
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils.cache import get_conditional_response
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from registration.decorators import adminnotallowed, admin_required, assigned_manager_required, viewer_required, viewernotallowed
 from . import inbound, workflow
 from .dashboard import typical_first_response
-from .forms import CategoryForm, DetailForm, SubcategoryForm, TicketApproveForm, TicketForm, TicketTransferForm, TicketUpdateForm
+from .forms import (
+    CategoryForm, DetailForm, NoteForm, SubcategoryForm, TicketApproveForm, TicketForm, TicketTransferForm, TicketUpdateForm,
+)
 from .mailer import one_delivery
-from .models import Category, Detail, InboundEmail, Notification, Subcategory, Ticket
+from .models import Attachment, Category, Detail, InboundEmail, Notification, Subcategory, Ticket
 
 
 def _sent(request):
     """What a form was filled in with, or None while it is only being shown."""
     return request.POST if request.method == 'POST' else None
+
+
+def _sent_files(request):
+    """The files that came with it, or None likewise."""
+    return request.FILES if request.method == 'POST' else None
 
 
 def _take(request, step, ticket, *args, done=''):
@@ -44,11 +53,11 @@ def _tickets(count):
 @login_required
 @viewer_required
 def ticket_create(request):
-    form = TicketForm(_sent(request))
+    form = TicketForm(_sent(request), _sent_files(request))
     if form.is_valid():
         ticket = form.save(commit=False)
         ticket.created_by = request.user
-        workflow.raise_ticket(ticket)
+        workflow.raise_ticket(ticket, form.cleaned_data['files'])
         messages.success(request, f'{ticket.number} raised. You will get an email each time something changes.')
         return redirect('ticket_list')
     return render(request, 'vats/ticket_create.html', {'form': form})
@@ -232,18 +241,65 @@ def ticket_detail(request, id):
 
     # Access is decided before anything is read from or written by the request:
     # only the person who raised it, the Manager it is assigned to, or an Admin.
-    if not (ticket.created_by == request.user or request.user.role == "Admin" or ticket.assigned_to == request.user):
+    if not ticket.seen_by(request.user):
         messages.warning(request, 'You are not allowed to access this page.')
         return redirect('home')
 
-    note = request.POST.get('work_note', '').strip()
-    if request.method == 'POST' and note:
-        workflow.add_note(ticket, request.user, note, only_it='only_it' in request.POST)
+    form = NoteForm(_sent(request), _sent_files(request))
+    if form.is_valid():
+        note = form.cleaned_data
+        workflow.add_note(ticket, request.user, note['work_note'], only_it=note['only_it'], files=note['files'])
         return redirect('ticket_detail', id)        # so refreshing the page does not post it again
+
+    history = ticket.Worknotes.visible_to(request.user).select_related('commented_by').prefetch_related(
+        Prefetch('attachments', Attachment.objects.select_related('ticket')))
     return render(request, 'vats/ticket_detail.html', {
-        'ticket': ticket,
-        'history': ticket.Worknotes.visible_to(request.user).select_related('commented_by').order_by('-created_at', '-id'),
+        'ticket': ticket, 'form': form,
+        'files': ticket.attachments.filter(worknote=None),
+        'history': history.order_by('-created_at', '-id'),
     })
+
+
+# ── Files on a ticket ─────────────────────────────────────────────────────────
+
+@login_required
+def attachment_open(request, id):
+    """
+    Hands a file to someone who may see its ticket. This is the only way to one:
+    the folder they are kept in is not served. A picture opens in the browser,
+    anything else is downloaded, and neither can run as a page of this site.
+    """
+    attachment = get_object_or_404(Attachment.objects.select_related('ticket', 'worknote'), id=id)
+    if not attachment.seen_by(request.user):
+        raise Http404
+    headers = {
+        'Cache-Control': 'private, no-cache',       # the browser may keep it, but asks here each time
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        'ETag': f'"file-{attachment.pk}"',
+    }
+    already_there = get_conditional_response(request, etag=headers['ETag'])
+    if already_there:
+        for name, value in headers.items():
+            already_there[name] = value
+        return already_there
+    try:
+        file = attachment.file.open('rb')
+    except FileNotFoundError:
+        messages.warning(request, f'{attachment.name} is no longer on the server.')
+        return redirect('ticket_detail', attachment.ticket_id) if attachment.ticket_id else redirect('inbound_list')
+    return FileResponse(file, as_attachment=not attachment.is_picture, filename=attachment.name,
+                        content_type=attachment.content_type, headers=headers)
+
+
+@login_required
+@require_POST
+def attachment_remove(request, id):
+    attachment = get_object_or_404(Attachment.objects.select_related('ticket', 'worknote'), id=id)
+    if not attachment.removable_by(request.user):
+        raise Http404
+    workflow.remove_file(attachment, request.user)
+    messages.success(request, f'{attachment.name} removed.')
+    return redirect('ticket_detail', attachment.ticket_id)
 
 
 @login_required
@@ -378,7 +434,7 @@ def ticket_delete(request, id):
 def inbound_list(request):
     """Emails to the support mailbox that are waiting for an Admin's decision."""
     return render(request, 'vats/inbound_list.html', {
-        'held': InboundEmail.objects.filter(status='Held'),
+        'held': InboundEmail.objects.filter(status='Held').prefetch_related('attachments'),
     })
 
 
@@ -394,6 +450,7 @@ def inbound_decide(request, id):
     if held:
         held.status = 'Dismissed'
         held.save()
+        held.attachments.all().delete()
         messages.success(request, f'Email from {held.sender} dismissed.')
     return redirect('inbound_list')
 

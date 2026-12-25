@@ -3,6 +3,29 @@
 Every entry here is written for interview storytelling, not just as a commit
 log: what changed, why it mattered, and what problem it solved. Newest first.
 
+## [v4.1] — 2026-12-25 — What buyers ask for first
+
+**Why:** Three things a company expects from a help desk before it pays for
+one: send a screenshot, set up its own name and hours, and hear about a
+deadline before it is missed instead of after.
+
+**Files on tickets**
+
+- Choose files, paste a screenshot, or send them by email. The old way was a
+  phone call: "can you tell me what the message says?"
+- A file is somebody else's data, so nothing about it is trusted. Its ending
+  must be on a short list and its first bytes must agree. On the disk it has a
+  random name and no ending, no web address leads to that folder, and every
+  opening checks again that this person may see the ticket.
+- Files follow the rules of the note they came with: one on an "Only IT" note
+  is never shown, named or served to the employee.
+- Emails name the files but do not carry them, so a file never leaves the
+  company's own server with an email.
+- Signature logos in emails are left out. A picture counts as a logo when the
+  text of the email shows it and it is small.
+
+---
+
 ## [v4.0] — 2026-12-25 — Ready to show customers: true numbers, a new Power BI report, new emails
 
 **Why:** The goal is now to sell HelpDesk Pro as a subscription, starting in

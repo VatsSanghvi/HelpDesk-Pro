@@ -1,5 +1,7 @@
 from django import forms
+from django.conf import settings
 from registration.models import User
+from . import attachments
 from .models import Ticket, Category, Subcategory, Detail, Customer, SlaPolicy
 
 
@@ -42,6 +44,30 @@ def level_errors(category, subcategory, detail):
     return errors
 
 
+class FilesInput(forms.FileInput):
+    allow_multiple_selected = True
+
+
+class FilesField(forms.FileField):
+    """Files to add to a ticket, checked by vats/attachments.py. The browser checks the same before sending."""
+    widget = FilesInput
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            required=False, label='Files',
+            help_text=f'Pictures, PDF, Office and text files, up to {settings.ATTACHMENT_MAX_MB} MB each.', **kwargs)
+
+    def widget_attrs(self, widget):
+        return {**super().widget_attrs(widget), 'accept': ','.join(f'.{kind}' for kind in attachments.KINDS),
+                'data-max-files': attachments.MAX_FILES, 'data-max-mb': settings.ATTACHMENT_MAX_MB}
+
+    def clean(self, files, initial=None):
+        reasons = attachments.refusals(files or [])
+        if reasons:
+            raise forms.ValidationError(reasons)
+        return files or []
+
+
 class LevelsMixin:
     """For the ticket forms that ask for a category, a subcategory and a detail."""
 
@@ -53,6 +79,8 @@ class LevelsMixin:
 
 
 class TicketForm(LevelsMixin, forms.ModelForm):
+
+    files = FilesField()
 
     class Meta:
         model = Ticket
@@ -73,6 +101,20 @@ class TicketForm(LevelsMixin, forms.ModelForm):
         self.fields['subcategory'].error_messages['required'] = 'Choose a subcategory.'
         self.fields['title'].error_messages['required'] = 'Give the ticket a short title.'
         self.fields['problem_descp'].error_messages['required'] = 'Describe the problem so IT can act on it.'
+
+class NoteForm(forms.Form):
+    """A note on a ticket: words, files or both."""
+    work_note = forms.CharField(label='Add a work note', required=False, widget=forms.Textarea(attrs={
+        'rows': 3, 'placeholder': 'Add a note, comment, or update about this ticket'}))
+    files = FilesField()
+    only_it = forms.BooleanField(label='Only IT can see this', required=False)
+
+    def clean(self):
+        data = super().clean()
+        if not data.get('work_note') and not data.get('files') and 'files' not in self.errors:
+            self.add_error('work_note', 'Write a note or add a file first.')
+        return data
+
 
 class TicketApproveForm(LevelsMixin, forms.ModelForm):
 

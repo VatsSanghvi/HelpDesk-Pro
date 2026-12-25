@@ -1,0 +1,6 @@
+{% load ui_extras %}{# The field to add files with: include with field=. app.js lists what was chosen and takes a pasted screenshot. #}
+<div class="file-field" data-files>
+  {{ field }}
+  <ul class="files" data-file-list aria-live="polite" hidden></ul>
+  <p class="field-error" data-file-problem role="alert"{% if not field.errors %} hidden{% endif %}>{% icon 'circle-alert' 'i-sm' %}<span>{% for error in field.errors %}{{ error }} {% endfor %}{% if field.errors %}Then choose your files again.{% endif %}</span></p>
+</div>

@@ -14,7 +14,7 @@ Builds:
     cancelled, waiting on a response (on time, nearly due, breached),
     being worked (on time, nearly due, breached, responded late),
     and completed (on time, resolved late, responded late, both late),
-    across P1 to P4, with ratings, a transfer and two emailed tickets
+    across P1 to P4, with ratings, a transfer, files and two emailed tickets
   - about 2,500 more covering the last year (_demo_history.py), so the
     reports and the Power BI pages have a trend to show
   - The audit trail, notifications and an email inbox to match
@@ -26,16 +26,19 @@ before showing the app.
 from contextlib import contextmanager
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from django.contrib.auth.hashers import make_password
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
-from django.db import transaction
+from django.core.management.color import no_style
+from django.db import connection, transaction
 from django.utils import timezone
 
 from registration.models import User
 from tickit.email_backend import DEMO_DOMAIN
 from vats.models import (
-    Category, Customer, InboundEmail, Notification, Product, Service, SlaPolicy,
+    Attachment, Category, Customer, InboundEmail, Notification, Product, Service, SlaPolicy,
     Subcategory, Ticket, Worknote,
 )
 from vats.sla import policy_for, ticket_keys
@@ -84,6 +87,10 @@ SERVICES = ('Trading Floor Support', 'Standard IT Support', 'Access Management')
 #         (open tickets with no response yet: used so far)
 #   res   share of the resolution window used: so far if open, in total if closed
 #   days  how many days ago a closed ticket was raised
+#
+# `file` is something in demo_files/ that was sent along with the ticket, or
+# with a note: (who, text, file).
+FILES = Path(__file__).with_name('demo_files')
 TICKETS = [
     # ── Untriaged ─────────────────────────────────────────────────────────
     dict(case='Untriaged, just raised', viewer=3, cat='Software & Applications', sub='Microsoft Office 365',
@@ -91,7 +98,7 @@ TICKETS = [
          title='Teams meetings drop after about 10 minutes',
          descp='Every Teams call I join drops after roughly ten minutes and I have to rejoin. It happens on the office network and at home. I have client calls all afternoon.'),
     dict(case='Untriaged, raised by email', viewer=2, cat='Network & Connectivity', sub='Email & Outlook',
-         status='Pending', age_min=190, source='Email',
+         status='Pending', age_min=190, source='Email', file='outlook-folders.png',
          title='Shared mailbox retail-ops@ not showing in Outlook',
          descp='The Retail Operations shared mailbox disappeared from my Outlook folder list this morning. Colleagues can still see it. I need it to answer branch queries.'),
     dict(case='Untriaged for most of a day', viewer=1, cat='Data & Reporting', sub='Power BI & Reports',
@@ -152,9 +159,10 @@ TICKETS = [
          notes=[('mgr', 'Line card fault confirmed. Replacement card is on its way from the vendor.')]),
     dict(case='Product policy, resolution SLA breached', viewer=3, manager=2, cat='Software & Applications',
          sub='SAP Finance', product='SAP Finance', priority='P3', status='In Progress', resp=0.7, res=1.25,
-         title='Month-end journal upload template rejected',
+         file='upload-error.png', title='Month-end journal upload template rejected',
          descp='SAP rejects the month-end journal upload template with "Field BUKRS not allowed". The same file worked last month.',
-         notes=[('mgr', 'Template changed after the SAP patch. Waiting on the finance systems team for the new layout.')]),
+         notes=[('viewer', 'Here is the log of the upload, in case it helps.', 'journal-upload.txt'),
+                ('mgr', 'Template changed after the SAP patch. Waiting on the finance systems team for the new layout.')]),
     dict(case='Responded late, resolution on time', viewer=2, manager=0, cat='Data & Reporting', sub='Excel & Macros',
          priority='P4', status='In Progress', resp=1.8, res=0.3,
          title='Branch report macro runs very slowly',
@@ -269,7 +277,7 @@ def dates_as_given():
     """Let new rows keep the dates they are given instead of being stamped with the current time."""
     fields = [model._meta.get_field(name) for model, name in (
         (Ticket, 'created_at'), (Ticket, 'updated_at'), (Worknote, 'created_at'),
-        (Notification, 'created_at'), (InboundEmail, 'received_at'))]
+        (Attachment, 'created_at'), (Notification, 'created_at'), (InboundEmail, 'received_at'))]
     stamps = [(field.auto_now, field.auto_now_add) for field in fields]
     for field in fields:
         field.auto_now = field.auto_now_add = False
@@ -343,7 +351,11 @@ class Command(BaseCommand):
         self.stdout.write('Clearing tickets, inbox, notifications and SLA setup...')
         Notification.objects.all().delete()
         InboundEmail.objects.all().delete()
-        Ticket.objects.all().delete()          # work notes go with them
+        Ticket.objects.all().delete()          # work notes and files go with them
+        # Count from 1 again, so that the next ticket raised follows on from the new ones.
+        with connection.cursor() as cursor:
+            for sql in connection.ops.sequence_reset_by_name_sql(no_style(), [{'table': Ticket._meta.db_table, 'column': 'id'}]):
+                cursor.execute(sql)
         SlaPolicy.objects.all().delete()
         Customer.objects.all().delete()
         Product.objects.all().delete()
@@ -493,7 +505,20 @@ class Command(BaseCommand):
         with dates_as_given():
             for model, rows in ((Ticket, tickets), (Worknote, notes), (Notification, events), (InboundEmail, emails)):
                 model.objects.bulk_create(rows, batch_size=500)
+            for plan, ticket in zip(plans, tickets):
+                self.add_files(plan, ticket)
         self.stdout.write(f'  {len(tickets):,} tickets')
+
+    def add_files(self, plan, ticket):
+        """What was sent along with a showcase ticket, and with its notes."""
+        came_with = [(plan.get('file'), dict(uploaded_by=ticket.created_by, created_at=ticket.created_at))]
+        for who, text, *file in plan.get('notes', []):
+            if file:
+                note = ticket.Worknotes.get(comment=text)
+                came_with.append((file[0], dict(worknote=note, uploaded_by=note.commented_by, created_at=note.created_at)))
+        for name, where in came_with:
+            if name:
+                Attachment.objects.keep([ContentFile((FILES / name).read_bytes(), name=name)], ticket=ticket, **where)
 
     def policy(self, viewer, spec):
         """The policy a ticket would get, looked up once for each combination of conditions."""
@@ -630,7 +655,7 @@ class Command(BaseCommand):
                 events.append((viewer, manager, 'Status', f'{manager.get_full_name()} started work on {number}', responded))
             end = plan.get('closed') or now
             texts = plan.get('notes', [])
-            for i, (who, text) in enumerate(texts):
+            for i, (who, text, *_) in enumerate(texts):
                 start = responded or a
                 when = part_way(start, end, (i + 1) / (len(texts) + 1))
                 notes.append((viewer if who == 'viewer' else manager, when, dict(type='Comment', comment=text, only_it=who == 'it')))

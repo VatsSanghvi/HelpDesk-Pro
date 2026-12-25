@@ -298,10 +298,13 @@ As in the first design, recoloured: count chips are stone; table heads are 600 l
 ### Ticket history
 Newest first: a round icon, who and when, then a sentence for a change or a Ground box for a note. A note only IT can see has the lock icon, the words "Only IT" and a Room box with a Room Edge border. It never uses the signal, because nothing is wrong or urgent.
 
+### Files
+Under the description, and under the note they came with. A picture shows itself 9rem high on Ground, with its name and size on a line below; anything else is one line: icon, name, size. Both are paper with a 1px edge and 6px corners, and the name underlines in vermilion on hover, like a link in a table. The remove button is a quiet cross that turns to the danger colours under the pointer, and it asks first. In a form, the browser's own "Choose files" button is drawn as a secondary button, and what was chosen is listed the same way before it is sent. A file that will be refused gets a vermilion edge and a sentence that names it.
+
 ### Emails
 Every email shares one frame (`templates/emails/layout.html`): an ink band with the help desk's name and the ticket number, then a paper sheet up to 600px wide. The heading says what happened ("Your ticket is now In Progress"), the ticket's title follows, then the change itself.
 
-What changed stands in a Signal Wash panel with a Signal Edge border: the field, its new value large and bold, and "was ..." for the old one. It is the only colour in the email, and the one place the signal means "look here" instead of "time is short", because an email has no clock to compete with. A note is shown in the same panel. Below it, the ticket's steps are drawn as five bars, filled in ink up to the current one, then the facts in hairline rows and one ink button.
+What changed stands in a Signal Wash panel with a Signal Edge border: the field, its new value large and bold, and "was ..." for the old one. It is the only colour in the email, and the one place the signal means "look here" instead of "time is short", because an email has no clock to compete with. A note and the names of its files are shown in the same panel. Below it, the ticket's steps are drawn as five bars, filled in ink up to the current one, then the facts in hairline rows and one ink button.
 
 Emails are built from tables with inline styles and use no pictures or web fonts, because many inboxes ignore or block them. Each one also has a plain text version with the same words in the same order.
 

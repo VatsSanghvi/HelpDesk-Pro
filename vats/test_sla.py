@@ -2,17 +2,21 @@
 Configurable SLA policies: matching, precedence, the response and resolution
 clocks, the Admin-only setup pages, and what a Viewer cannot influence.
 """
+import tempfile
 from datetime import timedelta
 from decimal import Decimal
+from pathlib import Path
 
 from django.conf import settings
+from django.core.files.base import ContentFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from registration.models import User
+from vats.attachments import refusal
 from vats.forms import SlaPolicyForm
-from vats.models import Category, Customer, Product, Service, SlaPolicy, Subcategory, Ticket
+from vats.models import Attachment, Category, Customer, Product, Service, SlaPolicy, Subcategory, Ticket
 from vats.sla import matching_policies, policy_for
 
 PASSWORD = "Sup3r-secret-pass"
@@ -347,8 +351,24 @@ class DemoDataTests(TestCase):
         from io import StringIO
         from django.core.management import call_command
         said = StringIO()
-        call_command("seed_data", *args, stdout=said)
+        with self.captureOnCommitCallbacks(execute=True):
+            call_command("seed_data", *args, stdout=said)
         return said.getvalue()
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(folder.cleanup)
+        self.enterContext(self.settings(MEDIA_ROOT=folder.name))
+        self.folder = Path(folder.name)
+
+    def test_some_tickets_carry_files_and_a_reset_leaves_none_behind(self):
+        for args in (["--showcase-only"], ["--reset", "--showcase-only"]):
+            self.seed(*args)
+            files = Attachment.objects.all()
+            self.assertEqual({(f.name, refusal(ContentFile(f.file.read(), f.name))) for f in files},
+                             {("outlook-folders.png", ""), ("upload-error.png", ""), ("journal-upload.txt", "")})
+            self.assertEqual({f.uploaded_by for f in files}, {f.ticket.created_by for f in files})
+            self.assertEqual(sum(path.is_file() for path in self.folder.rglob("*")), 3)
 
     def test_every_case_is_present(self):
         self.seed("--showcase-only")
@@ -373,6 +393,10 @@ class DemoDataTests(TestCase):
         self.assertEqual(Ticket.objects.count(), self.SHOWCASE)
         self.assertFalse(User.objects.exclude(email__endswith="@vatsfinancial.com").exists())
         self.assertEqual(SlaPolicy.objects.count(), 7)
+        last = Ticket.objects.order_by("number").last()
+        raised = Ticket.objects.create(title="Raised in the demo", problem_descp="-", created_by=last.created_by,
+                                       category=last.category, subcategory=last.subcategory)
+        self.assertEqual(raised.number, f"TKT{self.SHOWCASE + 1:06d}")      # follows on, however often it was reset
 
     def test_what_it_prints_works_in_a_plain_windows_window(self):
         said = self.seed("--showcase-only") + self.seed("--reset", "--showcase-only")

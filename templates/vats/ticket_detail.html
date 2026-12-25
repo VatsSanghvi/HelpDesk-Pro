@@ -73,7 +73,10 @@
         {% endif %}
       </div>
       <div class="panel-head panel-head-split"><h2 id="description-title">Description</h2></div>
-      <div class="panel-body"><p class="prose">{{ ticket.problem_descp }}</p></div>
+      <div class="panel-body">
+        <p class="prose">{{ ticket.problem_descp }}</p>
+        {% include 'partials/files.html' %}
+      </div>
     </section>
 
     {% if request.user.role == "Viewer" and ticket.created_by == request.user and ticket.status == "Completed" %}
@@ -114,13 +117,16 @@
     <section class="panel" aria-labelledby="activity-title">
       <div class="panel-head"><h2 id="activity-title">Activity</h2></div>
       <div class="panel-body">
-        <form method="POST" class="composer">
+        <form method="POST" enctype="multipart/form-data" class="composer">
           {% csrf_token %}
-          <label class="visually-hidden" for="work-note">Add a work note</label>
-          <textarea name="work_note" id="work-note" rows="3" required
-                    placeholder="Add a note, comment, or update about this ticket"></textarea>
+          <div class="field{% if form.work_note.errors %} has-error{% endif %}">
+            <label class="visually-hidden" for="id_work_note">{{ form.work_note.label }}</label>
+            {{ form.work_note }}
+            {% if form.work_note.errors %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}{{ form.work_note.errors.0 }}</p>{% endif %}
+          </div>
           <div class="composer-foot">
-            {% if request.user.is_it %}<label class="check"><input type="checkbox" name="only_it">Only IT can see this</label>{% endif %}
+            {% include 'partials/file_field.html' with field=form.files %}
+            {% if request.user.is_it %}<label class="check">{{ form.only_it }}{{ form.only_it.label }}</label>{% endif %}
             <button type="submit" class="btn btn-primary">{% icon 'send' %}Post note</button>
           </div>
         </form>
@@ -136,7 +142,8 @@
                   <span class="feed-when">{{ work_note.created_at|date:"d M, H:i" }}</span>
                   {% if work_note.only_it %}<span class="feed-tag">Only IT</span>{% endif %}
                 </div>
-                <p class="feed-note">{{ work_note.comment }}</p>
+                {% if work_note.comment %}<p class="feed-note">{{ work_note.comment }}</p>{% endif %}
+                {% include 'partials/files.html' with files=work_note.attachments.all %}
               </div>
             </li>
             {% elif work_note.type == "Field" %}
@@ -148,7 +155,7 @@
                   <span class="feed-when">{{ work_note.created_at|date:"d M, H:i" }}</span>
                 </div>
                 <p class="feed-change">
-                  {% if work_note.old_value|is_unset %}{% if work_note.field_name == "Assigned to" %}Assigned to{% else %}{{ work_note.field_name }} set to{% endif %} <b>{{ work_note.new_value }}</b>
+                  {% if work_note.field_name == "File" %}Removed the file <s>{{ work_note.old_value }}</s>{% elif work_note.old_value|is_unset %}{% if work_note.field_name == "Assigned to" %}Assigned to{% else %}{{ work_note.field_name }} set to{% endif %} <b>{{ work_note.new_value }}</b>
                   {% else %}{{ work_note.field_name }} changed from <s>{{ work_note.old_value }}</s> to <b>{{ work_note.new_value }}</b>{% endif %}
                 </p>
               </div>

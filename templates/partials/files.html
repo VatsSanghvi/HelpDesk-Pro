@@ -1,0 +1,19 @@
+{% load ui_extras %}{% comment %}
+Files on a ticket, a note or a waiting email: include with files=.
+Pictures show themselves, unless they are large; anything else is a line to download.
+{% endcomment %}{% if files %}
+<ul class="files">
+  {% for file in files %}
+  <li class="file{% if file.has_preview %} is-picture{% endif %}">
+    <a class="file-link" href="{{ file.get_absolute_url }}"{% if file.is_picture %} target="_blank" rel="noopener"{% endif %}>
+      {% if file.has_preview %}<img src="{{ file.get_absolute_url }}" alt="" loading="lazy">{% else %}{% if file.is_picture %}{% icon 'image' %}{% else %}{% icon 'file-text' %}{% endif %}{% endif %}
+      <span class="file-name">{{ file.name }}</span>
+      <span class="file-size">{{ file.size_text }}</span>
+    </a>
+    {% if file|can_remove:request.user %}
+    <form method="post" action="{% url 'attachment_remove' file.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="file-remove" aria-label="Remove {{ file.name }}" title="Remove" data-confirm="Remove {{ file.name }}? This cannot be undone.">{% icon 'x' 'i-sm' %}</button></form>
+    {% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}

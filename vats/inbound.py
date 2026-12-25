@@ -8,6 +8,8 @@ One message goes one of four ways:
   held      from anyone else: kept for an Admin to accept or dismiss
   skipped   an automatic message, a duplicate, or our own outgoing mail
 
+Files on the email go along with it, when vats/attachments.py accepts them.
+
 The mailbox reader (management command fetch_mail) only fetches; all the
 decisions are here so they can be tested without a mail server.
 """
@@ -16,13 +18,16 @@ import re
 from email import policy
 from email.utils import parseaddr
 from html import unescape
+from urllib.parse import unquote
 
 from django.conf import settings
+from django.core.files.base import ContentFile
 
 from registration.models import User
 from . import workflow
+from .attachments import MAX_FILES, names, refusal
 from .mailer import ONLY_IT
-from .models import Category, Detail, InboundEmail, Subcategory, Ticket, notify
+from .models import Attachment, Category, Detail, InboundEmail, Subcategory, Ticket, notify
 
 TICKET_NUMBER = re.compile(r'\bTKT\d{6,}\b', re.IGNORECASE)
 FOR_IT = re.compile(TICKET_NUMBER.pattern + r'\]\s*' + re.escape(ONLY_IT), re.IGNORECASE)
@@ -33,19 +38,76 @@ QUOTE_START = re.compile(
     r'^\s*(On\b[^\n]*(?:\n[^\n]*)?\bwrote:|-----Original Message-----|_{20,}|From: .+)\s*$', re.MULTILINE)
 
 
-def _body_text(message):
-    part = message.get_body(preferencelist=('plain', 'html'))
+def _body(message, *kinds):
+    """The words of an email in the first of these kinds it was written in, and that kind."""
+    part = message.get_body(preferencelist=kinds)
     if part is None:
-        return ''
+        return '', ''
     try:
-        text = part.get_content()
+        return part.get_content(), part.get_content_subtype()
     except (LookupError, UnicodeError):     # written in a character set Python does not know
-        text = part.get_payload(decode=True).decode('utf-8', errors='replace')
-    if part.get_content_type() == 'text/html':
+        return part.get_payload(decode=True).decode('utf-8', errors='replace'), part.get_content_subtype()
+
+
+def _body_text(message):
+    text, kind = _body(message, 'plain', 'html')
+    if kind == 'html':
         text = re.sub(r'<(style|script|head)\b.*?</\1\s*>', '', text, flags=re.IGNORECASE | re.DOTALL)
         text = re.sub(r'<(br|/p|/div|/tr)[^>]*>', '\n', text, flags=re.IGNORECASE)
         text = unescape(re.sub(r'<[^>]+>', '', text)).replace('\xa0', ' ')
     return text.strip()
+
+
+# A company logo under a signature. A pasted screenshot is far larger.
+SMALL_PICTURE = 12 * 1024
+# Stamps that prove who wrote an email. They are not something a person sent.
+SIGNATURES = ('application/pkcs7-signature', 'application/x-pkcs7-signature', 'application/pgp-signature')
+
+
+def _parts(message):
+    """Every single part of an email, without opening emails that are attached to it."""
+    if message.get_content_maintype() != 'multipart':
+        yield message
+        return
+    for part in message.iter_parts():
+        yield from _parts(part)
+
+
+def _files(message, ticket=None):
+    """
+    What was sent along with an email, as (files, a sentence about each one left
+    out). A picture in the text counts, because that is how a screenshot is
+    pasted. A signature's logo does not, and neither does a picture `ticket`
+    already has: mail programs send it again with every reply.
+    """
+    files, left_out = [], []
+    page = unquote(_body(message, 'html')[0])
+    for part in _parts(message):
+        name, content_type = part.get_filename(), part.get_content_type()
+        attached_email = part.get_content_maintype() == 'message'
+        if content_type in SIGNATURES or not (name or attached_email or part.get_content_maintype() == 'image'):
+            continue
+        content = b'' if attached_email else part.get_payload(decode=True) or b''
+        file = ContentFile(content, name=name or ('attached email.eml' if attached_email else f'picture.{part.get_content_subtype()}'))
+        content_id = (part['Content-ID'] or '').strip('<> ')
+        in_text = part.get_content_disposition() != 'attachment' or content_id and f'cid:{content_id}' in page
+        if part.get_content_maintype() == 'image' and in_text:
+            again = ticket and ticket.attachments.filter(name=file.name, size=file.size).exists()
+            if file.size < SMALL_PICTURE or again:
+                continue
+        reason = refusal(file)
+        if reason:
+            left_out.append(reason)
+        else:
+            files.append(file)
+    if files[MAX_FILES:]:
+        left_out.append(f'Only {MAX_FILES} files are added from one email. Left out: {names(files[MAX_FILES:])}.')
+    return files[:MAX_FILES], left_out
+
+
+def _with_remarks(text, left_out):
+    """What the person wrote, and under it what could not be added."""
+    return '\n\n'.join([text, *(f'[{reason}]' for reason in left_out)]).strip()
 
 
 def _without_quote(text):
@@ -126,14 +188,14 @@ def _domain_allowed(address):
     return not allowed or address.rsplit('@', 1)[-1].lower() in allowed
 
 
-def create_ticket_from_email(user, subject, body):
+def create_ticket_from_email(user, subject, body, files=()):
     """Shared by direct intake and by an Admin accepting a held email."""
     title = REPLY_PREFIX.sub('', subject).strip() or '(no subject)'
     category, subcategory, detail = guess_category(f"{title}\n{body}")
     return workflow.raise_ticket(Ticket(
         title=title[:150], problem_descp=body or title, created_by=user, source='Email',
         category=category, subcategory=subcategory, detail=detail,
-    ))
+    ), files)
 
 
 def accept(held):
@@ -143,7 +205,7 @@ def accept(held):
         # Without a password: "Forgot password" on the sign-in page lets them choose one.
         first, _, last = (held.sender_name.strip() or held.sender.split('@')[0]).partition(' ')
         user = User.objects.create_user(first[:30], last.strip()[:30], held.sender, None, role='Viewer')
-    held.ticket = create_ticket_from_email(user, held.subject, held.body)
+    held.ticket = create_ticket_from_email(user, held.subject, held.body, list(held.attachments.all()))
     held.status = 'Accepted'
     held.save()
     return held.ticket
@@ -174,17 +236,20 @@ def process_message(raw):
     found = TICKET_NUMBER.search(subject)
     if found and user:
         ticket = Ticket.objects.filter(number__iexact=found.group(0)).first()
-        if ticket and (user in (ticket.created_by, ticket.assigned_to) or user.role == 'Admin'):
-            words = _without_quote(body)
-            if words:
-                workflow.add_note(ticket, user, words, only_it=bool(FOR_IT.search(subject)))
+        if ticket and ticket.seen_by(user):
+            files, left_out = _files(message, ticket)
+            words = _with_remarks(_without_quote(body), left_out)
+            if words or files:
+                workflow.add_note(ticket, user, words, only_it=bool(FOR_IT.search(subject)), files=files)
             InboundEmail.objects.create(message_id=message_id[:255], sender=sender, sender_name=sender_name[:100],
                                         subject=subject[:255], body=body, status='Accepted', ticket=ticket,
                                         reason='Reply added to ticket')
             return 'note', ticket
 
+    files, left_out = _files(message)
+    body = _with_remarks(body, left_out)
     if user and _domain_allowed(sender):
-        ticket = create_ticket_from_email(user, subject, body)
+        ticket = create_ticket_from_email(user, subject, body, files)
         InboundEmail.objects.create(message_id=message_id[:255], sender=sender, sender_name=sender_name[:100],
                                     subject=subject[:255], body=body, status='Accepted', ticket=ticket)
         return 'ticket', ticket
@@ -197,6 +262,7 @@ def process_message(raw):
         reason = 'Sender has no account'
     held = InboundEmail.objects.create(message_id=message_id[:255], sender=sender, sender_name=sender_name[:100],
                                        subject=subject[:255], body=body, reason=reason)
+    Attachment.objects.keep(files, email=held)
     for admin in User.objects.admins():
         notify(admin, f"Email from {sender} is waiting for review", kind='Assigned')
     return 'held', held

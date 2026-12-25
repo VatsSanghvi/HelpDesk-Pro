@@ -783,8 +783,38 @@ a.t-title:hover { color: var(--ink); text-decoration: underline; text-decoration
 .is-only-it .feed-note { background: var(--room); border-color: var(--room-edge); }
 .feed-tag { font-size: var(--fs-sm); font-weight: 600; color: var(--ink-2); }
 
+/* Files on a ticket or a note: a picture shows itself, anything else is a line to download. */
+.files { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.625rem; margin-top: 0.75rem; }
+.file {
+  position: relative; display: flex; max-width: 100%;
+  border: 1px solid var(--rule-strong); border-radius: var(--r); background: var(--paper);
+}
+.file.is-refused { border-color: var(--p1); }
+.file-link { display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.4375rem 0.75rem; font-size: var(--fs-sm); color: var(--ink); text-decoration: none; }
+.file-link .i { color: var(--ink-3); }
+.file-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+a.file-link:hover .file-name { text-decoration: underline; text-decoration-color: var(--signal); }
+.file-size { color: var(--ink-3); white-space: nowrap; }
+.file-remove {
+  display: grid; place-items: center; flex: none; width: 2.25rem; min-height: 2.25rem; padding: 0;
+  border: 0; border-radius: var(--r); background: none; color: var(--ink-2); transition: background-color 150ms, color 150ms;
+}
+.file-remove:hover { background: var(--p1-wash); color: var(--p1); }
+.file.is-picture .file-link { display: grid; grid-template-columns: minmax(0, auto) 1fr; gap: 0 0.5rem; padding: 0 0 0.4375rem; }
+.file.is-picture .file-name { max-width: 14rem; padding-left: 0.75rem; }
+.file.is-picture .file-size { padding-right: 2.5rem; }
+.file.is-picture img {
+  grid-column: 1 / -1; height: 9rem; width: 100%; min-width: 9rem; max-width: 22rem; margin-bottom: 0.4375rem;
+  object-fit: contain; background: var(--ground);
+  border-bottom: 1px solid var(--rule); border-radius: calc(var(--r) - 1px) calc(var(--r) - 1px) 0 0;
+}
+.file.is-picture .file-remove { position: absolute; right: 0; bottom: 0; }
+
 .composer textarea { height: 5.5rem; }
 .composer-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.625rem 1rem; margin-top: 0.625rem; }
+/* What was chosen sits right under the words it goes with, above the row of controls. */
+.composer-foot .file-field { display: contents; }
+.composer-foot .files, .composer-foot .field-error { flex: 1 0 100%; order: -1; margin: 0; }
 .composer-foot .btn { margin-left: auto; }
 
 /* ── 16. Forms ──────────────────────────────────────────────────── */
@@ -815,6 +845,17 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 input:disabled, select:disabled, textarea:disabled { background: var(--ground); color: var(--ink-2); border-color: var(--rule-strong); cursor: not-allowed; }
 .field.has-error input, .field.has-error select, .field.has-error textarea { border-color: var(--p1); }
 input[type="checkbox"], input[type="radio"] { width: 1rem; height: 1rem; margin: 0; }
+
+/* The browser's own file control, with its button drawn as ours. */
+input[type="file"] { display: block; max-width: 100%; border-radius: var(--r); font-size: var(--fs-sm); color: var(--ink-3); }
+input[type="file"]::file-selector-button {
+  height: 2.5rem; margin: 0 0.75rem 0 0; padding: 0 1rem; border: 1px solid var(--field-edge); border-radius: var(--r);
+  background: var(--paper); color: var(--ink); font: 600 0.9375rem/1 var(--font); cursor: pointer;
+  transition: background-color 150ms, border-color 150ms;
+}
+input[type="file"]:hover::file-selector-button { background: var(--green-wash); border-color: var(--ink); }
+/* The list below it says what was chosen, so "No file chosen" is left out. */
+.file-field.is-live input[type="file"] { width: 8.25rem; color: transparent; }
 
 .check, .field label.check { display: inline-flex; align-items: center; gap: 0.5rem; }
 .form-foot { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 0.625rem; padding-top: 0.25rem; }

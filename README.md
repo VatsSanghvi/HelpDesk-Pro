@@ -16,10 +16,11 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 - **Role-Based Access Control** — Admin, Manager, Viewer, each with a different queryset and different permissions
 - **Ticket Lifecycle Management** — 7 stages: Pending → Assigned → Scoping → In Progress → Completed (plus Cancelled, Rejected)
 - **Work Notes & Audit Trail** — every status change and field update logged with actor and timestamp
+- **Files on tickets** — choose a file, paste a screenshot with Ctrl+V, or send it by email. Pictures show on the page; PDF, Office and text files download. Only people who may see the ticket can open its files, and programs are refused
 - **Notes only IT can see** — tick one box and a note stays inside the IT team: the person who raised the ticket does not get it on the page, by email or through the API. The reason for a transfer is always kept this way
 - **Automated SLA Tracking** — response and resolution deadlines per priority (P1 to P4) from configurable SLA policies per customer, product, service or contact; breach flagged automatically
 - **Email for every change** — the person who raised a ticket hears about each step until it is closed: status, priority, assignment, transfer and every note. What changed stands first, highlighted, with the old value beside it, so nobody has to open the ticket to find out
-- **Tickets by email** — an email to the support mailbox becomes a ticket; a reply with the ticket number in its subject is added to that ticket; unknown senders wait for an Admin to accept or dismiss
+- **Tickets by email** — an email to the support mailbox becomes a ticket, with its files; a reply with the ticket number in its subject is added to that ticket; unknown senders wait for an Admin to accept or dismiss
 - **Transfer** — the owner of a ticket (or an Admin) hands it to another Manager with an optional reason; the handover is recorded and emailed
 - **Three category levels** — Category, Subcategory and an optional Detail, with counts at every level on the dashboard
 - **Turnaround time (TAT)** — working time from assignment to completion, per ticket, and the typical time per person
@@ -171,6 +172,9 @@ Set `SUPPORT_ALLOWED_DOMAINS` to your company domain to accept tickets only from
 python manage.py test
 ```
 
+### 10. Back up
+Two things hold everything a company puts in: the database (`db.sqlite3`) and the folder with the files people add to tickets (`media/`, or `MEDIA_ROOT` in `.env`). Copy both at the same time.
+
 ---
 
 ## 📡 API Endpoints
@@ -178,7 +182,7 @@ python manage.py test
 | Method | Endpoint | Description |
 |---|---|---|
 | GET / POST | `/api/v1/tickets/` | List (role-filtered), or create (Viewer only) |
-| GET | `/api/v1/tickets/<id>/` | Detail with activity log (status changes go through the web workflow) |
+| GET | `/api/v1/tickets/<id>/` | Detail with activity log and files (status changes go through the web workflow) |
 | GET | `/api/v1/tickets/export/csv/` | Export filtered tickets as CSV |
 | GET | `/api/v1/tickets/export/excel/` | Export filtered tickets as Excel |
 | GET | `/api/v1/analytics/dashboard/` | KPI cards + chart data in one call |
@@ -212,6 +216,7 @@ python manage.py test
 │   ├── querysets.py          # The one definition of open, on time and late
 │   ├── api_views.py          # REST API and analytics
 │   ├── powerbi_views.py      # The feed the Power BI report reads
+│   ├── attachments.py        # Which files are accepted, and what they are
 │   ├── exports.py            # CSV and Excel
 │   └── inbound.py            # Emails to the support mailbox become tickets
 ├── templates/                # Django templates: top band, dashboard, ticket pages, forms, emails/
@@ -254,6 +259,7 @@ The tickets are made up, but the problems the report uncovered in the app were r
 - **Roles are checked twice,** in the pages and in the API. People only reach the tickets that concern them
 - **Leaving means leaving.** Switching off someone's access signs them out at once
 - **Only the site's own scripts run** (Content-Security-Policy), and nothing loads from outside
+- **Files are checked and kept out of reach.** The first bytes of a file must match its ending. On the disk it has a random name, nothing serves that folder, and opening a file asks each time whether you may see its ticket. Files are not scanned for viruses
 - **Safe exports.** Text that a spreadsheet would run as a formula is exported as plain text
 - **Emails that claim to be from an employee** only count when the mail provider confirms the sender. Anything else waits for an Admin
 - **Keys live in `.env`,** which is never committed. A live site refuses to start with the example keys

@@ -7,6 +7,8 @@ WHAT CHANGED
 {% for line in changed %}{{ line.label }}: {{ line.value }}{% if line.old %} (was {{ line.old }}){% endif %}
 {% endfor %}{% endif %}{% if note %}
 {{ note }}
+{% endif %}{% if files %}
+Files: {{ files }}
 {% endif %}
 {{ ticket.number }}
 {% for label, value in facts %}{{ label }}: {{ value }}

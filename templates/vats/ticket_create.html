@@ -18,7 +18,7 @@
   <section class="panel" aria-labelledby="ticket-form-title">
     <div class="panel-head"><h2 id="ticket-form-title">About the problem</h2></div>
     <div class="panel-body">
-      <form method="POST" class="form" data-subcategory-url="{% url 'ajax_load_subcategories' %}" data-detail-url="{% url 'ajax_load_details' %}">
+      <form method="POST" enctype="multipart/form-data" class="form" data-subcategory-url="{% url 'ajax_load_subcategories' %}" data-detail-url="{% url 'ajax_load_details' %}">
         {% csrf_token %}
 
         {% if form.non_field_errors %}
@@ -71,6 +71,12 @@
           {{ form.problem_descp }}
           {% if form.problem_descp.errors %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}{{ form.problem_descp.errors.0 }}</p>
           {% else %}<p class="field-help">Describe the issue in detail: what happened, when, and the steps to reproduce it.</p>{% endif %}
+        </div>
+
+        <div class="field{% if form.files.errors %} has-error{% endif %}">
+          <label for="id_files">Files</label>
+          {% include 'partials/file_field.html' with field=form.files %}
+          <p class="field-help">Optional. To add a screenshot, copy it and press Ctrl+V. {{ form.files.help_text }}</p>
         </div>
 
         <div class="form-foot">

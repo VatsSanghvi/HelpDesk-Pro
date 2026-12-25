@@ -18,6 +18,8 @@ urlpatterns = [
     path('ticket_rate/<int:id>', views.ticket_rate, name='ticket_rate'),
     path('ticket_bulk_action/', views.ticket_bulk_action, name='ticket_bulk_action'),
     path('my_tickets/', views.my_tickets, name='my_tickets'),
+    path('attachment/<int:id>/', views.attachment_open, name='attachment_open'),
+    path('attachment/<int:id>/remove/', views.attachment_remove, name='attachment_remove'),
     path('notification/<int:id>/', views.notification_open, name='notification_open'),
     path('notifications/read_all/', views.notifications_mark_all_read, name='notifications_mark_all_read'),
 

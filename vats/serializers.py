@@ -4,7 +4,7 @@ DRF serializers — correct app references (vats.models, registration.models).
 """
 from rest_framework import serializers
 from .forms import level_errors
-from .models import Category, Subcategory, Ticket, Worknote
+from .models import Attachment, Category, Subcategory, Ticket, Worknote
 from registration.models import User
 
 
@@ -67,6 +67,16 @@ class WorknoteSerializer(serializers.ModelSerializer):
         read_only_fields = ['commented_by', 'created_at']
 
 
+class AttachmentSerializer(serializers.ModelSerializer):
+    """A file on a ticket. `url` gives the file itself, to whoever may see the ticket."""
+    uploaded_by = UserMinimalSerializer(read_only=True)
+    url         = serializers.HyperlinkedIdentityField(view_name='attachment_open', lookup_field='id')
+
+    class Meta:
+        model  = Attachment
+        fields = ['id', 'name', 'size', 'url', 'worknote', 'uploaded_by', 'created_at']
+
+
 class TicketListSerializer(serializers.ModelSerializer):
     """Compact — used for the ticket table (no worknotes loaded)."""
     created_by   = UserMinimalSerializer(read_only=True)
@@ -123,6 +133,7 @@ class TicketDetailSerializer(serializers.ModelSerializer):
     first_response_time_hours = serializers.FloatField(read_only=True)
     age_hours        = serializers.FloatField(read_only=True)
     worknotes        = WorknoteSerializer(source='Worknotes', many=True, read_only=True)
+    attachments      = AttachmentSerializer(many=True, read_only=True)
 
     class Meta:
         model  = Ticket
@@ -136,6 +147,6 @@ class TicketDetailSerializer(serializers.ModelSerializer):
             'due_by', 'resolved_at', 'first_response_at',
             'is_sla_breached', 'resolution_time_hours', 'first_response_time_hours', 'age_hours',
             'csat_rating', 'csat_feedback',
-            'worknotes',
+            'worknotes', 'attachments',
         ]
         read_only_fields = fields

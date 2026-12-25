@@ -68,6 +68,11 @@ def email_address(address):
 
 
 @register.filter
+def can_remove(file, user):
+    return file.removable_by(user)
+
+
+@register.filter
 def priority_rank(priority):
     return PRIORITY_RANK.get(priority, "")
 

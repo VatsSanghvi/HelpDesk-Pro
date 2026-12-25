@@ -13,10 +13,12 @@ from typing import NamedTuple, Optional
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.text import Truncator
 
 from registration.models import User
+from .attachments import names
 from .mailer import ONLY_IT, send, ticket_mail
-from .models import Worknote, notify
+from .models import Attachment, Worknote, notify
 from .sla import start_sla
 
 
@@ -51,10 +53,11 @@ IN_WORDS = {
 }
 
 
-def _save_and_tell(ticket, actor, news, changes=(), note='', only_it=False):
+def _save_and_tell(ticket, actor, news, changes=(), note='', files=(), only_it=False):
     """
     Save the step and its history together, then tell each person in `news`
-    except the one who did it. With `only_it`, nobody outside IT gets the note.
+    except the one who did it. With `only_it`, nobody outside IT gets the note
+    or its files. Files are written last, so a step that fails leaves none behind.
     """
     with transaction.atomic():
         ticket.save()
@@ -63,18 +66,22 @@ def _save_and_tell(ticket, actor, news, changes=(), note='', only_it=False):
                      field_name=change.field, old_value=change.old or 'None', new_value=change.new)
             for change in changes
         ])
-        if note:
-            Worknote.objects.create(ticket=ticket, type='Comment', commented_by=actor, comment=note, only_it=only_it)
         for item in news:
             notify(item.person, item.bell, kind=item.kind, ticket=ticket, actor=actor)
-    send([
-        ticket_mail(ticket, item.person, item.subject, item.heading, item.message, changes,
-                    note if item.person.is_it or not only_it else '')
-        for item in news if item.person and item.person != actor and item.person.is_active
-    ])
+        if note or files:
+            worknote = Worknote.objects.create(
+                ticket=ticket, type='Comment', commented_by=actor, comment=note, only_it=only_it)
+            Attachment.objects.keep(files, ticket=ticket, worknote=worknote, uploaded_by=actor)
+    mails = []
+    for item in news:
+        if item.person and item.person != actor and item.person.is_active:
+            may_read = item.person.is_it or not only_it
+            mails.append(ticket_mail(ticket, item.person, item.subject, item.heading, item.message, changes,
+                                     note=note if may_read else '', files=files if may_read else ()))
+    send(mails)
 
 
-def raise_ticket(ticket):
+def raise_ticket(ticket, files=()):
     """A new ticket: every Admin hears that it is waiting, and the person who raised it gets its number."""
     requester = ticket.created_by
     ticket.status = 'Pending'
@@ -85,6 +92,7 @@ def raise_ticket(ticket):
         for admin in User.objects.admins():
             notify(admin, f'{requester.get_full_name()} {how} {ticket.number} — awaiting triage',
                    kind='Assigned', ticket=ticket, actor=requester)
+        Attachment.objects.keep(files, ticket=ticket, uploaded_by=requester, email=None)
     send([ticket_mail(
         ticket, requester, 'Received', 'We received your ticket',
         'An admin will review it and assign it. You will get an email each time something changes.')])
@@ -193,23 +201,40 @@ def update(ticket, person, priority, owner, reason=''):
         _save_and_tell(ticket, person, news, changes, f'Transfer reason: {reason}' if reason else '', only_it=True)
 
 
-def add_note(ticket, person, text, only_it=False):
+def add_note(ticket, person, text, only_it=False, files=()):
     """
-    A note from anyone on the ticket. The other side of the conversation hears
-    about it. A note marked `only_it` goes to the Manager on the ticket and to the
-    Admins who wrote one before; nobody outside IT can write or read one.
+    A note from anyone on the ticket: words, files or both. The other side of
+    the conversation hears about it. A note marked `only_it` goes to the Manager on
+    the ticket and to the Admins who wrote one before; nobody outside IT can write
+    or read one.
     """
     who = person.get_full_name()
-    bell = f'{who} commented on {ticket.number}: {text[:60]}{"…" if len(text) > 60 else ""}'
+    if text:
+        what, did = 'Note', 'wrote on'
+        bell = f'{who} commented on {ticket.number}: {Truncator(text).chars(61)}'
+    else:
+        what = 'A file' if len(files) == 1 else f'{len(files)} files'
+        did = f'added {what.lower()} to'
+        bell = f'{who} {did} {ticket.number}: {Truncator(names(files)).chars(90)}'
     if only_it and person.is_it:
         admins = User.objects.admins().filter(worknote__ticket=ticket, worknote__only_it=True)
         _save_and_tell(ticket, person, [
-            News(member, bell, f'{ONLY_IT}, from {who}', f'{who} wrote a note for IT',
+            News(member, bell, f'{ONLY_IT}, from {who}', f'{who} {did} this ticket, for IT only',
                  f'{ticket.created_by.get_full_name()} cannot see it.', kind='Comment')
             for member in dict.fromkeys([ticket.assigned_to, *admins])
-        ], note=text, only_it=True)
+        ], note=text, files=files, only_it=True)
         return
     _save_and_tell(ticket, person, [
-        News(ticket.created_by, bell, f'Note from {who}', f'{who} wrote on your ticket', '', kind='Comment'),
-        News(ticket.assigned_to, bell, f'Note from {who}', f'{who} wrote on this ticket', '', kind='Comment'),
-    ], note=text)
+        News(ticket.created_by, bell, f'{what} from {who}', f'{who} {did} your ticket', '', kind='Comment'),
+        News(ticket.assigned_to, bell, f'{what} from {who}', f'{who} {did} this ticket', '', kind='Comment'),
+    ], note=text, files=files)
+
+
+def remove_file(attachment, person):
+    """Takes a file off its ticket for good. The history keeps its name, where people could see the file."""
+    with transaction.atomic():
+        Worknote.objects.create(
+            ticket=attachment.ticket, type='Field', commented_by=person, comment='', field_name='File',
+            old_value=attachment.name, new_value='Removed',
+            only_it=bool(attachment.worknote and attachment.worknote.only_it))
+        attachment.delete()

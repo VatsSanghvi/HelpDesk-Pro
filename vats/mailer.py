@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.text import Truncator
 
+from .attachments import names
 from .models import Ticket
 
 log = logging.getLogger(__name__)
@@ -67,19 +68,23 @@ def _readable(field, value):
     return dict(Ticket.priority_choice).get(value, value) if field == 'Priority' else value
 
 
-def ticket_mail(ticket, person, subject, heading, message, changes=(), note=''):
+def ticket_mail(ticket, person, subject, heading, message, changes=(), note='', files=()):
     """
-    One email to one person about `ticket`. `changes` (field, old, new) and
-    `note` are what the step did: they stand first, in a highlighted panel.
+    One email to one person about `ticket`. `changes` (field, old, new), `note`
+    and `files` are what the step did: they stand first, in a highlighted panel.
+    Files are named, never sent along: whoever opens one signs in first.
     """
     changed = [{'label': c.field, 'value': _readable(c.field, c.new), 'old': _readable(c.field, c.old)} for c in changes]
     named = {c.field for c in changes}
-    news = bool(changes or note)
+    facts = [fact for fact in _facts(ticket, person) if fact[0] not in named]
+    # Whoever wrote the description only needs it back once, to check that it and its files arrived.
+    description = '' if (changes or note or files) and person == ticket.created_by else ticket.problem_descp
+    sent_along = names(ticket.attachments.filter(worknote=None)) if description else ''
+    if sent_along:
+        facts.append(('Files', sent_along))
     context = {
-        'ticket': ticket, 'heading': heading, 'message': message, 'changed': changed, 'note': note,
-        'facts': [fact for fact in _facts(ticket, person) if fact[0] not in named],
-        # Whoever wrote the description only needs it back once, to check it arrived.
-        'description': '' if news and person == ticket.created_by else ticket.problem_descp,
+        'ticket': ticket, 'heading': heading, 'message': message,
+        'changed': changed, 'note': note, 'files': names(files), 'facts': facts, 'description': description,
         'link': f"{settings.SITE_URL}{reverse('ticket_detail', args=[ticket.pk])}" if settings.SITE_URL else '',
         'link_text': 'Rate how it went' if ticket.status == 'Completed' and person == ticket.created_by else 'Open the ticket',
         'answer': _who_reads_an_answer(ticket, person, subject),

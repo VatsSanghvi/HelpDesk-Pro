@@ -31,7 +31,7 @@ from rest_framework.views import APIView
 from registration.models import User
 from .exports import HEADERS, csv_text, ticket_row, workbook
 from .filters import TicketFilter
-from .models import Category, Subcategory, Ticket, Worknote
+from .models import Attachment, Category, Subcategory, Ticket, Worknote
 from .querysets import CLOSED_STATUSES, OPEN_STATUSES
 from .workflow import raise_ticket
 from .serializers import (
@@ -87,7 +87,8 @@ class TicketViewSet(viewsets.ModelViewSet):
         tickets = Ticket.objects.visible_to(self.request.user).with_names()
         if self.action == 'retrieve':
             history = Worknote.objects.visible_to(self.request.user).select_related('commented_by')
-            tickets = tickets.prefetch_related(Prefetch('Worknotes', history))
+            files = Attachment.objects.visible_to(self.request.user).select_related('uploaded_by')
+            tickets = tickets.prefetch_related(Prefetch('Worknotes', history), Prefetch('attachments', files))
         return tickets
 
     def get_serializer_class(self):

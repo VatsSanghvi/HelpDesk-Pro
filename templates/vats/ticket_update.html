@@ -51,6 +51,7 @@
       <div class="panel-body panel-body-top">
         <h2>What the ticket says</h2>
         <p class="prose" style="font-size: var(--fs-sm);">{{ form.instance.problem_descp }}</p>
+        {% include 'partials/files.html' with files=form.instance.attachments.all %}
         <p style="margin-top: 0.625rem;">Raised by {{ form.instance.created_by|display_name }}{% if form.instance.source == "Email" %} by email{% endif %}, {{ form.instance.created_at|ago }}.{% if form.instance.source == "Email" %} Check the category: it was read from the email's wording.{% endif %}</p>
       </div>
     </section>
