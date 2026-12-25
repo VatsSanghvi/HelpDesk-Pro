@@ -18,6 +18,7 @@ import hmac
 
 from django.conf import settings
 from django.http import JsonResponse
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
@@ -41,11 +42,12 @@ def _divided(seconds, by, digits):
     return None if seconds is None else round(seconds / by, digits)
 
 
-def ticket_facts(t, as_of):
+def ticket_facts(t, as_of, address):
     """One ticket as the report reads it. Load the tickets with .with_names() first."""
     return {
         'ticket_number':        t.number,
         'title':                t.title,
+        'url':                  f'{address}{t.pk}',
         'category':             _name(t.category),
         'subcategory':          _name(t.subcategory),
         'detail':               _name(t.detail),
@@ -69,6 +71,8 @@ def ticket_facts(t, as_of):
         # Durations, counted the way deadlines are (working hours by default)
         'first_reply_minutes':  _divided(t.first_reply_seconds, 60, 0),
         'fix_hours':            _divided(t.fix_seconds, 3600, 2),
+        'hours_left':           _divided(t.seconds_left, 3600, 2),     # open tickets, negative when late
+        'late_by_hours':        _divided(t.late_by_seconds, 3600, 2),  # tickets finished late
 
         # Elapsed clock time
         'resolution_time_hours':     t.resolution_time_hours,
@@ -107,4 +111,5 @@ def powerbi_tickets_feed(request):
         return JsonResponse({'error': 'Invalid or missing API key'}, status=403)
 
     as_of = _local(timezone.now())
-    return JsonResponse([ticket_facts(t, as_of) for t in Ticket.objects.with_names().order_by('pk')], safe=False)
+    address = request.build_absolute_uri(reverse('ticket_detail', args=[0])).removesuffix('0')
+    return JsonResponse([ticket_facts(t, as_of, address) for t in Ticket.objects.with_names().order_by('pk')], safe=False)

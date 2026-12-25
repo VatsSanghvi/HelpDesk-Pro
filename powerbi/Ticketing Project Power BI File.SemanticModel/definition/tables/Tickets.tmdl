@@ -1,345 +1,1600 @@
+/// One row per ticket, from the HelpDesk Pro website.
 table Tickets
 	lineageTag: d3b9fb74-ce70-49ed-860d-a0834ca90459
 
-	measure 'Total Tickets' = COUNTROWS(Tickets)
-		formatString: 0
-		lineageTag: c30ac746-22ce-4616-aaac-4e765468cbf9
+	/// The share of tickets that should be finished by their deadline. Change it here and every page follows.
+	measure 'On-time target' = 0.9
+		formatString: 0%
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 0ce51cfd-ecf0-5333-bfeb-eea4ab07ac7a
 
-	measure 'Open Tickets' =
-			
-			CALCULATE(
-			    COUNTROWS(Tickets),
-			    Tickets[is_open] = TRUE
-			)
-		formatString: 0
-		lineageTag: 3e26d04e-6d04-4682-a3ff-3b10ac02c65a
-
-	measure 'Resolved Tickets' =
-			
-			CALCULATE(
-			    COUNTROWS(Tickets),
-			    Tickets[is_open] = FALSE
-			)
-		formatString: 0
-		lineageTag: 1c3d9db8-89f6-4cb5-a585-944c71b4b0c2
-
-	measure 'SLA Compliance %' =
-			
-			DIVIDE(
-			    CALCULATE(COUNTROWS(Tickets), Tickets[is_sla_breached] = FALSE),
-			    COUNTROWS(Tickets),
-			    0
-			)
-		formatString: 0.0%
-		lineageTag: 3f289433-5667-41e8-ad8f-f36f73dc4d93
-
-	measure 'SLA Breaches' =
-			
-			CALCULATE(
-			    COUNTROWS(Tickets),
-			    Tickets[is_sla_breached] = TRUE
-			)
-		formatString: 0
-		lineageTag: db1ee058-e929-4880-9660-4aa74154d267
-
-	measure 'Avg Resolution Time (Hrs)' =
-			
-			AVERAGE(Tickets[resolution_time_hours])
-		formatString: 0.0" hrs"
-		lineageTag: 0de0d534-aeee-4bb8-9056-2bff19b99734
-
-	measure 'Tickets This Week' =
-			
-			CALCULATE(
-			    COUNTROWS(Tickets),
-			    Tickets[created_at] >= TODAY() - 7
-			)
-		formatString: 0
-		lineageTag: 4f877cb9-e0a3-4601-b837-6f59249205e4
-
-	measure 'WoW Change %' =
-			
-			VAR ThisWeek = CALCULATE(COUNTROWS(Tickets), Tickets[created_at] >= TODAY() - 7)
-			VAR LastWeek = CALCULATE(COUNTROWS(Tickets), Tickets[created_at] >= TODAY() - 14 && Tickets[created_at] < TODAY() - 7)
+	/// Tickets completed in the period.
+	measure Finished =
+			VAR Oldest = [Days in period]
 			RETURN
-			    DIVIDE(ThisWeek - LastWeek, LastWeek, 0)
-		formatString: +0.0%;-0.0%;0.0%
-		lineageTag: 86521c4c-e962-42e1-9f33-ed39926b86e3
+			    CALCULATE(
+			        COUNTROWS(Tickets),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 2d3dd713-411f-5b45-ac8d-ec93732d330d
 
-	measure 'High Priority Open' =
-			
-			CALCULATE(
-			    COUNTROWS(Tickets),
-			    Tickets[priority] IN {"P1", "P2"},
-			    Tickets[is_open] = TRUE
-			)
+	/// Completed by their deadline.
+	measure 'Finished on time' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        COUNTROWS(Tickets),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Result] = "On time"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 9f0eb419-cde9-52fa-90e3-99402aec0513
+
+	/// Completed after their deadline.
+	measure 'Finished late' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        COUNTROWS(Tickets),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Result] = "Late"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 16a9be59-163a-5ba5-9ca4-6221e49382eb
+
+	/// Of the tickets completed in the period, the share that met their deadline. Work finished late counts as late.
+	measure 'On time %' = DIVIDE([Finished on time] + 0, [Finished on time] + [Finished late])
+		formatString: 0.0%
+		displayFolder: 1 Results in the chosen period
+		lineageTag: dbb6e674-4b87-5f77-b130-929bafc4e58e
+
+	measure 'Late %' = DIVIDE([Finished late] + 0, [Finished on time] + [Finished late])
+		formatString: 0.0%
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 787ddff5-65af-53f7-a470-62449299c697
+
+	/// The middle value: half of the late tickets were later than this.
+	measure 'Typical hours late' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        MEDIAN(Tickets[Hours late]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Result] = "Late"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: 0.0 "h"
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 12feb8d8-a0f3-5bdc-9f8d-8b82abc7a586
+
+	/// Working hours from first reply to finished. The middle value, so one very long ticket does not distort it.
+	measure 'Time to fix' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        MEDIAN(Tickets[Fix hours]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: 0.0 "h"
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 03e6a9eb-ce33-5fef-ba6d-5393078d544b
+
+	/// Working minutes until somebody answered, for tickets raised in the period. The middle value.
+	measure 'First reply' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        MEDIAN(Tickets[First reply minutes]),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0 "min"
+		displayFolder: 1 Results in the chosen period
+		lineageTag: bd0524cf-d784-56c1-a2a5-9223aeb06fdf
+
+	/// Of the tickets raised in the period and answered, the share answered in time.
+	measure 'Replies on time %' =
+			VAR InTime = [Replies in time]
+			RETURN DIVIDE(InTime + 0, InTime + [Replies late])
+		formatString: 0.0%
+		displayFolder: 1 Results in the chosen period
+		lineageTag: f9968499-3254-5778-aa1f-bd10baaf3587
+
+	measure 'Replies in time' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        COUNTROWS(Tickets),
+			        KEEPFILTERS(Tickets[Reply] = "On time"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0
+		isHidden
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 3731362c-5dc5-5762-b133-3cf970c78f68
+
+	measure 'Replies late' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        COUNTROWS(Tickets),
+			        KEEPFILTERS(Tickets[Reply] = "Late"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0
+		isHidden
+		displayFolder: 1 Results in the chosen period
+		lineageTag: b1e26074-75f6-50bf-9a2c-e394fe4f1fc9
+
+	/// Tickets opened in the period.
+	measure Raised =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        COUNTROWS(Tickets),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 4ffdd163-10e9-54ce-a230-1971ea5d7a2d
+
+	/// Tickets completed, cancelled or rejected in the period.
+	measure Closed =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        COUNTROWS(Tickets),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: da5c7cc7-40f0-5fc0-b0cc-8965efc8bc81
+
+	measure 'Raised by email %' = DIVIDE(CALCULATE([Raised], KEEPFILTERS(Tickets[Source] = "Email")) + 0, [Raised])
+		formatString: 0%
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 9f163809-6eb1-51aa-940c-b3944afdc947
+
+	/// Tickets raised for each working day (Monday to Friday) of the period.
+	measure 'Raised a day' =
+			VAR Oldest = [Days in period]
+			VAR WorkingDays =
+			    CALCULATE(
+			        DISTINCTCOUNT('Calendar'[Date]),
+			        KEEPFILTERS('Calendar'[Working day] = TRUE()),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+			RETURN DIVIDE([Raised], WorkingDays)
+		formatString: 0.0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 193a6f80-0f43-5087-94e3-cfcb5c9daa86
+
+	/// Average of the ratings people gave to finished tickets, out of 5.
+	measure Rating =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        AVERAGE(Tickets[Rating]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: 0.0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: e51e1caf-68ea-5d35-800e-bfb76f275d38
+
+	measure 'Ratings given' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        COUNT(Tickets[Rating]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: #,0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 3f8ecbfd-0c17-5988-8467-4f723eb8379b
+
+	/// The share of finished tickets that somebody rated.
+	measure 'Rated %' = DIVIDE([Ratings given] + 0, [Finished])
+		formatString: 0%
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 2fc407e7-8615-5156-97c2-b74e2b541217
+
+	/// The share of ratings that were 4 or 5.
+	measure 'Happy %' = DIVIDE(CALCULATE([Ratings given], KEEPFILTERS(Tickets[Rating] >= 4)) + 0, [Ratings given])
+		formatString: 0%
+		displayFolder: 1 Results in the chosen period
+		lineageTag: f8ae6dca-6cb5-5435-be25-a9f783365d3b
+
+	/// Ratings of 1 or 2.
+	measure 'Unhappy ratings' = CALCULATE([Ratings given], KEEPFILTERS(Tickets[Rating] <= 2)) + 0
+		formatString: #,0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 35a5df40-6429-5340-9f1a-9693dd7a2366
+
+	measure Comments = CALCULATE([Ratings given], KEEPFILTERS(Tickets[Comment] <> ""))
+		formatString: #,0
+		displayFolder: 1 Results in the chosen period
+		lineageTag: 817afaea-7e7b-5578-bd4a-bb2e425ed5f8
+
+	/// Tickets nobody has closed yet, whatever period is chosen.
+	measure 'Open now' = CALCULATE(COUNTROWS(Tickets), KEEPFILTERS(Tickets[Open] = "Open")) + 0
+		formatString: #,0
+		displayFolder: 2 Right now
+		lineageTag: 7b0e20d9-8ea7-5042-8d70-e7b1d3b634e5
+
+	/// Open and past the deadline.
+	measure 'Late now' = CALCULATE([Open now], KEEPFILTERS(Tickets[Due] = "Late"))
+		formatString: #,0
+		displayFolder: 2 Right now
+		lineageTag: 2ce3d411-3670-5c74-9f0c-ab333bb750c4
+
+	measure 'Due today' = CALCULATE([Open now], KEEPFILTERS(Tickets[Due] = "Due today"))
+		formatString: #,0
+		displayFolder: 2 Right now
+		lineageTag: e0a8b8c7-8187-5888-b11e-8bd6ab4f94f5
+
+	measure 'Due later' = CALCULATE([Open now], KEEPFILTERS(Tickets[Due] IN {"Next 3 days", "Later"}))
+		formatString: #,0
+		displayFolder: 2 Right now
+		lineageTag: bbaeedee-f386-5fb5-a96b-f7ead574a775
+
+	/// New tickets waiting for an Admin to assign them.
+	measure 'Not looked at yet' = CALCULATE([Open now], KEEPFILTERS(Tickets[Due] = "Not looked at yet"))
+		formatString: #,0
+		displayFolder: 2 Right now
+		lineageTag: a7765df7-ad52-52d8-aab0-54b939147a28
+
+	/// Assigned, but nobody has started on them.
+	measure 'Waiting for a first reply' = CALCULATE([Open now], KEEPFILTERS(Tickets[Status] = "Assigned"))
+		formatString: #,0
+		displayFolder: 2 Right now
+		lineageTag: 29d8b0f2-1eb3-5ce4-aed2-adbafac5a489
+
+	measure 'Open, not late' = [Open now] - [Late now]
+		formatString: #,0
+		displayFolder: 2 Right now
+		lineageTag: 20621be3-2f84-5c95-b342-ba2c98a05f8d
+
+	/// People who finished tickets in the period.
+	measure 'IT staff' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        DISTINCTCOUNT(Tickets[Assigned to]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS(Tickets[Assigned to] <> "Unassigned"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
 		formatString: 0
-		lineageTag: 37ab4fca-2892-4b89-acdd-4967fc3bf7ef
+		displayFolder: 2 Right now
+		lineageTag: 5499d6e5-1593-5658-98a4-a4e11daedec5
 
-	measure 'Unassigned Tickets' =
-			
-			CALCULATE(
-			    COUNTROWS(Tickets),
-			    Tickets[assigned_to] = "Unassigned"
-			)
+	/// When the website produced this data.
+	measure 'As of' = COALESCE(CALCULATE(MAX(Tickets[As of]), REMOVEFILTERS()), NOW())
+		formatString: d mmm yyyy, hh:nn
+		isHidden
+		displayFolder: 2 Right now
+		lineageTag: 57249f16-d646-5ba9-ae18-cca01cc7e06d
+
+	measure 'On time % before' =
+			VAR Met = 
+			    VAR Oldest = [Days in two periods]
+			    VAR Newest = [Days in period]
+			    RETURN
+			        IF([Has earlier period], CALCULATE(
+			            COUNTROWS(Tickets),
+			            USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			            KEEPFILTERS(Tickets[Result] = "On time"),
+			            KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
+			        ))
+			VAR Missed = 
+			    VAR Oldest = [Days in two periods]
+			    VAR Newest = [Days in period]
+			    RETURN
+			        IF([Has earlier period], CALCULATE(
+			            COUNTROWS(Tickets),
+			            USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			            KEEPFILTERS(Tickets[Result] = "Late"),
+			            KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
+			        ))
+			RETURN DIVIDE(Met + 0, Met + Missed)
+		formatString: 0.0%
+		displayFolder: 3 The period before
+		lineageTag: a6481519-1224-5053-8bb4-79f21073c546
+
+	measure 'Finished before' =
+			VAR Oldest = [Days in two periods]
+			VAR Newest = [Days in period]
+			RETURN
+			    IF([Has earlier period], CALCULATE(
+			        COUNTROWS(Tickets),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
+			    ))
+		formatString: #,0
+		displayFolder: 3 The period before
+		lineageTag: 19e760bd-10b8-5968-a762-6bb162c70afb
+
+	measure 'Finished late before' =
+			VAR Oldest = [Days in two periods]
+			VAR Newest = [Days in period]
+			RETURN
+			    IF([Has earlier period], CALCULATE(
+			        COUNTROWS(Tickets),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Result] = "Late"),
+			        KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
+			    ))
+		formatString: #,0
+		displayFolder: 3 The period before
+		lineageTag: 8c2c739e-7919-5bd2-b2fe-c90535b1e681
+
+	measure 'Time to fix before' =
+			VAR Oldest = [Days in two periods]
+			VAR Newest = [Days in period]
+			RETURN
+			    IF([Has earlier period], CALCULATE(
+			        MEDIAN(Tickets[Fix hours]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
+			    ))
+		formatString: 0.0 "h"
+		displayFolder: 3 The period before
+		lineageTag: a0615fa4-8ff0-55d8-8080-ed9f92448098
+
+	measure 'First reply before' =
+			VAR Oldest = [Days in two periods]
+			VAR Newest = [Days in period]
+			RETURN
+			    IF([Has earlier period], CALCULATE(
+			        MEDIAN(Tickets[First reply minutes]),
+			        KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
+			    ))
+		formatString: #,0 "min"
+		displayFolder: 3 The period before
+		lineageTag: 94ac0666-1e8e-5ea2-82e1-7835e16818d0
+
+	measure 'Raised before' =
+			VAR Oldest = [Days in two periods]
+			VAR Newest = [Days in period]
+			RETURN
+			    IF([Has earlier period], CALCULATE(
+			        COUNTROWS(Tickets),
+			        KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
+			    ))
+		formatString: #,0
+		displayFolder: 3 The period before
+		lineageTag: a11390c5-a696-5114-82ed-6713f8818ce6
+
+	measure 'Rating before' =
+			VAR Oldest = [Days in two periods]
+			VAR Newest = [Days in period]
+			RETURN
+			    IF([Has earlier period], CALCULATE(
+			        AVERAGE(Tickets[Rating]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
+			    ))
+		formatString: 0.0
+		displayFolder: 3 The period before
+		lineageTag: 2d12204f-3e7e-58fb-8eeb-2db080fa10ac
+
+	/// Tickets raised, against the period of the same length before.
+	measure 'Raised change' = DIVIDE([Raised] - [Raised before], [Raised before])
+		formatString: +0%;-0%;0%
+		displayFolder: 3 The period before
+		lineageTag: 65433525-a147-5445-8f67-521bad93cf04
+
+	/// The last 12 months, whatever period is chosen.
+	measure 'On time by month' =
+			VAR Met = CALCULATE(COUNTROWS(Tickets), USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]), KEEPFILTERS(Tickets[Result] = "On time"), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
+			VAR Missed = CALCULATE(COUNTROWS(Tickets), USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]), KEEPFILTERS(Tickets[Result] = "Late"), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
+			RETURN DIVIDE(Met + 0, Met + Missed)
+		formatString: 0.0%
+		displayFolder: 4 By month
+		lineageTag: b488fa18-7ea4-528f-841b-b0aecb11d2e3
+
+	/// The months below the target, drawn over the line in the signal colour.
+	measure 'Under target' =
+			VAR Achieved = [On time by month]
+			RETURN IF(NOT ISBLANK(Achieved) && Achieved < [On-time target], Achieved)
+		formatString: 0.0%
+		displayFolder: 4 By month
+		lineageTag: f5656c38-6d04-5a1d-94ff-d1cf020cf136
+
+	measure Target = IF(NOT ISBLANK([On time by month]), [On-time target])
+		formatString: 0%
+		displayFolder: 4 By month
+		lineageTag: bb8e1bca-152f-5e0b-9c44-9b8198774224
+
+	measure 'Raised by month' = CALCULATE(COUNTROWS(Tickets), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
+		formatString: #,0
+		displayFolder: 4 By month
+		lineageTag: eb3d615b-cd34-5178-a598-aa1026492008
+
+	measure 'Closed by month' = CALCULATE(COUNTROWS(Tickets), USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
+		formatString: #,0
+		displayFolder: 4 By month
+		lineageTag: 50fff1d3-f96e-5c3a-8ba5-415f41fd1672
+
+	/// Tickets raised in the category that causes most late work.
+	measure 'Main cause by month' =
+			VAR Cause = CALCULATE([Main cause], REMOVEFILTERS('Calendar'))
+			RETURN CALCULATE([Raised by month], KEEPFILTERS(Tickets[Category] = Cause))
+		formatString: #,0
+		displayFolder: 4 By month
+		lineageTag: 2b1ca627-6e3d-5eb3-ae2e-e5ae2809a79e
+
+	measure 'Everything else by month' = [Raised by month] - [Main cause by month]
+		formatString: #,0
+		displayFolder: 4 By month
+		lineageTag: d116c7a8-3a19-52a9-a3eb-d64b61251cc4
+
+	measure 'Rating by month' = CALCULATE(AVERAGE(Tickets[Rating]), USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]), KEEPFILTERS(Tickets[Status] = "Completed"), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
+		formatString: 0.0
+		displayFolder: 4 By month
+		lineageTag: 3dd623b7-5e02-5111-bd89-02ee354325f2
+
+	/// Marks the last point of the line.
+	measure 'Rating this month' = IF(SELECTEDVALUE('Calendar'[Months back]) = 1, [Rating by month])
+		formatString: 0.0
+		displayFolder: 4 By month
+		lineageTag: f9da0de1-5b72-53cb-ac24-6cb96ab90e7a
+
+	measure 'On time by month, tickets' = CALCULATE(COUNTROWS(Tickets), USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]), KEEPFILTERS(Tickets[Result] = "On time"), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
+		formatString: #,0
+		displayFolder: 4 By month
+		lineageTag: 4a42c1b3-2843-5647-a87c-0e77109fa7d9
+
+	measure 'Late by month, tickets' = CALCULATE(COUNTROWS(Tickets), USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]), KEEPFILTERS(Tickets[Result] = "Late"), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
+		formatString: #,0
+		displayFolder: 4 By month
+		lineageTag: 09e808ad-bef1-5804-a966-9e6a3bf9b318
+
+	/// The category with the most tickets finished late.
+	measure 'Main cause' =
+			VAR Found = TOPN(1, FILTER(VALUES(Tickets[Category]), [Finished late] > 0), [Finished late], DESC, Tickets[Category], ASC)
+			RETURN MAXX(Found, Tickets[Category])
+		displayFolder: 5 Findings
+		lineageTag: 46029832-2f11-5142-a4dc-9fb95f34ecad
+
+	/// The business area with the lowest share on time, among those with at least 10 finished tickets.
+	measure 'Most affected area' =
+			VAR Found = TOPN(1, FILTER(VALUES(Tickets[Business area]), [Finished] >= 10 && [Finished late] > 0), [On time %], ASC, Tickets[Business area], ASC)
+			RETURN MAXX(Found, Tickets[Business area])
+		displayFolder: 5 Findings
+		lineageTag: 164eb22e-238d-59a0-93db-68d4874f67f9
+
+	/// The category that grew by the most tickets.
+	measure 'Fastest growing' =
+			VAR Found = TOPN(1, FILTER(VALUES(Tickets[Category]), [Raised before] > 0 && [Raised] > [Raised before]), [Raised] - [Raised before], DESC, Tickets[Category], ASC)
+			RETURN MAXX(Found, Tickets[Category])
+		displayFolder: 5 Findings
+		lineageTag: b0992230-bfb6-5ee0-bada-7f4ff8a5f431
+
+	measure 'Busiest hour' =
+			VAR Found = TOPN(1, FILTER(VALUES(Tickets[Hour]), [Raised] > 0), [Raised], DESC, Tickets[Hour], ASC)
+			RETURN MAXX(Found, Tickets[Hour])
+		displayFolder: 5 Findings
+		lineageTag: b0bcb822-8277-51a1-ad45-1027a8ad3274
+
+	/// The priority with the lowest share on time, among those with at least 10 finished tickets.
+	measure 'Slowest priority' =
+			VAR Found = TOPN(1, FILTER(VALUES(Tickets[Priority]), [Finished] >= 10 && [Finished late] > 0), [On time %], ASC, Tickets[Priority], ASC)
+			RETURN MAXX(Found, Tickets[Priority])
+		displayFolder: 5 Findings
+		lineageTag: c01e71d3-2c53-524e-a160-9eda045eb8ac
+
+	measure 'Top request' =
+			VAR Found = TOPN(1, FILTER(VALUES(Tickets[Subcategory]), NOT ISBLANK(Tickets[Subcategory]) && [Raised] > 0), [Raised], DESC, Tickets[Subcategory], ASC)
+			RETURN MAXX(Found, Tickets[Subcategory])
+		displayFolder: 5 Findings
+		lineageTag: b321a059-b155-5040-9b5d-4034a0cac8ff
+
+	measure 'Most open work' =
+			VAR Found = TOPN(1, FILTER(VALUES(Tickets[Assigned to]), Tickets[Assigned to] <> "Unassigned" && [Open now] > 0), [Open now], DESC, Tickets[Assigned to], ASC)
+			RETURN MAXX(Found, Tickets[Assigned to])
+		displayFolder: 5 Findings
+		lineageTag: ae36d607-0bce-5502-be2d-9c53b07d5b56
+
+	measure 'Months under target in a row' =
+			VAR Known =
+			    FILTER(
+			        ADDCOLUMNS(FILTER(VALUES('Calendar'[Months back]), 'Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12), "@Rate", [On time by month]),
+			        NOT ISBLANK([@Rate])
+			    )
+			VAR LastGood = MINX(FILTER(Known, [@Rate] >= [On-time target]), 'Calendar'[Months back])
+			RETURN COUNTROWS(FILTER(Known, ISBLANK(LastGood) || 'Calendar'[Months back] < LastGood)) + 0
 		formatString: 0
-		lineageTag: 2921bf4e-f314-4041-9ed0-ac8dc9a9c025
+		displayFolder: 5 Findings
+		lineageTag: d84753fb-977d-5fa3-8d7e-2f671ceed70f
 
-	measure 'Avg First Response Time (Hrs)' =
-			
-			AVERAGE(Tickets[first_response_time_hours])
-		formatString: 0.0" hrs"
-		lineageTag: 21cb84cf-8ade-488a-b46e-e5d47bca81db
+	/// The category with the most tickets raised.
+	measure 'Biggest category' =
+			VAR Found = TOPN(1, FILTER(VALUES(Tickets[Category]), [Raised] > 0), [Raised], DESC, Tickets[Category], ASC)
+			RETURN MAXX(Found, Tickets[Category])
+		displayFolder: 5 Findings
+		lineageTag: 9290fc2c-3f79-500a-ab36-cb91dce2bcd7
 
-	measure 'Avg CSAT Rating' =
-			
-			AVERAGE(Tickets[csat_rating])
-		formatString: 0.0" / 5"
-		lineageTag: b57f4bdf-dc39-4041-8fb6-edc867b5c2e1
+	measure Updated = "Updated " & FORMAT([As of], "d mmm yyyy, hh:nn")
+		displayFolder: 6 Sentences
+		lineageTag: 6b3c76eb-8ada-594d-a7e8-8a59bb89be89
 
-	measure 'CSAT Responses' =
-			
-			CALCULATE(
-			    COUNTROWS(Tickets),
-			    NOT ISBLANK(Tickets[csat_rating])
-			)
+	measure 'Headline Overview' =
+			VAR Gap = ROUND(([On time %] - [On-time target]) * 100, 1)
+			RETURN
+			    SWITCH(TRUE(),
+			        ISBLANK([On time %]), "No tickets finished in this period",
+			        Gap < 0, "On-time work is " & FORMAT(-Gap, "0.0") & " points under target",
+			        Gap > 0, "On-time work is " & FORMAT(Gap, "0.0") & " points above target",
+			        "On-time work is exactly on target"
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: 4f76d230-2d13-51b6-ac0c-989ed894e10e
+
+	measure 'Detail Overview' =
+			VAR Cause = [Main cause]
+			VAR Area = [Most affected area]
+			RETURN
+			    IF(ISBLANK(Cause), "Nothing was finished late.",
+			        "Main cause: " & LOWER(Cause) & "." & IF(NOT ISBLANK(Area), " Most affected: " & Area & "."))
+		displayFolder: 6 Sentences
+		lineageTag: ae813244-1b12-558d-a6fb-9a63ea463eea
+
+	measure 'Headline Today' =
+			VAR Late = [Late now]
+			RETURN
+			    SWITCH(TRUE(),
+			        [Open now] = 0, "No tickets are open",
+			        Late = 0, "Nothing is past its deadline",
+			        Late = 1, "1 ticket is past its deadline",
+			        Late & " tickets are past their deadline"
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: 2e74b524-e113-56bd-9dd3-34b3aa309cab
+
+	measure 'Detail Today' =
+			VAR More = [Due today]
+			VAR Unseen = [Not looked at yet]
+			RETURN
+			    IF(More = 0, "Nothing more is due today.", More & " more due today.")
+			        & IF(Unseen > 0, " " & Unseen & " new, not looked at yet.")
+		displayFolder: 6 Sentences
+		lineageTag: e1c36e04-4a4f-5633-a813-0a2d7e4a96ef
+
+	measure 'Headline Deadlines' =
+			VAR Cause = [Main cause]
+			VAR Share = CALCULATE([Late %], KEEPFILTERS(Tickets[Category] = Cause))
+			RETURN
+			    IF(ISBLANK(Cause), "Every ticket was finished on time",
+			        FORMAT(Share, "0%") & " of " & LOWER(Cause) & " tickets finish late")
+		displayFolder: 6 Sentences
+		lineageTag: bc28691d-c123-5b3d-93b8-215c4e9d22a1
+
+	measure 'Detail Deadlines' =
+			VAR Cause = [Main cause]
+			VAR Rest = CALCULATE([Late %], KEEPFILTERS(Tickets[Category] <> Cause))
+			RETURN
+			    IF(NOT ISBLANK(Rest), "Everything else: " & FORMAT(Rest, "0%") & ".")
+		displayFolder: 6 Sentences
+		lineageTag: 6cc21fe9-3dd7-5941-86cf-c6671f02b32f
+
+	measure 'Headline Demand' =
+			VAR Change = ROUND([Raised change], 2)
+			RETURN
+			    SWITCH(TRUE(),
+			        ISBLANK([Raised]), "No tickets raised in this period",
+			        ISBLANK([Raised before]), FORMAT([Raised], "#,0") & " tickets raised",
+			        Change > 0, "Requests are up " & FORMAT(Change, "0%"),
+			        Change < 0, "Requests are down " & FORMAT(-Change, "0%"),
+			        "As many requests as before"
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: 9f6fb5aa-3a9d-5968-8e06-5c73aabd6323
+
+	measure 'Detail Demand' =
+			VAR Wanted = [Top request]
+			RETURN IF(NOT ISBLANK(Wanted), "Most asked for: " & Wanted & ".")
+		displayFolder: 6 Sentences
+		lineageTag: 02993ed7-5fdb-5523-ae9c-cf01680a0371
+
+	measure 'Headline Team' =
+			VAR Person = [Most open work]
+			VAR Held = CALCULATE([Open now], KEEPFILTERS(Tickets[Assigned to] = Person))
+			RETURN
+			    IF(ISBLANK(Person), "Nobody has open work",
+			        Person & " has the most open work: " & Held & IF(Held = 1, " ticket", " tickets"))
+		displayFolder: 6 Sentences
+		lineageTag: 6124b156-1e65-5c37-bc99-f1274890fc60
+
+	measure 'Detail Team' =
+			VAR Person = [Most open work]
+			VAR Late = CALCULATE([Late now], KEEPFILTERS(Tickets[Assigned to] = Person))
+			RETURN
+			    SWITCH(TRUE(),
+			        ISBLANK(Person), "",
+			        Late = 0, "None of them is late.",
+			        Late = 1, "1 of them is late.",
+			        Late & " of them are late."
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: accadad9-7519-570d-b68c-4ccd64abe22d
+
+	measure 'Headline Satisfaction' =
+			VAR Good = CALCULATE([Rating], KEEPFILTERS(Tickets[Result] = "On time"))
+			VAR Bad = CALCULATE([Rating], KEEPFILTERS(Tickets[Result] = "Late"))
+			RETURN
+			    SWITCH(TRUE(),
+			        ISBLANK([Rating]), "Nobody rated a ticket in this period",
+			        ISBLANK(Good) || ISBLANK(Bad), "People rate our help " & FORMAT([Rating], "0.0") & " out of 5",
+			        "On-time work is rated " & FORMAT(Good, "0.0") & ", late work " & FORMAT(Bad, "0.0")
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: b59c9f7d-1d2e-56bd-9c33-693a802dcb83
+
+	measure 'Detail Satisfaction' = IF([Ratings given] > 0, FORMAT([Ratings given], "#,0") & " people answered: " & FORMAT([Rated %], "0%") & " of finished tickets.")
+		displayFolder: 6 Sentences
+		lineageTag: ecea0861-a2bc-5f8f-8642-45d0e6a59bc7
+
+	measure 'Title on time by month' =
+			VAR Run = [Months under target in a row]
+			RETURN
+			    SWITCH(TRUE(),
+			        ISBLANK([On time by month]), "No tickets finished yet",
+			        Run = 0, "On target this month",
+			        Run = 1, "Under target this month",
+			        "Under target for " & Run & " months in a row"
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: ae9f74de-720e-5b59-8732-94856280de09
+
+	measure 'Title causes' =
+			VAR Cause = [Main cause]
+			VAR Share = DIVIDE(CALCULATE([Finished late], KEEPFILTERS(Tickets[Category] = Cause)), [Finished late])
+			RETURN
+			    IF(ISBLANK(Cause), "Nothing was finished late", Cause & ": " & FORMAT(Share, "0%") & " of late tickets")
+		displayFolder: 6 Sentences
+		lineageTag: 41ea5408-c98e-5fd4-b984-867736e24505
+
+	measure 'Title main cause demand' =
+			VAR Cause = [Main cause]
+			VAR Change = ROUND(CALCULATE([Raised change], KEEPFILTERS(Tickets[Category] = Cause)), 2)
+			RETURN
+			    SWITCH(TRUE(),
+			        ISBLANK(Cause), "Tickets raised",
+			        ISBLANK(Change) || Change = 0, Cause & " requests",
+			        Cause & " requests are " & IF(Change > 0, "up ", "down ") & FORMAT(ABS(Change), "0%")
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: 747a7c92-01f3-5bad-9948-edc78fa5852c
+
+	measure 'Key main cause' =
+			VAR Cause = [Main cause]
+			RETURN IF(ISBLANK(Cause), "Raised each month", "Dark: " & LOWER(Cause) & ". Light: everything else.")
+		displayFolder: 6 Sentences
+		lineageTag: 56d9d643-a36c-5bab-a3cb-a6503be4bf53
+
+	measure 'Title areas' =
+			VAR Area = [Most affected area]
+			RETURN IF(ISBLANK(Area), "Every business area is on time", Area & " is served late most often")
+		displayFolder: 6 Sentences
+		lineageTag: 56301573-d18f-540a-90f2-16c554bbc7c2
+
+	measure 'Title how late' = IF([Finished late] > 0, "Half were late by " & FORMAT([Typical hours late], "0.0") & " hours or less", "Nothing was finished late")
+		displayFolder: 6 Sentences
+		lineageTag: 480a80b4-9a62-5503-9ebf-06bdc12e92bb
+
+	measure 'Title worst spot' =
+			VAR Spots =
+			    FILTER(
+			        CROSSJOIN(VALUES(Tickets[Category]), VALUES(Tickets[Business area])),
+			        [Finished] >= 5 && [Finished late] > 0
+			    )
+			VAR Worst = TOPN(1, Spots, [On time %], ASC, [Finished], DESC, Tickets[Category], ASC, Tickets[Business area], ASC)
+			VAR Cause = MAXX(Worst, Tickets[Category])
+			VAR Area = MAXX(Worst, Tickets[Business area])
+			VAR Met = MAXX(Worst, [On time %])
+			RETURN
+			    IF(ISBLANK(Cause), "On time by category and business area",
+			        Cause & " for " & Area & ": " & FORMAT(Met, "0%") & " on time")
+		displayFolder: 6 Sentences
+		lineageTag: 7b5ca11a-404d-5023-b881-846743d1badd
+
+	measure 'Title priority' =
+			VAR Slowest = [Slowest priority]
+			RETURN IF(ISBLANK(Slowest), "On time by priority", Slowest & " tickets are late most often")
+		displayFolder: 6 Sentences
+		lineageTag: e3125d30-356b-54d0-be3b-fc699b38edd2
+
+	measure 'Title growing' =
+			VAR Growing = [Fastest growing]
+			VAR Change = CALCULATE([Raised change], KEEPFILTERS(Tickets[Category] = Growing))
+			RETURN IF(ISBLANK(Growing), "Tickets by category", Growing & " requests are up " & FORMAT(Change, "0%"))
+		displayFolder: 6 Sentences
+		lineageTag: 99d1bf1f-b12d-552b-93c6-89682a87b234
+
+	measure 'Title busiest' =
+			VAR Busiest = [Busiest hour]
+			RETURN IF(ISBLANK(Busiest), "When people ask for help", "People ask most around " & Busiest)
+		displayFolder: 6 Sentences
+		lineageTag: 46a45188-c016-5fa0-a512-0650f825e335
+
+	measure 'Title open work' =
+			VAR Person = [Most open work]
+			RETURN IF(ISBLANK(Person), "Nobody has open work", Person & " has the most open work")
+		displayFolder: 6 Sentences
+		lineageTag: ed429f88-5466-5fa3-a98b-ef4bb1aa165e
+
+	measure 'Title new' =
+			VAR Unseen = [Not looked at yet]
+			RETURN
+			    SWITCH(TRUE(),
+			        Unseen = 0, "No new tickets are waiting",
+			        Unseen = 1, "1 new ticket needs an owner",
+			        Unseen & " new tickets need an owner"
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: 2e36a427-e5c0-5931-9967-0fde884b083c
+
+	measure 'Title late cost' =
+			VAR Good = CALCULATE([Rating], KEEPFILTERS(Tickets[Result] = "On time"))
+			VAR Bad = CALCULATE([Rating], KEEPFILTERS(Tickets[Result] = "Late"))
+			RETURN
+			    IF(ISBLANK(Good) || ISBLANK(Bad) || Good <= Bad, "Rating of on-time and late work",
+			        "Late work costs " & FORMAT(Good - Bad, "0.0") & " points")
+		displayFolder: 6 Sentences
+		lineageTag: d6134378-b5fd-5efc-a555-bdd010139a93
+
+	measure 'Title happy' = IF([Ratings given] > 0, FORMAT([Happy %], "0%") & " rated us 4 or 5", "No ratings yet")
+		displayFolder: 6 Sentences
+		lineageTag: 044c00bd-5332-587a-a275-998a4c702ed1
+
+	measure 'Title keeping up' =
+			VAR Extra = [Raised] - [Closed]
+			RETURN
+			    SWITCH(TRUE(),
+			        Extra > 0, "The queue grew by " & Extra,
+			        Extra < 0, "The queue shrank by " & ABS(Extra),
+			        "As many closed as raised"
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: b1fbc7c3-b220-5f84-be84-d1fea9958e2e
+
+	measure 'Title ratings' =
+			VAR Latest = [Rating]
+			VAR Earlier = [Rating before]
+			RETURN
+			    SWITCH(TRUE(),
+			        ISBLANK(Latest), "No ratings yet",
+			        ISBLANK(Earlier), "Rated " & FORMAT(Latest, "0.0") & " out of 5",
+			        Latest - Earlier >= 0.25, "People are happier than before",
+			        Earlier - Latest >= 0.25, "People are less happy than before",
+			        "About as happy as before"
+			    )
+		displayFolder: 6 Sentences
+		lineageTag: b8816aad-ed48-5061-b923-4329761c4961
+
+	measure 'First reply, shown' =
+			VAR Waited = [First reply]
+			RETURN
+			    SWITCH(TRUE(),
+			        ISBLANK(Waited), "–",
+			        Waited < 90, FORMAT(Waited, "0") & " min",
+			        FORMAT(Waited / 60, "0.0") & " h"
+			    )
+		displayFolder: 7 Shown on the cards
+		lineageTag: bf6e90b7-1415-5ec1-96ca-cc4a44406da4
+
+	measure 'Was on time' =
+			VAR Before = [On time % before]
+			RETURN IF(NOT ISBLANK(Before), "was " & FORMAT(Before, "0.0%") & ", ") & "target " & FORMAT([On-time target], "0%")
+		displayFolder: 7 Shown on the cards
+		lineageTag: 56aa610c-18f7-5282-b612-5a1902cd34e2
+
+	measure 'Was open' = IF([Late now] > 0, [Late now] & " late", "none late")
+		displayFolder: 7 Shown on the cards
+		lineageTag: d1543d8e-181a-51cc-9321-f1532945ad8a
+
+	measure 'Was first reply' =
+			VAR Before = [First reply before]
+			RETURN IF(NOT ISBLANK(Before), "was " & IF(Before < 90, FORMAT(Before, "0") & " min", FORMAT(Before / 60, "0.0") & " h"), "")
+		displayFolder: 7 Shown on the cards
+		lineageTag: b3c64ed7-7401-54bb-affe-116d02bd5e5e
+
+	measure 'Was time to fix' = IF(NOT ISBLANK([Time to fix before]), "was " & FORMAT([Time to fix before], "0.0") & " h", "")
+		displayFolder: 7 Shown on the cards
+		lineageTag: 1a395891-b65a-5cfc-8575-ee5facd386e7
+
+	measure 'Was rating' = IF(NOT ISBLANK([Rating before]), "was " & FORMAT([Rating before], "0.0"), "")
+		displayFolder: 7 Shown on the cards
+		lineageTag: ff758979-9750-5ddc-82ea-1f9de4ec2214
+
+	measure 'Was late' = FORMAT([Late %], "0.0%") & " of all" & IF(NOT ISBLANK([Finished late before]), ", was " & [Finished late before], "")
+		displayFolder: 7 Shown on the cards
+		lineageTag: cd503cf3-7334-5f6f-808d-513361b2d971
+
+	measure 'Was raised' = IF(NOT ISBLANK([Raised before]), "was " & FORMAT([Raised before], "#,0"), "")
+		displayFolder: 7 Shown on the cards
+		lineageTag: fa7bc664-f73a-5bec-99c5-aa25e8e6b5a8
+
+	measure 'Was finished' = IF(NOT ISBLANK([Finished before]), "was " & FORMAT([Finished before], "#,0"), "")
+		displayFolder: 7 Shown on the cards
+		lineageTag: e8f87240-d5b9-58af-b120-b02aa81af88a
+
+	measure 'Open oldest' =
+			VAR Worst = CALCULATE(MIN(Tickets[Hours left]), KEEPFILTERS(Tickets[Due] = "Late"))
+			RETURN IF(NOT ISBLANK(Worst), "worst: " & FORMAT(-Worst, "0.0") & " h", "")
+		displayFolder: 7 Shown on the cards
+		lineageTag: 2e049b79-65cd-51ec-8f91-4cd28af94df1
+
+	measure 'Was replies' =
+			VAR Late = [Replies late]
+			RETURN IF(Late > 0, FORMAT(Late, "#,0") & " were late", "none were late")
+		displayFolder: 7 Shown on the cards
+		lineageTag: 6f83cbf2-f220-59e7-b008-6c3e4481d825
+
+	measure 'Was typical delay' = "half are later than this"
+		displayFolder: 7 Shown on the cards
+		lineageTag: a9df0e65-750b-5be9-826b-869237cf5993
+
+	measure 'Was open a person' = FORMAT([Open a person], "0.0") & " a person"
+		displayFolder: 7 Shown on the cards
+		lineageTag: 053d35f3-c752-57e9-9f1c-8b1c29b387dd
+
+	measure 'Was due today' = "after that: " & FORMAT([Due later], "0")
+		displayFolder: 7 Shown on the cards
+		lineageTag: 19bf0e7a-8bcb-531e-a4a4-82b4a8105f26
+
+	measure 'Was late now' = "late, due today, later, new"
+		displayFolder: 7 Shown on the cards
+		lineageTag: 3a781d05-7e7f-522c-91c4-ebfad51bdfc6
+
+	measure 'Was no reply' = "assigned, not started"
+		displayFolder: 7 Shown on the cards
+		lineageTag: 99b271ff-2118-5e0b-97f6-35d8d203e4ff
+
+	measure 'Was new' = "nobody has them yet"
+		displayFolder: 7 Shown on the cards
+		lineageTag: 82e72f80-c601-5a3c-9725-ba70eefe880c
+
+	measure 'Was a day' = "on working days"
+		displayFolder: 7 Shown on the cards
+		lineageTag: f9989bb6-6ae7-5db0-817b-017004e0405f
+
+	measure 'Was email' = "the rest on the website"
+		displayFolder: 7 Shown on the cards
+		lineageTag: 50c3d086-6b08-507a-9e5e-2924ddc50b74
+
+	measure 'Was closed' =
+			VAR Extra = [Raised] - [Closed]
+			RETURN SWITCH(TRUE(), Extra > 0, Extra & " fewer than raised", Extra < 0, ABS(Extra) & " more than raised", "as many as raised")
+		displayFolder: 7 Shown on the cards
+		lineageTag: 48db5b53-e734-51e6-bd16-f95d69a59f96
+
+	measure 'Was a person' = "by " & FORMAT([IT staff], "0") & " people"
+		displayFolder: 7 Shown on the cards
+		lineageTag: f1e260e6-1552-5b3c-9b19-511bf42335e3
+
+	measure 'Was happy' = "rated 4 or 5"
+		displayFolder: 7 Shown on the cards
+		lineageTag: fe003f92-4d56-5dfc-8145-76b8a5c14b6e
+
+	measure 'Was unhappy' = "rated 1 or 2"
+		displayFolder: 7 Shown on the cards
+		lineageTag: 5797bd43-a834-5778-b85c-e5bed12e3a44
+
+	measure 'Was rated' = FORMAT([Ratings given], "#,0") & " of " & FORMAT([Finished], "#,0")
+		displayFolder: 7 Shown on the cards
+		lineageTag: 4099820e-67e5-59c8-8c35-6fa2a006594d
+
+	measure 'Was comments' = "left with a rating"
+		displayFolder: 7 Shown on the cards
+		lineageTag: ba9af3d8-a029-5e5d-9845-2ecd586ad420
+
+	measure 'Open a person' = DIVIDE(CALCULATE([Open now], KEEPFILTERS(Tickets[Assigned to] <> "Unassigned")), [IT staff])
+		formatString: 0.0
+		displayFolder: 7 Shown on the cards
+		lineageTag: 424fbcf3-e03f-5aee-af1f-3506cd3e1b77
+
+	measure 'Finished a person' = DIVIDE([Finished], [IT staff])
 		formatString: 0
-		lineageTag: b954925e-468c-4046-aaea-3e0909a220e7
+		displayFolder: 7 Shown on the cards
+		lineageTag: 0eea8db8-53b6-5963-9748-265169b62236
 
-	column ticket_number
+	measure 'Was biggest' = LOWER([Biggest category])
+		displayFolder: 7 Shown on the cards
+		lineageTag: 1167cabf-110f-524a-b4e8-efd56f336a04
+
+	/// Working hours to the deadline of an open ticket.
+	measure 'Time left' = CALCULATE(MIN(Tickets[Hours left]), KEEPFILTERS(Tickets[Open] = "Open"))
+		formatString: 0.0 "h left";0.0 "h late";"due now"
+		displayFolder: 8 Lists
+		lineageTag: de9b3779-5c70-57c6-9242-ac8a15772d9f
+
+	/// For small table cells.
+	measure 'On time, rounded' = [On time %]
+		formatString: 0%
+		displayFolder: 8 Lists
+		lineageTag: 08b5fd41-6dbf-515c-9468-4cb10c8bf781
+
+	/// Leaves out people who no longer handle tickets.
+	measure 'Late, by person' = IF([Open now] > 0 || [Finished] > 0, [Late now])
+		formatString: #,0
+		displayFolder: 8 Lists
+		lineageTag: b524caad-3569-551f-8661-be98b1a4ad7c
+
+	measure 'Not late, by person' = IF([Open now] > 0 || [Finished] > 0, [Open, not late])
+		formatString: #,0
+		displayFolder: 8 Lists
+		lineageTag: 0b4f4947-1923-524b-9064-65b50aa8f86e
+
+	/// Working hours past the deadline of a ticket finished late in the period.
+	measure 'Late by' =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        MAX(Tickets[Hours late]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Result] = "Late"),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: 0.0 "h"
+		displayFolder: 8 Lists
+		lineageTag: 8148bfdb-13d7-54f1-a344-eb15495ba830
+
+	/// When a ticket nobody has looked at was raised.
+	measure 'Waiting since' = CALCULATE(MIN(Tickets[Raised]), KEEPFILTERS(Tickets[Due] = "Not looked at yet"))
+		formatString: d mmm, hh:nn
+		displayFolder: 8 Lists
+		lineageTag: 41f1aa43-31b0-53fa-8082-a0ae2b399510
+
+	/// The rating of a ticket that came with a comment, in the period.
+	measure Stars =
+			VAR Oldest = [Days in period]
+			RETURN
+			    CALCULATE(
+			        MAX(Tickets[Rating]),
+			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
+			        KEEPFILTERS(Tickets[Status] = "Completed"),
+			        KEEPFILTERS(Tickets[Comment] <> ""),
+			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
+			    )
+		formatString: 0
+		displayFolder: 8 Lists
+		lineageTag: d17b6d35-1395-50bf-b20b-7b703a3aca5d
+
+	/// Makes the ticket number open the ticket on the website.
+	measure 'Ticket link' = SELECTEDVALUE(Tickets[Link])
+		isHidden
+		displayFolder: 8 Lists
+		lineageTag: a20116cd-bb53-577a-a1bf-f66019fc8110
+		dataCategory: WebUrl
+
+	/// Ink for the main cause, stone for the rest.
+	measure 'Colour cause' =
+			VAR Cause = CALCULATE([Main cause], REMOVEFILTERS(Tickets[Category]))
+			RETURN IF(SELECTEDVALUE(Tickets[Category]) = Cause, "#1c1f25", "#9a9183")
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 1e341a8b-7b3f-5816-b8e1-962a7d4cad29
+
+	/// Signal colour under the target.
+	measure 'Colour on time' = IF(NOT ISBLANK([On time %]) && [On time %] < [On-time target], "#b8401a", "#1c1f25")
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 7d258afc-0eba-54d0-b341-cdc43eaffb9d
+
+	measure 'Colour time left' = IF(MIN(Tickets[Hours left]) < 0, "#b8401a", "#1c1f25")
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: ab291a7b-b606-5f24-bc7a-dfe4d38705db
+
+	/// Ink for the priority that is late most often.
+	measure 'Colour priority' =
+			VAR Slowest = CALCULATE([Slowest priority], REMOVEFILTERS(Tickets[Priority]))
+			RETURN IF(SELECTEDVALUE(Tickets[Priority]) = Slowest, "#1c1f25", "#9a9183")
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: c3537895-5290-53f2-9b41-9747f740736a
+
+	measure 'Colour late now' = IF([Late now] > 0, "#b8401a", "#1c1f25")
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 7e0662c9-e41c-530b-87be-d9c29d8343e5
+
+	measure 'Colour rating' = IF(SELECTEDVALUE(Tickets[Rating]) <= 2, "#ec5a2c", "#9a9183")
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: f16d6c02-cf38-5d79-b8b5-868c7843047c
+
+	measure 'Colour result' = IF(SELECTEDVALUE(Tickets[Result]) = "Late", "#ec5a2c", "#1c1f25")
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 469cb65b-60bb-5843-9270-52ffef270852
+
+	/// Darker for more tickets.
+	measure 'Tint when raised' =
+			VAR Busiest = MAXX(ALLSELECTED(Tickets[Weekday], Tickets[Weekday order], Tickets[Hour], Tickets[Hour order]), CALCULATE([Raised]))
+			VAR Share = DIVIDE([Raised], Busiest)
+			RETURN
+			    SWITCH(TRUE(),
+			        Share > 0.8, "#b9b1a4",
+			        Share > 0.6, "#c9c2b6",
+			        Share > 0.4, "#d8d2c7",
+			        Share > 0.2, "#e6e1d8",
+			        "#f4f2ee"
+			    )
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 7de4b545-3bb8-599f-80fc-42c209be2e4b
+
+	/// Darker for more tickets.
+	measure 'Tint who does what' =
+			VAR Busiest = MAXX(ALLSELECTED(Tickets[Assigned to], Tickets[Category]), CALCULATE([Finished]))
+			VAR Share = DIVIDE([Finished], Busiest)
+			RETURN
+			    SWITCH(TRUE(),
+			        Share > 0.8, "#b9b1a4",
+			        Share > 0.6, "#c9c2b6",
+			        Share > 0.4, "#d8d2c7",
+			        Share > 0.2, "#e6e1d8",
+			        "#f4f2ee"
+			    )
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 2a5317c1-f218-5b1b-9cac-1e407f666165
+
+	measure 'Raised, as before' = MIN([Raised], COALESCE([Raised before], [Raised]))
+		formatString: #,0
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 1b37f8a1-ded6-55e6-b0a3-22075c2526a8
+
+	measure 'Raised, whole' = MAX([Raised], [Raised before])
+		formatString: #,0
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: b979e2ea-2374-5095-83be-17bf9151870f
+
+	measure 'Raised, more' = IF(NOT ISBLANK([Raised before]), MAX([Raised] - [Raised before], 0))
+		formatString: #,0
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: acfe9e8c-5622-5555-a5ea-67bf5dbbf245
+
+	measure 'Raised, fewer' = IF(NOT ISBLANK([Raised before]), MAX([Raised before] - [Raised], 0))
+		formatString: #,0
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 39c53e10-d77c-58c0-a074-0faab57aa060
+
+	measure 'Finished, as before' = MIN([Finished], COALESCE([Finished before], [Finished]))
+		formatString: #,0
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: f3970b25-7c1a-5078-b10f-3090c71b7d52
+
+	measure 'Finished, whole' = MAX([Finished], [Finished before])
+		formatString: #,0
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 33e92bb4-e0d4-5423-8f47-9d5f3bdf2ad0
+
+	measure 'Finished, more' = IF(NOT ISBLANK([Finished before]), MAX([Finished] - [Finished before], 0))
+		formatString: #,0
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 61aa60f6-70ad-5acf-b097-fec4f296a3f5
+
+	measure 'Finished, fewer' = IF(NOT ISBLANK([Finished before]), MAX([Finished before] - [Finished], 0))
+		formatString: #,0
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 12b7586c-9a20-565e-b777-bb2961c72853
+
+	measure 'Bar under target' = IF([On time %] < [On-time target], [On time %])
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 5704da2e-30ca-54ab-a52e-50c0ebe879b6
+
+	measure 'Bar on target' = IF([On time %] >= [On-time target], [On-time target])
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 293878b0-1d35-5850-a268-b634b2419bf4
+
+	measure 'Bar missing' = IF([On time %] < [On-time target], [On-time target] - [On time %])
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: acf2093b-2fe1-590d-ab81-6d3184e2d007
+
+	measure 'Bar mark' = IF(NOT ISBLANK([On time %]), 0.006)
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 4c9a2b35-d945-5328-8640-9abae8dde1d5
+
+	measure 'Bar beyond' = IF([On time %] >= [On-time target], MAX([On time %] - [On-time target] - 0.006, 0))
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: ef84eb7b-c121-567f-be9d-9d7af6232bb3
+
+	measure 'Bar rest' = IF(NOT ISBLANK([On time %]), 1 - MAX([On time %], [On-time target]) - 0.006)
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: fd744f6c-b284-5cff-9cff-cda26c005ddb
+
+	measure 'Rest late' = IF(NOT ISBLANK([Late %]), 1 - [Late %])
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: d40eaf40-a65e-5acd-b5d6-9241ebaca0f8
+
+	measure 'Biggest share' =
+			VAR Cause = [Biggest category]
+			RETURN DIVIDE(CALCULATE([Raised], KEEPFILTERS(Tickets[Category] = Cause)), [Raised])
+		formatString: 0%
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: e914ff30-cc10-55f3-80f0-7f89d56d1616
+
+	measure 'Rating share' = DIVIDE([Rating], 5)
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 494c55e5-8c88-57fa-91b5-0fa262087992
+
+	measure 'Rest rating' = IF(NOT ISBLANK([Rating share]), 1 - [Rating share])
+		isHidden
+		displayFolder: 9 Colours and bars
+		lineageTag: 8b1bad4d-490d-509b-87c6-537ae2effe7c
+
+	/// The chosen period counts back from the day of the data, so a refresh always shows full periods.
+	measure 'Days in period' = DATEDIFF(EDATE([As of], -SELECTEDVALUE(Period[Months], 3)), [As of], DAY)
+		formatString: 0
+		isHidden
+		displayFolder: 9 Workings
+		lineageTag: 26ab9572-7f0b-5aab-9fc7-47cba978a1c6
+
+	measure 'Days in two periods' = DATEDIFF(EDATE([As of], -2 * SELECTEDVALUE(Period[Months], 3)), [As of], DAY)
+		formatString: 0
+		isHidden
+		displayFolder: 9 Workings
+		lineageTag: 24e8442f-2bcc-5731-823b-e90c589a94ce
+
+	/// False while there is not enough history to compare with.
+	measure 'Has earlier period' =
+			VAR FirstTicket = CALCULATE(MIN(Tickets[Raised date]), REMOVEFILTERS())
+			RETURN DATEDIFF(FirstTicket, [As of], DAY) >= [Days in two periods] - 7
+		isHidden
+		displayFolder: 9 Workings
+		lineageTag: d9ccc36c-0885-53bf-8fb8-6a2871b3808f
+
+	/// The ticket number, as the website shows it.
+	column Ticket
 		dataType: string
-		lineageTag: be67a2d2-c6bc-4cd9-8ee7-7ff3592ded01
+		lineageTag: 5392be9a-9ef8-550e-966a-c9b9ad7b8576
 		summarizeBy: none
-		sourceColumn: ticket_number
+		sourceColumn: Ticket
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column title
+	column Title
 		dataType: string
-		lineageTag: 256f3a56-c98f-47fb-9a7c-a7c4c028cec1
+		lineageTag: 3a3b77a5-a93c-52aa-86bd-0fcf21ac172d
 		summarizeBy: none
-		sourceColumn: title
+		sourceColumn: Title
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column category
+	column Category
 		dataType: string
-		lineageTag: 109fc816-0115-45f3-b9cf-8bec76366788
+		lineageTag: b3179964-a18d-56f5-8cce-f72f08145a9b
 		summarizeBy: none
-		sourceColumn: category
+		sourceColumn: Category
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column subcategory
+	column Subcategory
 		dataType: string
-		lineageTag: 779149eb-30db-4fd5-9d47-aad4bf284101
+		lineageTag: e6bf15cc-fb37-5f35-87bb-cda294411e82
 		summarizeBy: none
-		sourceColumn: subcategory
+		sourceColumn: Subcategory
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column priority
+	/// The part of the company the ticket came from.
+	column 'Business area'
 		dataType: string
-		lineageTag: 851d89a5-10c2-42b1-a66c-6b5f38e6ad72
+		lineageTag: d06e3006-9479-5224-aed0-a94b942d0789
 		summarizeBy: none
-		sourceColumn: priority
+		sourceColumn: Business area
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column status
+	/// P1 is the most urgent. "Not set" until somebody has looked at the ticket.
+	column Priority
 		dataType: string
-		lineageTag: 1f0a5dd5-cdea-4651-8fb7-8e1e1c9f5043
+		lineageTag: c84a6844-6e5d-5f96-9ce4-3316dd87ed15
 		summarizeBy: none
-		sourceColumn: status
+		sourceColumn: Priority
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column created_by
+	column Status
 		dataType: string
-		lineageTag: f07e47bd-337c-416e-802e-f538ba2f1051
+		lineageTag: c6115bed-8fbc-563a-be51-df5b5d29f165
 		summarizeBy: none
-		sourceColumn: created_by
+		sourceColumn: Status
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column assigned_to
+	column 'Requested by'
 		dataType: string
-		lineageTag: 17d111a5-5006-41b7-9cff-7589c070f6a0
+		lineageTag: 153f5405-a07b-55c6-b769-6a9f0073c7a2
 		summarizeBy: none
-		sourceColumn: assigned_to
+		sourceColumn: Requested by
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column assigned_to_role
+	column 'Assigned to'
 		dataType: string
-		lineageTag: 92497f68-5bbc-42f8-8c55-776fd87c3daf
+		lineageTag: 4b9f369f-c5c9-5013-96ce-2832a2abdd1e
 		summarizeBy: none
-		sourceColumn: assigned_to_role
+		sourceColumn: Assigned to
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column created_at
+	/// Web or Email.
+	column Source
+		dataType: string
+		lineageTag: 3c1211ee-f763-582b-941b-920cc6887b8f
+		summarizeBy: none
+		sourceColumn: Source
+
+		annotation SummarizationSetBy = User
+
+	/// Opens the ticket on the website.
+	column Link
+		dataType: string
+		dataCategory: WebUrl
+		lineageTag: dd086faf-12e5-5d36-9873-18be9441c92a
+		summarizeBy: none
+		sourceColumn: Link
+
+		annotation SummarizationSetBy = User
+
+	/// All times are on the company's clock.
+	column Raised
 		dataType: dateTime
-		formatString: General Date
-		lineageTag: 4e292790-52d0-4b17-9d27-642def0e4c31
+		formatString: d mmm yyyy, hh:nn
+		lineageTag: a4c70ce3-4a4d-5a30-b4c8-8f06b778759d
 		summarizeBy: none
-		sourceColumn: created_at
+		sourceColumn: Raised
 
-		variation Variation
-			isDefault
-			relationship: d668998d-2ca0-4576-b671-b3f8acb0fe77
-			defaultHierarchy: LocalDateTable_54fe434d-704d-46e2-8408-292c1e107175.'Date Hierarchy'
+		annotation SummarizationSetBy = User
 
-		annotation SummarizationSetBy = Automatic
-
-	column updated_at
+	column 'Assigned at'
 		dataType: dateTime
-		formatString: General Date
-		lineageTag: 70438a89-f05f-44f4-98c9-f9a58ba83b9e
+		formatString: d mmm yyyy, hh:nn
+		isHidden
+		lineageTag: 1b1cc13c-e634-5c30-b99b-1e81a66400d2
 		summarizeBy: none
-		sourceColumn: updated_at
+		sourceColumn: Assigned at
 
-		variation Variation
-			isDefault
-			relationship: cea80cdd-8104-424c-bfe5-c3fe967c06cf
-			defaultHierarchy: LocalDateTable_283c3a2d-c61f-4327-a967-44ba226953c0.'Date Hierarchy'
+		annotation SummarizationSetBy = User
 
-		annotation SummarizationSetBy = Automatic
-
-	column due_by
+	column 'First reply at'
 		dataType: dateTime
-		formatString: General Date
-		lineageTag: 80aea910-f8bd-4c86-b5c0-ce8d00a58088
+		formatString: d mmm yyyy, hh:nn
+		lineageTag: dc4b7f08-985e-5ff0-b30c-73d5c03fb0d0
 		summarizeBy: none
-		sourceColumn: due_by
+		sourceColumn: First reply at
 
-		variation Variation
-			isDefault
-			relationship: aa062b3b-ca43-4526-ab5c-648c742b96d2
-			defaultHierarchy: LocalDateTable_1e3c2d7d-8bd1-4047-829e-1a4a46b5e70b.'Date Hierarchy'
+		annotation SummarizationSetBy = User
 
-		annotation SummarizationSetBy = Automatic
-
-	column resolved_at
+	/// When the running target ends: the first reply, then the fix.
+	column Deadline
 		dataType: dateTime
-		formatString: General Date
-		lineageTag: ffc95d9e-95a9-4747-8eb1-f942fcc53b33
+		formatString: d mmm, hh:nn
+		lineageTag: 12c9f2b5-f6c8-59ff-ba89-cabb718603ae
 		summarizeBy: none
-		sourceColumn: resolved_at
+		sourceColumn: Deadline
 
-		variation Variation
-			isDefault
-			relationship: a135e545-babf-46e1-9092-1e582b365f3c
-			defaultHierarchy: LocalDateTable_d64714a0-cb5a-4743-bfad-cb65b8367ba6.'Date Hierarchy'
+		annotation SummarizationSetBy = User
 
-		annotation SummarizationSetBy = Automatic
+	column 'Finished at'
+		dataType: dateTime
+		formatString: d mmm yyyy, hh:nn
+		lineageTag: fd716074-a727-5cd9-802f-5d1dee8c81ca
+		summarizeBy: none
+		sourceColumn: Finished at
 
-	column resolution_time_hours
+		annotation SummarizationSetBy = User
+
+	/// Working minutes from raised to the first reply.
+	column 'First reply minutes'
 		dataType: double
-		formatString: 0
-		lineageTag: d05cb506-22dc-4906-8cea-92aa81477f40
-		summarizeBy: sum
-		sourceColumn: resolution_time_hours
+		formatString: #,0
+		lineageTag: f72a825b-d5e8-5ed8-8690-f9a03a44b305
+		summarizeBy: none
+		sourceColumn: First reply minutes
 
-		changedProperty = DataType
+		annotation SummarizationSetBy = User
 
-		annotation SummarizationSetBy = Automatic
-
-	column age_hours
+	/// Working hours from the first reply to finished.
+	column 'Fix hours'
 		dataType: double
-		lineageTag: 20b699da-958c-4417-b019-d89173a12b14
-		summarizeBy: sum
-		sourceColumn: age_hours
-
-		annotation SummarizationSetBy = Automatic
-
-		annotation PBI_FormatHint = {"isGeneralNumber":true}
-
-	column is_sla_breached
-		dataType: boolean
-		formatString: """TRUE"";""TRUE"";""FALSE"""
-		lineageTag: e29ddd02-646e-4dbc-bbc8-0854ede9df44
+		formatString: #,0.0
+		lineageTag: e088525c-210c-5aa9-ac9f-e99f1ddaca9d
 		summarizeBy: none
-		sourceColumn: is_sla_breached
+		sourceColumn: Fix hours
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column is_open
-		dataType: boolean
-		formatString: """TRUE"";""TRUE"";""FALSE"""
-		lineageTag: 77578732-2500-48df-96a7-11d617908d0a
-		summarizeBy: none
-		sourceColumn: is_open
-
-		annotation SummarizationSetBy = Automatic
-
-	column first_response_at
-		dataType: dateTime
-		formatString: General Date
-		lineageTag: b4be634f-db60-487f-83d8-004a8a1ee2e6
-		summarizeBy: none
-		sourceColumn: first_response_at
-
-		annotation SummarizationSetBy = Automatic
-
-	column first_response_time_hours
+	/// Open tickets: working hours until the deadline, negative once it has passed.
+	column 'Hours left'
 		dataType: double
-		formatString: 0
-		lineageTag: 564f84b6-d5c8-4fb5-8289-c202cb40b61c
-		summarizeBy: sum
-		sourceColumn: first_response_time_hours
+		formatString: 0.0 "h left";0.0 "h late";"due now"
+		lineageTag: cbabfe3d-a294-5cef-b820-9588f8080a81
+		summarizeBy: none
+		sourceColumn: Hours left
 
-		changedProperty = DataType
+		annotation SummarizationSetBy = User
 
-		annotation SummarizationSetBy = Automatic
+	/// Tickets finished late: working hours past the deadline.
+	column 'Hours late'
+		dataType: double
+		formatString: 0.0 "h"
+		lineageTag: e775bc2e-7b6f-51ca-9770-b3497a04f537
+		summarizeBy: none
+		sourceColumn: Hours late
 
-	column csat_rating
+		annotation SummarizationSetBy = User
+
+	/// 1 to 5, from the person who raised the ticket.
+	column Rating
 		dataType: int64
 		formatString: 0
-		lineageTag: b061fa04-ead0-4404-b7e6-4af7de087da0
-		summarizeBy: average
-		sourceColumn: csat_rating
+		lineageTag: e8e00943-bee3-58fe-84b4-41964f78d832
+		summarizeBy: none
+		sourceColumn: Rating
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column csat_feedback
+	/// What they wrote with the rating.
+	column Comment
 		dataType: string
-		lineageTag: b60dcc0c-bb9f-4368-91b1-fe0bba14c3db
+		lineageTag: 0df1684f-e5b6-5203-802b-faaa87ae9963
 		summarizeBy: none
-		sourceColumn: csat_feedback
+		sourceColumn: Comment
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column priority_display = ```
-			IF(ISBLANK(Tickets[priority]), "Not Yet Triaged", Tickets[priority])
-			
-			```
-		lineageTag: f698efe4-3403-43b1-b2b2-8e969aa60f6e
+	/// When the website produced this data.
+	column 'As of'
+		dataType: dateTime
+		formatString: d mmm yyyy, hh:nn
+		isHidden
+		lineageTag: a7f0ea05-1e50-561d-a7aa-ca11a3ca17ae
 		summarizeBy: none
+		sourceColumn: As of
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
 
-	column sla_breach_color = ```
-			IF(Tickets[is_sla_breached], "#DC2626", "#16A34A")
-			
-			```
-		lineageTag: 3ad0ea43-72f7-4406-8e8e-5eb465f21be7
+	/// "Open" or "Closed".
+	column Open
+		dataType: string
+		lineageTag: f3b3c6de-27a6-526f-b08a-d5f4091b2d65
 		summarizeBy: none
+		sourceColumn: Open
 
-		annotation SummarizationSetBy = Automatic
+		annotation SummarizationSetBy = User
+
+	/// Finished tickets only: "On time" or "Late".
+	column Result
+		dataType: string
+		lineageTag: 8504ed30-5058-5170-8c4d-bb470857fe47
+		summarizeBy: none
+		sourceColumn: Result
+
+		annotation SummarizationSetBy = User
+
+	/// Whether the first reply came in time: "On time" or "Late".
+	column Reply
+		dataType: string
+		lineageTag: 44643914-be5c-58b4-9703-ca8fea5d8d12
+		summarizeBy: none
+		sourceColumn: Reply
+
+		annotation SummarizationSetBy = User
+
+	/// Open tickets, by how soon their deadline is.
+	column Due
+		dataType: string
+		sortByColumn: 'Due order'
+		lineageTag: 56387a92-579e-5ae8-9b8a-b3b6cbed3f3b
+		summarizeBy: none
+		sourceColumn: Due
+
+		annotation SummarizationSetBy = User
+
+	column 'Due order'
+		dataType: int64
+		isHidden
+		lineageTag: e2fa1516-d511-5ec5-a4cc-122a549a7491
+		summarizeBy: none
+		sourceColumn: Due order
+
+		annotation SummarizationSetBy = User
+
+	/// Tickets finished late, in bands of working hours.
+	column 'How late'
+		dataType: string
+		sortByColumn: 'How late order'
+		lineageTag: 76e5c303-b5af-5cfd-b9bc-f1ca4dc0d650
+		summarizeBy: none
+		sourceColumn: How late
+
+		annotation SummarizationSetBy = User
+
+	column 'How late order'
+		dataType: int64
+		isHidden
+		lineageTag: dfa1c4d3-7a2d-581a-9d4d-c70477681e03
+		summarizeBy: none
+		sourceColumn: How late order
+
+		annotation SummarizationSetBy = User
+
+	/// The day it was raised.
+	column Weekday
+		dataType: string
+		sortByColumn: 'Weekday order'
+		lineageTag: 70c31bfb-771c-5b2c-af82-e0aad5731c1f
+		summarizeBy: none
+		sourceColumn: Weekday
+
+		annotation SummarizationSetBy = User
+
+	column 'Weekday order'
+		dataType: int64
+		isHidden
+		lineageTag: 1a953f41-4763-503a-bb84-50bc0a4ad48b
+		summarizeBy: none
+		sourceColumn: Weekday order
+
+		annotation SummarizationSetBy = User
+
+	/// The hour it was raised.
+	column Hour
+		dataType: string
+		sortByColumn: 'Hour order'
+		lineageTag: 2d417551-bc7f-5c71-bbc3-db75cfa0fbbe
+		summarizeBy: none
+		sourceColumn: Hour
+
+		annotation SummarizationSetBy = User
+
+	column 'Hour order'
+		dataType: int64
+		isHidden
+		lineageTag: ba4874d8-f0af-574f-bf62-292a2ac9da32
+		summarizeBy: none
+		sourceColumn: Hour order
+
+		annotation SummarizationSetBy = User
+
+	column 'Raised date'
+		dataType: dateTime
+		formatString: d mmm yyyy
+		isHidden
+		lineageTag: e5d68db9-42ca-5625-be57-5acf58ebdfc4
+		summarizeBy: none
+		sourceColumn: Raised date
+
+		annotation SummarizationSetBy = User
+
+	column 'Finished date'
+		dataType: dateTime
+		formatString: d mmm yyyy
+		isHidden
+		lineageTag: efe3f9c3-e3f2-5171-9178-4c3d1e768a42
+		summarizeBy: none
+		sourceColumn: Finished date
+
+		annotation SummarizationSetBy = User
 
 	partition Tickets = m
 		mode: import
 		source =
 				let
-				    Source = Json.Document(Web.Contents("http://127.0.0.1:8000/api/v1/powerbi/tickets/", [ApiKeyName="key"])),
-				    #"Converted to Table" = Table.FromList(Source, Splitter.SplitByNothing(), null, null, ExtraValues.Error),
-				    #"Expanded Column1" = Table.ExpandRecordColumn(#"Converted to Table", "Column1", {"ticket_number", "title", "category", "subcategory", "priority", "status", "created_by", "assigned_to", "assigned_to_role", "created_at", "updated_at", "due_by", "resolved_at", "first_response_at", "resolution_time_hours", "first_response_time_hours", "age_hours", "is_sla_breached", "is_open", "csat_rating", "csat_feedback"}, {"ticket_number", "title", "category", "subcategory", "priority", "status", "created_by", "assigned_to", "assigned_to_role", "created_at", "updated_at", "due_by", "resolved_at", "first_response_at", "resolution_time_hours", "first_response_time_hours", "age_hours", "is_sla_breached", "is_open", "csat_rating", "csat_feedback"}),
-				    #"Changed Type" = Table.TransformColumnTypes(#"Expanded Column1",{{"ticket_number", type text}, {"title", type text}, {"category", type text}, {"subcategory", type text}, {"priority", type text}, {"status", type text}, {"created_by", type text}, {"assigned_to", type text}, {"assigned_to_role", type text}, {"created_at", type datetime}, {"updated_at", type datetime}, {"due_by", type datetime}, {"resolved_at", type datetime}, {"first_response_at", type datetime}, {"resolution_time_hours", Int64.Type}, {"first_response_time_hours", Int64.Type}, {"age_hours", type number}, {"is_sla_breached", type logical}, {"is_open", type logical}, {"csat_rating", Int64.Type}, {"csat_feedback", type text}})
+				    // One row per ticket, straight from the website. Change the address under
+				    // Transform data > Edit parameters. The key is asked for once and kept by
+				    // Power BI on this computer; it is never saved in this file.
+				    Source = Json.Document(Web.Contents(#"Feed address", [ApiKeyName = "key"])),
+				    Fields = {
+				        "ticket_number", "title", "category", "subcategory", "business_area", "priority",
+				        "status", "created_by", "assigned_to", "source", "url", "raised_local",
+				        "assigned_local", "first_reply_local", "due_local", "finished_local", "first_reply_minutes", "fix_hours",
+				        "hours_left", "late_by_hours", "csat_rating", "csat_feedback", "as_of",
+				        "is_open", "on_time", "reply_on_time"
+				    },
+				    Rows = Table.FromRecords(Source, Fields, MissingField.UseNull),
+				    Named = Table.RenameColumns(Rows, {
+				        {"ticket_number", "Ticket"}, {"title", "Title"}, {"category", "Category"}, {"subcategory", "Subcategory"},
+				        {"business_area", "Business area"}, {"priority", "Priority"}, {"status", "Status"}, {"created_by", "Requested by"},
+				        {"assigned_to", "Assigned to"}, {"source", "Source"}, {"url", "Link"}, {"raised_local", "Raised"},
+				        {"assigned_local", "Assigned at"}, {"first_reply_local", "First reply at"}, {"due_local", "Deadline"}, {"finished_local", "Finished at"},
+				        {"first_reply_minutes", "First reply minutes"}, {"fix_hours", "Fix hours"}, {"hours_left", "Hours left"}, {"late_by_hours", "Hours late"},
+				        {"csat_rating", "Rating"}, {"csat_feedback", "Comment"}, {"as_of", "As of"}
+				    }),
+				    Typed = Table.TransformColumnTypes(Named, {
+				        {"Ticket", type text}, {"Title", type text}, {"Category", type text}, {"Subcategory", type text}, {"Business area", type text},
+				        {"Priority", type text}, {"Status", type text}, {"Requested by", type text}, {"Assigned to", type text}, {"Source", type text},
+				        {"Link", type text}, {"Raised", type datetime}, {"Assigned at", type datetime}, {"First reply at", type datetime}, {"Deadline", type datetime},
+				        {"Finished at", type datetime}, {"First reply minutes", type number}, {"Fix hours", type number}, {"Hours left", type number}, {"Hours late", type number},
+				        {"Rating", Int64.Type}, {"Comment", type text}, {"As of", type datetime}
+				    }, "en-US"),
+				    // A person reads "Not set" more easily than an empty cell
+				    Filled = Table.ReplaceValue(Table.ReplaceValue(Table.ReplaceValue(Typed,
+				        null, "Not set", Replacer.ReplaceValue, {"Priority"}),
+				        null, "No category yet", Replacer.ReplaceValue, {"Category"}),
+				        null, "No business area", Replacer.ReplaceValue, {"Business area"}),
+				    Verdict = (yes) => if yes = true then "On time" else if yes = false then "Late" else null,
+				    Open = Table.AddColumn(Filled, "Open", each if [is_open] = true then "Open" else "Closed", type text),
+				    Result = Table.AddColumn(Open, "Result", each Verdict([on_time]), type text),
+				    Reply = Table.AddColumn(Result, "Reply", each Verdict([reply_on_time]), type text),
+				    // Open tickets, by how soon their deadline is
+				    DueOrder = Table.AddColumn(Reply, "Due order", each
+				        if [is_open] <> true then null
+				        else if [Hours left] = null then 5
+				        else if [Hours left] < 0 then 1
+				        else if Date.From([Deadline]) <= Date.From([As of]) then 2
+				        else if Date.From([Deadline]) <= Date.AddDays(Date.From([As of]), 3) then 3
+				        else 4, Int64.Type),
+				    Due = Table.AddColumn(DueOrder, "Due", each
+				        if [Due order] = null then null
+				        else {"Late", "Due today", "Next 3 days", "Later", "Not looked at yet"}{[Due order] - 1}, type text),
+				    // Tickets finished late, by how far past the deadline
+				    HowLateOrder = Table.AddColumn(Due, "How late order", each
+				        if [Hours late] = null then null
+				        else if [Hours late] < 2 then 1
+				        else if [Hours late] < 8 then 2
+				        else if [Hours late] < 16 then 3
+				        else 4, Int64.Type),
+				    HowLate = Table.AddColumn(HowLateOrder, "How late", each
+				        if [How late order] = null then null
+				        else {"Under 2 h", "2 to 8 h", "8 to 16 h", "Over 16 h"}{[How late order] - 1}, type text),
+				    // When people ask for help
+				    WeekdayOrder = Table.AddColumn(HowLate, "Weekday order", each
+				        List.Min({Date.DayOfWeek([Raised], Day.Monday) + 1, 6}), Int64.Type),
+				    Weekday = Table.AddColumn(WeekdayOrder, "Weekday", each
+				        {"Mon", "Tue", "Wed", "Thu", "Fri", "Weekend"}{[Weekday order] - 1}, type text),
+				    HourOrder = Table.AddColumn(Weekday, "Hour order", each
+				        List.Max({7, List.Min({18, Time.Hour([Raised])})}), Int64.Type),
+				    Hour = Table.AddColumn(HourOrder, "Hour", each
+				        if [Hour order] = 7 then "Before 8" else if [Hour order] = 18 then "After 6"
+				        else Text.From(if [Hour order] > 12 then [Hour order] - 12 else [Hour order]) & (if [Hour order] < 12 then " am" else " pm"), type text),
+				    RaisedDate = Table.AddColumn(Hour, "Raised date", each Date.From([Raised]), type date),
+				    FinishedDate = Table.AddColumn(RaisedDate, "Finished date", each if [Finished at] = null then null else Date.From([Finished at]), type date),
+				    Tickets = Table.RemoveColumns(FinishedDate, {"is_open", "on_time", "reply_on_time"})
 				in
-				    #"Changed Type"
+				    Tickets
 
 	annotation PBI_NavigationStepName = Navigation
 
 	annotation PBI_ResultType = Table
-

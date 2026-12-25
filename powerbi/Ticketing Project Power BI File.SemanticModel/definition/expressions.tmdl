@@ -1,0 +1,5 @@
+/// Where the website serves the report's data.
+expression 'Feed address' = "http://127.0.0.1:8000/api/v1/powerbi/tickets/" meta [IsParameterQuery=true, Type="Text", IsParameterQueryRequired=true]
+	lineageTag: 41be3c01-8902-588a-b055-03ecd25a4be5
+
+	annotation PBI_ResultType = Text

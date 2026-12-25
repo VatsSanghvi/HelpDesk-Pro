@@ -11,7 +11,7 @@
       "type": "SharedResources"
     },
     "customTheme": {
-      "name": "HelpDeskProTheme-d5c74e18.json",
+      "name": "HelpDeskProRunway.json",
       "reportVersionAtImport": {
         "visual": "2.12.0",
         "report": "3.4.0",
@@ -40,7 +40,7 @@
           "expanded": {
             "expr": {
               "Literal": {
-                "Value": "true"
+                "Value": "false"
               }
             }
           }
@@ -65,9 +65,14 @@
       "type": "RegisteredResources",
       "items": [
         {
-          "name": "HelpDeskProTheme-d5c74e18.json",
-          "path": "HelpDeskProTheme-d5c74e18.json",
+          "name": "HelpDeskProRunway.json",
+          "path": "HelpDeskProRunway.json",
           "type": "CustomTheme"
+        },
+        {
+          "name": "logo.png",
+          "path": "logo.png",
+          "type": "Image"
         }
       ]
     }

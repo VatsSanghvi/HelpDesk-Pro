@@ -1,0 +1,83 @@
+/// Every day of the last two years. In "Days back" the day of the data is 1 and the day before it 2;
+/// in "Months back" the month of the data is 1. Starting at 1 keeps empty dates, which DAX reads as 0, out.
+table Calendar
+	lineageTag: fa37d28c-a7d3-515b-81e2-6e20394580ad
+
+	column Date
+		dataType: dateTime
+		formatString: d mmm yyyy
+		lineageTag: 36a4b453-aca8-567c-9d5b-7b3bb71395e8
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+		annotation SummarizationSetBy = User
+
+	/// "Jan" to "Dec" for the last 12 months, "Jan 2025" for older ones.
+	column Month
+		dataType: string
+		lineageTag: 16f4eda9-aea0-563b-9638-15e8e677239e
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month]
+		sortByColumn: 'Month start'
+
+		annotation SummarizationSetBy = User
+
+	column 'Month start'
+		dataType: dateTime
+		isHidden
+		formatString: mmm yyyy
+		lineageTag: 430ecfaa-6916-54c2-9257-f63956eaccc2
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month start]
+
+		annotation SummarizationSetBy = User
+
+	column 'Months back'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: e6a4e82d-bb46-597e-8cf9-76d295bac4c9
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Months back]
+
+		annotation SummarizationSetBy = User
+
+	column 'Days back'
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: b821a1d3-41be-5711-b2bd-e664d5b02f98
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Days back]
+
+		annotation SummarizationSetBy = User
+
+	column 'Working day'
+		dataType: boolean
+		isHidden
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: ad1a093e-c1ba-5a11-b535-ee57f1a130a3
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Working day]
+
+		annotation SummarizationSetBy = User
+
+	partition Calendar = calculated
+		mode: import
+		source =
+				VAR LastDay = COALESCE(MAX(Tickets[As of]), NOW())
+				RETURN
+				    ADDCOLUMNS(
+				        CALENDAR(DATE(YEAR(LastDay) - 2, MONTH(LastDay), 1), EOMONTH(LastDay, 0)),
+				        "Month", IF(DATEDIFF([Date], LastDay, MONTH) < 12, FORMAT([Date], "mmm"), FORMAT([Date], "mmm yyyy")),
+				        "Month start", DATE(YEAR([Date]), MONTH([Date]), 1),
+				        "Months back", DATEDIFF([Date], LastDay, MONTH) + 1,
+				        "Days back", DATEDIFF([Date], LastDay, DAY) + 1,
+				        "Working day", WEEKDAY([Date], 2) <= 5
+				    )

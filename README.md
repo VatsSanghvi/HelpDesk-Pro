@@ -1,10 +1,10 @@
 # 🎫 HelpDesk Pro — IT Support Ticketing & Analytics System
 
-A full-stack IT helpdesk and ticket management system built with **Django**, with two analytics surfaces on top of it: an in-application operational dashboard for the support team, and a four-page **Power BI** report for stakeholders. Role-based access control, a REST API, automated SLA tracking, and CSV/Excel export.
+A full-stack IT helpdesk and ticket management system built with **Django**, with two analytics surfaces on top of it: an in-application operational dashboard for the support team, and a six-page **Power BI** report for stakeholders. Role-based access control, a REST API, automated SLA tracking, and CSV/Excel export.
 
 [![HelpDesk Pro in 30 seconds](brag-output/brag.jpg)](brag-output/brag.mp4)
 
-**▶ [Watch the 30-second demo video](brag-output/brag.mp4)**: an employee raises a ticket, an Admin triages it and its SLA clock starts, the triage board and dashboard, all four Power BI pages, and how the data flows from Django to Power BI.
+**▶ [Watch the 30-second demo video](brag-output/brag.mp4)**: an employee raises a ticket, an Admin triages it and its SLA clock starts, the triage board and dashboard, and how the data flows from Django to Power BI. The Power BI pages in it are from the earlier version of the report.
 
 > The Power BI report is stored in **PBIP format** — plain-text JSON, version-controlled in this repository alongside the Django source. Every visual, measure and theme change is reviewable as a diff.
 
@@ -25,7 +25,7 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 
 ### Analytics
 - **In-app dashboard** — KPI cards, 7-day volume chart, priority donut, category progress bars, team workload
-- **Power BI report** — 4 pages, 13 DAX measures, cross-page slicers *(see below)*
+- **Power BI report** — six pages, each led by a sentence that says what is going on *(see below)*
 - **CSV & Excel export** — all active filters carry through to the download
 
 ### Technical
@@ -50,56 +50,42 @@ The reasoning behind the design is in [`docs/UI_PRODUCT_REDESIGN.md`](docs/UI_PR
 
 ## 📊 Power BI Report
 
-Four pages on a shared 1280×720 grid. Every page carries the same five slicers — created-date range, category, priority, status, assignee — so a filter applied anywhere holds across the whole report.
+Made for people who never open the app: open it, click **Refresh**, and read the sentence at the top of each page. The sentence, the figures and the chart titles are all worked out from the data, so they change with it.
 
-| Page | Question it answers | Key visuals |
-|---|---|---|
-| **Overview** | How is the service doing overall? | 5 KPI callouts, monthly volume trend, priority donut, status breakdown, resolution time by category, open-ticket queue by age |
-| **SLA & Aging** | Where are we missing commitments? | Breaches over time / by category / by assignee, plus a breached-ticket table sorted oldest-first |
-| **Category Deep-Dive** | Which problem areas cost us most? | Top-10 subcategories, resolution time by category, expandable category→subcategory matrix |
-| **Agent Workload** | How is work distributed? | Open vs resolved by assignee, resolution time by assignee, agent scorecard by person and role |
+| Page | The question it answers |
+|---|---|
+| **Overview** | Do we finish on time, and if not, why? |
+| **Today** | What needs attention right now? Ticket numbers open the ticket in the app |
+| **Deadlines** | Where do we finish late, and by how much? |
+| **Demand** | What do people ask for, and when? |
+| **Team** | Who is doing what, and who has too much? |
+| **Satisfaction** | Are people happy with the help they get? |
+
+Choose a period, a business area or a priority once and it holds on every page. The report uses three colours: ink for the main thing, stone for the rest, and orange only for late or under target.
 
 ### How the data gets there
 
 ```
-Django ORM  →  /api/v1/powerbi/tickets/  →  Power Query (Web.Contents)  →  Tickets table  →  13 DAX measures
-              flat JSON, key-authenticated        Import mode                 21 columns
+Django  →  /api/v1/powerbi/tickets/  →  Power Query  →  Tickets, Calendar and Period tables  →  154 DAX measures
+           one row per ticket, needs a key    Import mode
 ```
 
-Power BI never touches the database directly. The reporting endpoint returns one flat row per ticket with foreign keys already resolved to readable text — Power BI's JSON parser handles flat records far more reliably than nested objects, and it keeps the reporting contract decoupled from internal model changes.
+Power BI never touches the database. The app decides once whether a ticket is open, on time or late, and the website, the exports and the report all use that answer, so their figures always agree.
 
 ### Selected DAX measures
 
 ```dax
-SLA Compliance % =
-DIVIDE(
-    CALCULATE(COUNTROWS(Tickets), Tickets[is_sla_breached] = FALSE),
-    COUNTROWS(Tickets),
-    0
-)
+On time % = DIVIDE([Finished on time] + 0, [Finished on time] + [Finished late])
 
-Avg Resolution Time (Hrs) = AVERAGE(Tickets[resolution_time_hours])
-
-Unassigned Tickets =
-CALCULATE(COUNTROWS(Tickets), Tickets[assigned_to] = "Unassigned")
+Detail Overview =
+VAR Cause = [Main cause]
+VAR Area = [Most affected area]
+RETURN
+    IF(ISBLANK(Cause), "Nothing was finished late.",
+        "Main cause: " & LOWER(Cause) & "." & IF(NOT ISBLANK(Area), " Most affected: " & Area & "."))
 ```
 
-Metrics are calculated in the model rather than pre-computed in Python, so they respond correctly to whatever the user filters to.
-
-### Opening it
-
-Requires **Power BI Desktop** with the PBIP preview feature enabled. Open `powerbi/Ticketing Project Power BI File.pbip`. The Django server must be running at `http://127.0.0.1:8000` for a refresh to succeed.
-
-```
-powerbi/
-├── Ticketing Project Power BI File.pbip
-├── ...Report/
-│   ├── definition/pages/          # one folder per page, one folder per visual
-│   ├── definition/report.json     # theme registration, report settings
-│   └── StaticResources/           # custom theme JSON
-└── ...SemanticModel/
-    └── definition/tables/         # TMDL — columns, 13 measures, Power Query source
-```
+How to open it, connect it and change the target is in [`powerbi/README.md`](powerbi/README.md).
 
 ---
 
@@ -244,13 +230,13 @@ python manage.py test
 
 ---
 
-## 🔍 What the data showed
+## 🔍 What building the report showed
 
-Building the Power BI layer surfaced three things the in-app dashboard had been hiding. They're documented rather than papered over:
+The tickets are made up, but the problems the report uncovered in the app were real:
 
-- **`csat_rating` and `first_response_at` are populated on 0 of 32 tickets.** Both fields are captured correctly by the application, but nothing in the sample dataset has been rated or given a first response yet. The three dependent measures return blank, so those visuals were removed rather than shipped empty.
-- **Six tickets have no assignee — and all six are still open.** A triage gap no existing view made visible. This is why the Agent Workload page and the Unassigned Tickets KPI exist.
-- **SLA compliance sits at 62.5%** (12 of 32 breached, concentrated in June). Average resolution time is 23.1 hours but ranges from 16.2h for Hardware to 34.5h for Network & Connectivity — a spread only visible once resolution time was broken out by category.
+- **The on-time figure was wrong.** A late ticket stopped counting as late as soon as it was closed, so on fresh demo data the report said 90% when the true figure was 75%. The rule now lives in one place, with tests.
+- **Averages hid the usual case.** One ticket that waits three weeks moves an average a lot. Reply and fix times are now medians, in working hours.
+- **One total hides where the problem is.** In the demo data 85% of tickets finish on time, but hardware for Retail Banking is at 65%. The Deadlines page exists to make that visible.
 
 ---
 

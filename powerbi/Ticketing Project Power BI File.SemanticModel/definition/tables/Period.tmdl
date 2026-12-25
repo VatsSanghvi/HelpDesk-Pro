@@ -1,0 +1,33 @@
+/// The choices in the period list at the top of each page.
+table Period
+	lineageTag: f9b80eae-f18e-5416-ab72-dceab4e12fe8
+
+	column Period
+		dataType: string
+		lineageTag: 89fabd9d-70dc-5a65-a611-372918fa4ccd
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Period]
+		sortByColumn: Months
+
+		annotation SummarizationSetBy = User
+
+	column Months
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: f99141ba-81cc-570a-a349-060d53e3c97c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Months]
+
+		annotation SummarizationSetBy = User
+
+	partition Period = calculated
+		mode: import
+		source =
+				DATATABLE(
+				    "Period", STRING,
+				    "Months", INTEGER,
+				    {{"Last month", 1}, {"Last 3 months", 3}, {"Last 12 months", 12}}
+				)

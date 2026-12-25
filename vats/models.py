@@ -408,6 +408,19 @@ class Ticket(models.Model):
         return self.is_sla_breached or self.on_time is False
 
     @property
+    def seconds_left(self):
+        """Counted time until an open ticket's deadline, negative once it has passed."""
+        if not self.due_by or not self.is_open():
+            return None
+        now = timezone.now()
+        return counted_seconds(now, self.due_by) or -counted_seconds(self.due_by, now)
+
+    @property
+    def late_by_seconds(self):
+        """How far past its deadline a ticket was finished, in counted time. None when it was on time."""
+        return counted_seconds(self.due_by, self.resolved_at) if self.on_time is False else None
+
+    @property
     def resolution_time_hours(self):
         """Hours from creation to resolution. Used for avg resolution time KPI."""
         if not self.resolved_at:
@@ -560,12 +573,8 @@ class Ticket(models.Model):
         state = self.sla_state
         if state not in ('remaining', 'critical', 'breached'):
             return None
-        now, window = timezone.now(), float(self.sla_window_hours or 24) * 3600
-        if state == 'breached':
-            used, tone = 1 + counted_seconds(self.due_by, now) / window, 'late'
-        else:
-            used = 1 - counted_seconds(now, self.due_by) / window
-            tone = 'soon' if used >= 0.75 or state == 'critical' else 'ok'
+        used = 1 - self.seconds_left / (float(self.sla_window_hours or 24) * 3600)
+        tone = 'late' if state == 'breached' else 'soon' if used >= 0.75 or state == 'critical' else 'ok'
         pct = max(0.0, min(used / self.SLA_TRACK_SPAN, 1.0)) * 100
         return {'pct': round(pct, 1), 'tone': tone, 'used': max(0, round(used * 100))}
 

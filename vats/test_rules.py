@@ -357,7 +357,14 @@ class ReportedFigureTests(RuleData):
             row = self.feed()["Finished late"]
         self.assertEqual((row["first_reply_minutes"], row["fix_hours"], row["reply_on_time"]), (90, 9.5, False))
         self.assertEqual((row["raised_local"], row["finished_local"]), ("2026-10-09T17:00:00", "2026-10-13T10:00:00"))
+        self.assertEqual((row["hours_left"], row["url"]), (None, f"http://testserver/ticket_detail/{self.late.pk}"))
         self.assertRegex(row["as_of"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$")
+
+    @override_settings(SLA_WORKING_HOURS_ONLY=False)
+    def test_the_feed_says_how_late_each_ticket_is(self):
+        rows = self.feed()
+        self.assertEqual((rows["Finished late"]["late_by_hours"], rows["Finished on time"]["late_by_hours"]), (1.0, None))
+        self.assertAlmostEqual(rows["Open and overdue"]["hours_left"], -1, places=1)
 
     def test_the_feed_does_not_query_per_ticket(self):
         with self.assertNumQueries(1):
