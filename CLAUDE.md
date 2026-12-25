@@ -15,9 +15,11 @@ Manager or a Viewer, without reseeding.
 
 ## The database
 
-`db.sqlite3` is git-ignored. The owner shares a seeded copy directly with the
-people who should see the project. Never commit it, and never overwrite or
-delete someone's local copy. To build a fresh one:
+`db.sqlite3` is committed on purpose, so that everyone who pulls the project
+sees the same demo data. It holds only fictional data; never commit it with
+real people or real tickets in it. Commit it when the owner wants to share a
+change in the data, and never overwrite or delete someone's local copy without
+asking. To build a fresh one:
 
 ```bash
 python manage.py migrate
