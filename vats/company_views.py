@@ -2,6 +2,8 @@
 The settings page, where an Admin puts in the company's own name, logo, hours
 and days off, and the logo itself.
 """
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.http import FileResponse, Http404
@@ -13,7 +15,7 @@ from registration.decorators import admin_required
 from . import attachments
 from .company import company
 from .forms import CompanyForm
-from .models import Company
+from .models import BackgroundRun, Company
 
 
 @login_required
@@ -26,8 +28,10 @@ def company_settings(request):
         form.save(request.user)
         messages.success(request, 'Settings saved. Tickets that already have a deadline keep it.')
         return redirect('company_settings')
+    last_run = BackgroundRun.last()
     return render(request, 'vats/company_settings.html', {
         'form': form, 'coming': company().coming_days_off(timezone.localdate()),
+        'last_run': last_run, 'running': bool(last_run) and last_run > timezone.now() - timedelta(hours=1),
     })
 
 

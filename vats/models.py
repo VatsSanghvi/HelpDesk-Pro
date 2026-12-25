@@ -293,6 +293,10 @@ class Ticket(models.Model):
         _("Response Due By"), null=True, blank=True,
         help_text="Response SLA deadline: raised time plus the response target.",
     )
+    # The deadline IT was last warned about (vats/deadlines.py). A new deadline
+    # is another moment, so it is warned about again.
+    soon_told_for    = models.DateTimeField(null=True, blank=True, editable=False)
+    late_told_for    = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = TicketQuerySet.as_manager()
 
@@ -817,6 +821,7 @@ class Company(models.Model):
     province           = models.CharField(max_length=2, blank=True, help_text="Its public holidays are days off.")
     days_off           = models.TextField(blank=True, help_text="One on each line: 2027-12-27 Office closed")
     working_hours_only = models.BooleanField(default=True, help_text="Off: deadlines run day and night.")
+    deadline_warnings  = models.BooleanField(default=True, help_text="IT hears when a deadline is near or missed.")
     time_zone          = models.CharField(max_length=50)
     changed_by         = models.ForeignKey("registration.User", null=True, on_delete=models.SET_NULL)
     changed_at         = models.DateTimeField(auto_now=True)
@@ -899,3 +904,20 @@ class Company(models.Model):
             names = ', '.join(self.DAYS[day] for day in days)
         holidays = f', except public holidays in {PROVINCES[self.province]}' if self.province else ''
         return f'{clock(self.opens)} to {clock(self.closes)}, {names}{holidays}'
+
+
+class BackgroundRun(models.Model):
+    """
+    When `python manage.py background` last looked at the deadlines. There is one
+    row. The settings page reads it to say when that program is not running,
+    because nobody would notice warnings that never come.
+    """
+    at = models.DateTimeField()
+
+    @classmethod
+    def note(cls):
+        cls.objects.update_or_create(pk=1, defaults={'at': timezone.now()})
+
+    @classmethod
+    def last(cls):
+        return cls.objects.values_list('at', flat=True).first()

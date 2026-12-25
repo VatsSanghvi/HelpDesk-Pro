@@ -239,7 +239,7 @@ The token names `green`, `green-deep`, `green-wash` and `theatre*` are kept from
 - **Signal Wash / Edge**: alert and danger-hover surfaces, the clock's pale last-quarter zone.
 
 ### Named Rules
-**The One Signal Rule.** Vermilion means time is short or something is wrong. It is never used for categories, charts of neutral data, avatars or decoration. In an email it marks the one thing that changed.
+**The One Signal Rule.** Vermilion means time is short or something is wrong. It is never used for categories, charts of neutral data, avatars or decoration. In an email it marks the one thing that changed, or the deadline the email warns about.
 
 **The Weight Not Hue Rule.** Urgency is drawn by how much ink a mark carries. No state depends on colour alone: squares hold a digit, clocks have words, status has a dot fill or icon, and Untriaged is dashed.
 
@@ -306,6 +306,8 @@ Every email shares one frame (`templates/emails/layout.html`): an ink band with 
 
 What changed stands in a Signal Wash panel with a Signal Edge border: the field, its new value large and bold, and "was ..." for the old one. It is the only colour in the email, and the one place the signal means "look here" instead of "time is short", because an email has no clock to compete with. A note and the names of its files are shown in the same panel. Below it, the ticket's steps are drawn as five bars, filled in ink up to the current one, then the facts in hairline rows and one ink button.
 
+A warning has its deadline in that panel: "Due" or "Late since", the moment large and bold, the time left under it. It names the moment and never only a countdown, which is wrong by the time somebody reads it. Several deadlines at once are one email with a list. The most urgent group stands in the panel; when others are only due soon, they follow in a plain box with a hairline border.
+
 Emails are built from tables with inline styles and use no pictures or web fonts, because many inboxes ignore or block them. Each one also has a plain text version with the same words in the same order.
 
 ## Do's and Don'ts
@@ -325,6 +327,6 @@ Emails are built from tables with inline styles and use no pictures or web fonts
 - **Don't** make it playful: no illustration, mascots or celebratory motion.
 - **Don't** colour the status of a ticket in progress.
 - **Don't** add shadows to panels, tables or figures.
-- **Don't** highlight anything in an email except what changed.
+- **Don't** highlight anything in an email except what changed or what is running out.
 - **Don't** add a second typeface, capitals or letter-spaced labels.
 - **Don't** animate anything on load beyond the clock fill, the runway chips fading in and the meters, and never animate layout properties.

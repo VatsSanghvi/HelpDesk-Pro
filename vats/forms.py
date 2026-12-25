@@ -323,12 +323,15 @@ class CompanyForm(forms.ModelForm):
 
     class Meta:
         model = Company
-        fields = ('name', 'logo', 'opens', 'closes', 'work_days', 'working_hours_only', 'time_zone', 'province', 'days_off')
-        labels = {'working_hours_only': 'Deadlines count only these hours', 'days_off': 'Other days off'}
+        fields = ('name', 'logo', 'opens', 'closes', 'work_days', 'working_hours_only', 'deadline_warnings', 'time_zone',
+                  'province', 'days_off')
+        labels = {'working_hours_only': 'Deadlines count only these hours', 'days_off': 'Other days off',
+                  'deadline_warnings': 'Warn IT about deadlines'}
         help_texts = {
             'name': 'Shown on every page and in every email.',
             'logo': 'PNG, JPG or WebP, up to 1 MB. It is shown on white.',
             'working_hours_only': 'When this is off, deadlines run day and night.',
+            'deadline_warnings': 'The manager gets an email when a quarter of the time is left. When it has run out, Admins get one too.',
             'days_off': 'One on each line: the date, then what it is.',
         }
         widgets = {

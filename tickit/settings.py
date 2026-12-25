@@ -57,7 +57,7 @@ if not WORK_DAYS or not 0 <= WORK_START_HOUR < WORK_END_HOUR <= 24 or not set(WO
 # False makes SLA deadlines run day and night instead.
 SLA_WORKING_HOURS_ONLY = env.bool('SLA_WORKING_HOURS_ONLY', default=True)
 
-# Support mailbox: emails sent here become tickets (python manage.py fetch_mail)
+# Support mailbox: emails sent here become tickets (python manage.py background)
 SUPPORT_IMAP_HOST     = env('SUPPORT_IMAP_HOST', default='imap.gmail.com')
 SUPPORT_IMAP_USER     = env('SUPPORT_IMAP_USER', default='')
 SUPPORT_IMAP_PASSWORD = env('SUPPORT_IMAP_PASSWORD', default='')

@@ -10,8 +10,8 @@ One message goes one of four ways:
 
 Files on the email go along with it, when vats/attachments.py accepts them.
 
-The mailbox reader (management command fetch_mail) only fetches; all the
-decisions are here so they can be tested without a mail server.
+The mailbox reader (vats/mailbox.py) only fetches; all the decisions are here so
+they can be tested without a mail server.
 """
 import email
 import re
@@ -22,11 +22,12 @@ from urllib.parse import unquote
 
 from django.conf import settings
 from django.core.files.base import ContentFile
+from django.db import transaction
 
 from registration.models import User
 from . import workflow
 from .attachments import MAX_FILES, names, refusal
-from .mailer import ONLY_IT
+from .mailer import ONLY_IT, one_delivery
 from .models import Attachment, Category, Detail, InboundEmail, Subcategory, Ticket, notify
 
 TICKET_NUMBER = re.compile(r'\bTKT\d{6,}\b', re.IGNORECASE)
@@ -212,8 +213,15 @@ def accept(held):
 
 
 def process_message(raw):
-    """Handle one raw email (bytes). Returns (outcome, object_or_None)."""
-    message = email.message_from_bytes(raw, policy=policy.default)
+    """
+    Handle one raw email (bytes). Returns (outcome, object_or_None). It happens
+    completely or not at all, so an email that failed can be tried again.
+    """
+    with one_delivery(all_or_nothing=True), transaction.atomic():
+        return _handle(email.message_from_bytes(raw, policy=policy.default))
+
+
+def _handle(message):
     sender_name, sender = parseaddr(str(message.get('From', '')))
     sender = sender.lower()
     subject = str(message.get('Subject', '')).strip()

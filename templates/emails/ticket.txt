@@ -5,7 +5,9 @@
 {% endif %}{% if changed %}
 WHAT CHANGED
 {% for line in changed %}{{ line.label }}: {{ line.value }}{% if line.old %} (was {{ line.old }}){% endif %}
-{% endfor %}{% endif %}{% if note %}
+{% endfor %}{% endif %}{% if deadline %}
+{{ deadline.label }}: {{ deadline.value }}{% if deadline.left %} ({{ deadline.left }}){% endif %}
+{% endif %}{% if note %}
 {{ note }}
 {% endif %}{% if files %}
 Files: {{ files }}
@@ -18,5 +20,5 @@ Files: {{ files }}
 {{ link_text }}: {{ link }}
 {% endif %}
 --
-You get this email because {{ why }}.{% if answer %} {{ answer }}{% elif link %} To add something, open the ticket and post a note.{% endif %}
+You get this email because {{ why }}.{% if answer %} {{ answer }}{% elif link %} To add something, open the ticket and post a note.{% endif %}{% if deadline %} An Admin can switch these warnings off in the company settings.{% endif %}
 {% endautoescape %}

@@ -42,6 +42,35 @@ deadline before it is missed instead of after.
   error. They share one template now, which also links each hint to its field
   for screen readers.
 
+**Deadline warnings**
+
+- The manager on a ticket hears when a quarter of its time is left. Once the
+  deadline has passed, every Admin hears too. Until now a missed deadline was
+  only noticed by someone who happened to look.
+- Made so that people keep reading them. Each deadline is told about once, and
+  whatever is found at the same moment is one email per person, the most urgent
+  first. An Admin can switch the warnings off.
+- An email names the moment ("due Fri 25 Dec, 15:00"), because a countdown is
+  wrong by the time somebody reads it.
+- `python manage.py background` is one program for the work that goes on when
+  nobody has the site open: these warnings and the support mailbox. The
+  settings page says so when it is not running, because nobody notices
+  warnings that never come.
+
+**Two flaws found in reading the mailbox**
+
+- An email was marked as read before it was a ticket, so a crash in between
+  lost it. Now it becomes a ticket completely or not at all, and is marked
+  afterwards.
+- The mail server did not have to prove who it was before it got the password.
+
+**Tests**
+
+- 336, up from 239. For the warnings, every rule in the code was also broken on
+  purpose to see that a test fails. That found two rules no test was watching.
+- The new program was run against a real mail server, and picked up again by
+  itself after the connection was cut.
+
 ---
 
 ## [v4.0] — 2026-12-25 — Ready to show customers: true numbers, a new Power BI report, new emails

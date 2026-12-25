@@ -85,7 +85,7 @@ class CompanyFixture(FileFixture):
 
     def values(self, **changes):
         data = {"name": "Acme IT", "opens": 9 * 60, "closes": 18 * 60, "work_days": ["0", "1", "2", "3", "4"],
-                "province": "", "days_off": "", "working_hours_only": "on", "time_zone": "America/Toronto", **changes}
+                "province": "", "days_off": "", "working_hours_only": "on", "deadline_warnings": "on", "time_zone": "America/Toronto", **changes}
         return {name: value for name, value in data.items() if value is not None}
 
     def save(self, **changes):

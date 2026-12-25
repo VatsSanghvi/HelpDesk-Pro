@@ -1,0 +1,15 @@
+{% autoescape off %}{{ heading }}
+{% for section in sections %}{% if sections.1 %}
+{{ section.title|upper }}
+{% endif %}{% for row in section.rows %}
+{{ row.title }}
+{{ row.facts|join:" · " }}
+{% if row.link %}{{ row.link }}
+{% endif %}{% endfor %}{% if section.more %}
+and {{ section.more }} more
+{% endif %}{% endfor %}{% if link %}
+Open the dashboard: {{ link }}
+{% endif %}
+--
+You get this email because {{ why }}. To add something, open the ticket and post a note. An Admin can switch these warnings off in the company settings.
+{% endautoescape %}

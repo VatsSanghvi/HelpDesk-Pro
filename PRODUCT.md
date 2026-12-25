@@ -47,6 +47,10 @@ and Excel export, a REST API, and a Power BI report.
 - Priorities P1 Critical, P2 High, P3 Moderate, P4 Low. Each has a response SLA (raised to first response) and a resolution SLA (first response to completion), set by Admin-managed SLA policies per customer, product, service or contact.
 - An email goes out when a ticket is raised and each time it changes (status,
   priority, person or note), with the change highlighted at the top.
+- The IT team is warned about deadlines by email and in the bell: the manager
+  when a quarter of a ticket's time is left, every Admin once it is late.
+- A second program beside the site (`python manage.py background`) sends those
+  warnings and reads the support mailbox.
 - A separate six-page Power BI report reads a key-authenticated feed. It uses
   the app's own colours and the same figures.
 

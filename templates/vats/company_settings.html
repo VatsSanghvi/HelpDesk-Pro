@@ -53,6 +53,10 @@
       </fieldset>
       {% include 'partials/field.html' with field=form.time_zone %}
       {% include 'partials/field.html' with field=form.working_hours_only %}
+      {% include 'partials/field.html' with field=form.deadline_warnings %}
+      {% if here.deadline_warnings and not running %}
+      <div class="alert alert-error alert-inline">{% icon 'triangle-alert' %}<span>No warnings go out: the background program is not running.{% if last_run %} It last ran on {{ last_run|date:"j M Y, H:i" }}.{% endif %} Start it on the server with <code>python manage.py background</code>.</span></div>
+      {% endif %}
     </div>
   </section>
 

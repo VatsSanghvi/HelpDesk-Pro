@@ -1,0 +1,21 @@
+{% extends 'emails/layout.html' %}
+{% block title %}{{ heading }}{% endblock %}
+{% block preview %}{% for section in sections %}{% for row in section.rows|slice:":3" %}{{ row.title }}. {% endfor %}{% endfor %}{% endblock %}
+
+{% block body %}
+          <h1 style="margin:0;font-size:26px;line-height:1.2;font-weight:bold;color:#1c1f25;">{{ heading }}</h1>
+          {% for section in sections %}
+          <table {% if forloop.first %}class="changed" bgcolor="#fbe7dd" {% endif %}width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0 0;border:1px solid {% if forloop.first %}#f0b69c{% else %}#e3dfd7{% endif %};border-radius:6px;">
+            {% if sections.1 %}<tr><th scope="col" align="left" style="padding:14px 18px 0;font-size:14px;line-height:1.4;font-weight:bold;color:#1c1f25;">{{ section.title }}</th></tr>{% endif %}
+            {% for row in section.rows %}<tr><td style="padding:{% if not forloop.first %}10{% elif sections.1 %}6{% else %}14{% endif %}px 18px {% if forloop.last and not section.more %}16{% else %}10{% endif %}px;{% if not forloop.first %}border-top:1px solid {% if forloop.parentloop.first %}#f0b69c{% else %}#e3dfd7{% endif %};{% endif %}">
+              <span style="font-size:16px;line-height:1.4;font-weight:bold;color:#1c1f25;">{% if row.link %}<a href="{{ row.link }}" style="color:#1c1f25;">{{ row.title }}</a>{% else %}{{ row.title }}{% endif %}</span>
+              <span style="display:block;margin-top:2px;font-size:14px;line-height:1.5;color:#3d424b;">{% for fact in row.facts %}<span style="display:inline-block;">{{ fact }}</span>{% if not forloop.last %} · {% endif %}{% endfor %}</span>
+            </td></tr>{% endfor %}
+            {% if section.more %}<tr><td style="padding:10px 18px 16px;border-top:1px solid {% if forloop.first %}#f0b69c{% else %}#e3dfd7{% endif %};font-size:14px;line-height:1.5;color:#3d424b;">and {{ section.more }} more</td></tr>{% endif %}
+          </table>
+          {% endfor %}
+
+          {% if link %}{% include 'emails/button.html' with text='Open the dashboard' %}{% endif %}
+{% endblock %}
+
+{% block foot %}You get this email because {{ why }}. To add something, open the ticket and post a note. An Admin can switch these warnings off in the company settings.{% endblock %}

@@ -15,8 +15,11 @@ from django.utils import timezone
 
 from registration.models import User
 from vats.attachments import refusal
+from vats.deadlines import check_deadlines
 from vats.forms import SlaPolicyForm
-from vats.models import Attachment, Category, Customer, Product, Service, SlaPolicy, Subcategory, Ticket
+from vats.models import (
+    Attachment, Category, Customer, Notification, Product, Service, SlaPolicy, Subcategory, Ticket,
+)
 from vats.sla import matching_policies, policy_for
 
 PASSWORD = "Sup3r-secret-pass"
@@ -360,6 +363,16 @@ class DemoDataTests(TestCase):
         self.addCleanup(folder.cleanup)
         self.enterContext(self.settings(MEDIA_ROOT=folder.name))
         self.folder = Path(folder.name)
+
+    def test_the_late_tickets_were_already_warned_about(self):
+        self.seed("--showcase-only")
+        late, before = Ticket.objects.overdue(), Notification.objects.filter(kind="SLA")
+        texts = list(before.values_list("text", flat=True))
+        self.assertEqual(len(texts), 2 * len(late))             # the Manager and the Admin
+        for ticket in late:
+            self.assertEqual(sum(ticket.number in text and "ate since" in text for text in texts), 2)
+        check_deadlines()
+        self.assertFalse(Notification.objects.filter(kind="SLA", text__contains="late").exclude(text__in=texts).exists())
 
     def test_some_tickets_carry_files_and_a_reset_leaves_none_behind(self):
         for args in (["--showcase-only"], ["--reset", "--showcase-only"]):

@@ -28,12 +28,14 @@ SMTP = 'tickit.email_backend.EmailBackend'
 # Starts the subject of an email that nobody outside IT gets. It is also how
 # vats/inbound.py knows that an answer to it must stay inside IT.
 ONLY_IT = 'Only for IT'
+SHORT = 'D j M, H:i'
+LIST_LENGTH = 25
 _collected = ContextVar('collected_emails', default=None)
 
 
-def _moment(value):
-    """A time on the company's clock, with the zone named: the reader may be anywhere."""
-    return date_format(timezone.localtime(value, company().zone), 'D j M Y, H:i T')
+def moment(value, form='D j M Y, H:i T'):
+    """A time on the company's clock. The full form names the zone: the reader may be anywhere."""
+    return date_format(timezone.localtime(value, company().zone), form)
 
 
 def _facts(ticket, person):
@@ -44,11 +46,11 @@ def _facts(ticket, person):
         ('Status', ticket.status),
         ('Assigned to', ticket.assigned_to.get_full_name() if ticket.assigned_to else 'Not assigned yet'),
         ('Priority', ticket.get_priority_display()),
-        (due, _moment(ticket.due_by) if ticket.due_by and ticket.is_open() else ''),
+        (due, moment(ticket.due_by) if ticket.due_by and ticket.is_open() else ''),
         ('Time taken', ticket.turnaround_text),
         ('Category', category),
         ('Raised by', ticket.created_by.get_full_name() if person != ticket.created_by else ''),
-        ('Raised', _moment(ticket.created_at)),
+        ('Raised', moment(ticket.created_at)),
     ]
     return [(label, value) for label, value in facts if value]
 
@@ -64,19 +66,40 @@ def _who_reads_an_answer(ticket, person, subject):
     return f'A reply goes to {ticket.created_by.get_full_name()} as a note.'
 
 
+def _address(page, *args):
+    """The full address of a page, for a link. Empty when .env does not say where the site is."""
+    return f'{settings.SITE_URL}{reverse(page, args=args)}' if settings.SITE_URL else ''
+
+
 def _readable(field, value):
     """'P2' is written as 'P2 - High', the way the facts write it."""
     return dict(Ticket.priority_choice).get(value, value) if field == 'Priority' else value
 
 
-def ticket_mail(ticket, person, subject, heading, message, changes=(), note='', files=()):
+def _mail(person, subject, template, context, **headers):
+    """An email in both forms, from templates/emails/<template>.html and .txt."""
+    mail = EmailMultiAlternatives(
+        subject,
+        render_to_string(f'emails/{template}.txt', context),
+        from_email=sender(),
+        to=[person.email],
+        reply_to=[settings.SUPPORT_IMAP_USER] if settings.SUPPORT_IMAP_USER else None,
+        # Asks out-of-office replies not to answer, which would otherwise add notes to the ticket.
+        headers={'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All', **headers},
+    )
+    mail.attach_alternative(render_to_string(f'emails/{template}.html', context), 'text/html')
+    return mail
+
+
+def ticket_mail(ticket, person, subject, heading, message, changes=(), note='', files=(), deadline=()):
     """
     One email to one person about `ticket`. `changes` (field, old, new), `note`
     and `files` are what the step did: they stand first, in a highlighted panel.
+    A warning has its `deadline` there instead (label, moment, time left).
     Files are named, never sent along: whoever opens one signs in first.
     """
     changed = [{'label': c.field, 'value': _readable(c.field, c.new), 'old': _readable(c.field, c.old)} for c in changes]
-    named = {c.field for c in changes}
+    named = {c.field for c in changes} | ({'Due', 'First reply due'} if deadline else set())
     facts = [fact for fact in _facts(ticket, person) if fact[0] not in named]
     # Whoever wrote the description only needs it back once, to check that it and its files arrived.
     description = '' if (changes or note or files) and person == ticket.created_by else ticket.problem_descp
@@ -86,28 +109,36 @@ def ticket_mail(ticket, person, subject, heading, message, changes=(), note='', 
     context = {
         'ticket': ticket, 'heading': heading, 'message': message,
         'changed': changed, 'note': note, 'files': names(files), 'facts': facts, 'description': description,
-        'link': f"{settings.SITE_URL}{reverse('ticket_detail', args=[ticket.pk])}" if settings.SITE_URL else '',
+        'deadline': dict(zip(('label', 'value', 'left'), deadline)),
+        'link': _address('ticket_detail', ticket.pk),
         'link_text': 'Rate how it went' if ticket.status == 'Completed' and person == ticket.created_by else 'Open the ticket',
         'answer': _who_reads_an_answer(ticket, person, subject),
-        'why': 'you raised this ticket' if person == ticket.created_by else 'you work on this ticket',
+        'why': ('you raised this ticket' if person == ticket.created_by else
+                'you are an Admin' if person.role == 'Admin' else 'you work on this ticket'),
     }
     # A title can hold anything a person typed. On one line it cannot add a header.
     title = Truncator(' '.join(ticket.title.split())).chars(80)
-    mail = EmailMultiAlternatives(
-        f'[{ticket.number}] {subject}: {title}',
-        render_to_string('emails/ticket.txt', context),
-        from_email=sender(),
-        to=[person.email],
-        reply_to=[settings.SUPPORT_IMAP_USER] if settings.SUPPORT_IMAP_USER else None,
-        headers={
-            # Asks out-of-office replies not to answer, which would otherwise add notes to the ticket.
-            'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All',
-            # Mail programs keep emails that share a reference in one conversation.
-            'References': f'<{ticket.number}.{ticket.created_at:%Y%m%d%H%M%S}@helpdesk-pro>',
-        },
-    )
-    mail.attach_alternative(render_to_string('emails/ticket.html', context), 'text/html')
-    return mail
+    # Mail programs keep emails that share a reference in one conversation.
+    reference = f'<{ticket.number}.{ticket.created_at:%Y%m%d%H%M%S}@helpdesk-pro>'
+    return _mail(person, f'[{ticket.number}] {subject}: {title}', 'ticket', context, References=reference)
+
+
+def list_mail(person, heading, sections):
+    """
+    One email to someone in IT about several tickets. `sections` holds (title,
+    [(ticket, what to say about it)]), the most urgent first: that one is highlighted.
+    """
+    def row(ticket, words):
+        owner = ticket.assigned_to.get_full_name() if ticket.assigned_to else 'Not assigned'
+        facts = [words, ticket.number, ticket.get_priority_display()] + ([owner] if person.role == 'Admin' else [])
+        return {'title': ticket.title, 'facts': facts, 'link': _address('ticket_detail', ticket.pk)}
+
+    return _mail(person, heading, 'tickets', {
+        'heading': heading, 'link': _address('home'),
+        'sections': [{'title': title, 'rows': [row(*line) for line in lines[:LIST_LENGTH]], 'more': len(lines[LIST_LENGTH:])}
+                     for title, lines in sections if lines],
+        'why': 'you are an Admin' if person.role == 'Admin' else 'you work on these tickets',
+    })
 
 
 def send(mails):
@@ -130,12 +161,19 @@ def send(mails):
 
 
 @contextmanager
-def one_delivery():
-    """Everything sent inside this block goes out together, over one connection to the mail server."""
+def one_delivery(all_or_nothing=False):
+    """
+    Everything sent inside this block goes out together, over one connection to
+    the mail server. With `all_or_nothing`, an error in the block means none of it does.
+    """
     mails = []
     token = _collected.set(mails)
     try:
         yield
+    except BaseException:
+        if all_or_nothing:
+            mails.clear()
+        raise
     finally:
         _collected.reset(token)
         send(mails)

@@ -38,6 +38,7 @@ from django.utils import timezone
 from registration.models import User
 from tickit.email_backend import DEMO_DOMAIN
 from vats.company import company
+from vats.deadlines import Alert
 from vats.models import (
     Attachment, Category, Customer, InboundEmail, Notification, Product, Service, SlaPolicy,
     Subcategory, Ticket, Worknote,
@@ -330,8 +331,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         self.stdout.write('Making the demo data of Vats Financial Services')
-        timezone.activate(company().zone)
-        with transaction.atomic():
+        with timezone.override(company().zone), transaction.atomic():
             self.create_categories()
             self.create_users()
             if options['reset']:
@@ -672,8 +672,9 @@ class Command(BaseCommand):
                 changed(viewer, plan['closed'], 'Status', 'Scoping', 'Cancelled')
                 events.append((manager, viewer, 'Status', f'{viewer.get_full_name()} cancelled {number}', plan['closed']))
             if ticket.is_sla_breached:
-                clock = 'resolution' if responded else 'response'
-                events.append((manager, None, 'SLA', f'{number} has breached its {clock} SLA', ticket.due_by))
+                # Told at the time, so `background` only sends what is news while the demo runs.
+                ticket.late_told_for = ticket.due_by
+                events += [(person, None, 'SLA', Alert(ticket, late=True).bell, ticket.due_by) for person in (manager, admin)]
         return ticket, notes, events
 
     def create_inbox(self):

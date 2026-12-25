@@ -163,7 +163,15 @@ Banking. The figures move a little with the date, so read them off the screen.
 Say the last sentence only once you have clicked through every page yourself.
 
 **"What would you add next?"**
-> "An email that warns the team *before* a deadline is missed. Today the report explains lateness well, but only afterwards. Then attachments, so people can send a screenshot with their ticket."
+> "Hosting. Each customer gets their own copy, so next is a set-up that takes minutes instead of an afternoon, on PostgreSQL with a backup every night. After that, signing in with the company's own Microsoft account, because no IT team wants one more password to manage."
+
+**"How do you make sure nobody gets the same warning twice?"**
+> "Each ticket remembers which deadline it was last warned about. The program marks the ticket and writes the message in one database step, and the mark only succeeds once. So even if two copies run at the same moment, one of them finds the deadline already taken. When the priority changes there's a new deadline, and that one counts again."
+
+The word for this is **idempotent**: doing it twice has the same effect as doing it once.
+
+**"Which rule did you find hardest to get right?"**
+> "What counts as a working day. I wanted a customer to choose their province and get the right public holidays for any year. Easter moves, Victoria Day is the Monday before 25 May, and Yukon has a day nobody else has. I wrote the rules down once and compared 35 years of dates for all 13 provinces and territories with a public library: over 4,000 dates, no differences."
 
 ---
 
@@ -227,6 +235,13 @@ someone who designed a thing from someone who decorated one.
 Keep this section updated every time a feature ships — it's your "what's new"
 answer if an interviewer has seen this project before or asks what you've
 been working on lately.
+
+- **2026-12-25** — Built what buyers ask for first. Files on tickets, checked
+  by their content and served only to people who may see the ticket. A settings
+  page with the company's name, logo, working hours and province, which brings
+  its public holidays. Warnings by email before a deadline is missed, sent by
+  a program that runs beside the site. Found and fixed a flaw that could lose
+  an email. The test count went from 239 to 336.
 
 - **2026-12-25** — Got it ready to show customers. Found and fixed a wrong
   on-time figure (90% reported, 75% true), rebuilt the Power BI report as six

@@ -19,6 +19,7 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 - **Files on tickets** — choose a file, paste a screenshot with Ctrl+V, or send it by email. Pictures show on the page; PDF, Office and text files download. Only people who may see the ticket can open its files, and programs are refused
 - **Notes only IT can see** — tick one box and a note stays inside the IT team: the person who raised the ticket does not get it on the page, by email or through the API. The reason for a transfer is always kept this way
 - **Automated SLA Tracking** — response and resolution deadlines per priority (P1 to P4) from configurable SLA policies per customer, product, service or contact; breach flagged automatically
+- **Deadline warnings** — the manager on a ticket hears when a quarter of its time is left, by email and in the bell. Once it is late, every Admin hears too. Each deadline is told about once, and an Admin can switch the warnings off
 - **Email for every change** — the person who raised a ticket hears about each step until it is closed: status, priority, assignment, transfer and every note. What changed stands first, highlighted, with the old value beside it, so nobody has to open the ticket to find out
 - **Tickets by email** — an email to the support mailbox becomes a ticket, with its files; a reply with the ticket number in its subject is added to that ticket; unknown senders wait for an Admin to accept or dismiss
 - **Transfer** — the owner of a ticket (or an Admin) hands it to another Manager with an optional reason; the handover is recorded and emailed
@@ -163,12 +164,14 @@ python manage.py create_test_users --password "ChooseOne#2026"
 ```
 Creates one Admin, three Managers and one Viewer. Pass your own addresses with `--admin`, `--managers` and `--viewer`; only use addresses you own, because real email is sent to them.
 
-### 8. Tickets by email (optional)
-Fill in `SUPPORT_IMAP_USER` and `SUPPORT_IMAP_PASSWORD` in `.env` (a Gmail address with IMAP on and a Google App Password), then keep this running beside the server:
+### 8. Deadline warnings and tickets by email
+This work has to go on when nobody has the site open. One program does it; keep it running beside the server, in a second terminal:
 ```bash
-python manage.py fetch_mail --every 60
+python manage.py background
 ```
-Set `SUPPORT_ALLOWED_DOMAINS` to your company domain to accept tickets only from it.
+Once a minute it warns the IT team about deadlines. To turn emails into tickets as well, fill in `SUPPORT_IMAP_USER` and `SUPPORT_IMAP_PASSWORD` in `.env` first (a Gmail address with IMAP on and a Google App Password), and set `SUPPORT_ALLOWED_DOMAINS` to your company domain to accept tickets only from it. An email that cannot be handled stays unread in the mailbox and is tried again.
+
+**Company settings** says so when this program is not running. It replaces `python manage.py fetch_mail --every 60`, which still works but only reads the mailbox.
 
 ### 9. Tests
 ```bash
@@ -216,6 +219,7 @@ Two things hold everything a company puts in: the database (`db.sqlite3`) and th
 │   ├── workflow.py           # Every step a ticket can take: saves it, writes its history, tells people
 │   ├── mailer.py             # Builds and sends every ticket email
 │   ├── sla.py  worktime.py   # Deadlines, and the working-hours arithmetic behind them
+│   ├── deadlines.py          # Who is warned about a deadline, and that it happens once
 │   ├── company.py            # Whose help desk this is: name, logo, hours and days off, for everything that asks
 │   ├── holidays.py           # Public holidays of every province and territory, for any year
 │   ├── querysets.py          # The one definition of open, on time and late
@@ -223,7 +227,7 @@ Two things hold everything a company puts in: the database (`db.sqlite3`) and th
 │   ├── powerbi_views.py      # The feed the Power BI report reads
 │   ├── attachments.py        # Which files are accepted, and what they are
 │   ├── exports.py            # CSV and Excel
-│   └── inbound.py            # Emails to the support mailbox become tickets
+│   └── mailbox.py  inbound.py    # Read the support mailbox, and what each email becomes
 ├── templates/                # Django templates: top band, dashboard, ticket pages, forms, emails/
 ├── static/
 │   ├── css/main.css          # The design system: tokens, components, responsive rules
@@ -267,6 +271,7 @@ The tickets are made up, but the problems the report uncovered in the app were r
 - **Files are checked and kept out of reach.** The first bytes of a file must match its ending. On the disk it has a random name, nothing serves that folder, and opening a file asks each time whether you may see its ticket. Files are not scanned for viruses
 - **Safe exports.** Text that a spreadsheet would run as a formula is exported as plain text
 - **Emails that claim to be from an employee** only count when the mail provider confirms the sender. Anything else waits for an Admin
+- **The mail server proves who it is** before it gets the mailbox password
 - **Keys live in `.env`,** which is never committed. A live site refuses to start with the example keys
 - **The Power BI feed has its own key,** since scheduled refresh cannot complete an interactive sign-in
 
