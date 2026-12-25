@@ -27,7 +27,7 @@
       <thead>
         <tr>
           <th>Name</th>
-          <th>Email</th>
+          <th class="hide-sm">Email</th>
           <th class="hide-md">Phone</th>
           <th>Role</th>
           <th class="hide-sm">Status</th>
@@ -43,7 +43,7 @@
               <a class="t-title" href="{% url 'user_detail' u.id %}">{{ u|display_name }}</a>
             </span>
           </td>
-          <td>{{ u.email }}</td>
+          <td class="hide-sm">{{ u.email }}</td>
           <td class="hide-md">{{ u.phone_number|default:"–" }}</td>
           <td><span class="role-tag role-{{ u.role|lower }}">{{ u.role }}</span></td>
           <td class="hide-sm">{% if u.is_active %}<span class="state-on">Active</span>{% else %}<span class="state-off">Inactive</span>{% endif %}</td>

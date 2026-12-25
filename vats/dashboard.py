@@ -30,7 +30,7 @@ RUNWAY_STOPS = (
 )
 RUNWAY_TICKS = ((5, 'Overdue'), (28, '1 hour'), (48, '4 hours'), (78, '24 hours'), (98, '3 days'))
 RUNWAY_LANES = ('P1', 'P2', 'P3', 'P4')
-RUNWAY_GAP = 7      # % two chips in one lane keep apart before the second drops a row
+RUNWAY_GAP = 11     # % two chips in one lane keep apart, a chip's width on a laptop, before the second drops a row
 
 
 def _plural(count, singular, plural=None):
