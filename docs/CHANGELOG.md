@@ -71,7 +71,8 @@ trusting the rest, so the numbers came first, then everything a client sees.
 - The dashboard fits a 1280-pixel laptop screen without cutting off columns.
 - WhatsApp messages through Twilio are switched off and every trace of an
   account is gone. The code stays, commented, until a customer asks for it.
-- 230 tests, up from 112.
+- 234 tests, up from 112. Four of them check the Power BI files against each
+  other and against the feed, without needing Power BI.
 
 ---
 

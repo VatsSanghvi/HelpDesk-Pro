@@ -1163,13 +1163,13 @@ table Tickets
 		lineageTag: 8b1bad4d-490d-509b-87c6-537ae2effe7c
 
 	/// The chosen period counts back from the day of the data, so a refresh always shows full periods.
-	measure 'Days in period' = DATEDIFF(EDATE([As of], -SELECTEDVALUE(Period[Months], 3)), [As of], DAY)
+	measure 'Days in period' = DATEDIFF(EDATE([As of], -SELECTEDVALUE('Period'[Months], 3)), [As of], DAY)
 		formatString: 0
 		isHidden
 		displayFolder: 9 Workings
 		lineageTag: 26ab9572-7f0b-5aab-9fc7-47cba978a1c6
 
-	measure 'Days in two periods' = DATEDIFF(EDATE([As of], -2 * SELECTEDVALUE(Period[Months], 3)), [As of], DAY)
+	measure 'Days in two periods' = DATEDIFF(EDATE([As of], -2 * SELECTEDVALUE('Period'[Months], 3)), [As of], DAY)
 		formatString: 0
 		isHidden
 		displayFolder: 9 Workings
