@@ -779,13 +779,13 @@ table Tickets
 
 	measure 'Title ratings' =
 			VAR Latest = [Rating]
-			VAR Earlier = [Rating before]
+			VAR LastTime = [Rating before]
 			RETURN
 			    SWITCH(TRUE(),
 			        ISBLANK(Latest), "No ratings yet",
-			        ISBLANK(Earlier), "Rated " & FORMAT(Latest, "0.0") & " out of 5",
-			        Latest - Earlier >= 0.25, "People are happier than before",
-			        Earlier - Latest >= 0.25, "People are less happy than before",
+			        ISBLANK(LastTime), "Rated " & FORMAT(Latest, "0.0") & " out of 5",
+			        Latest - LastTime >= 0.25, "People are happier than before",
+			        LastTime - Latest >= 0.25, "People are less happy than before",
 			        "About as happy as before"
 			    )
 		displayFolder: 6 Sentences
@@ -803,8 +803,8 @@ table Tickets
 		lineageTag: bf6e90b7-1415-5ec1-96ca-cc4a44406da4
 
 	measure 'Was on time' =
-			VAR Before = [On time % before]
-			RETURN IF(NOT ISBLANK(Before), "was " & FORMAT(Before, "0.0%") & ", ") & "target " & FORMAT([On-time target], "0%")
+			VAR LastTime = [On time % before]
+			RETURN IF(NOT ISBLANK(LastTime), "was " & FORMAT(LastTime, "0.0%") & ", ") & "target " & FORMAT([On-time target], "0%")
 		displayFolder: 7 Shown on the cards
 		lineageTag: 56aa610c-18f7-5282-b612-5a1902cd34e2
 
@@ -813,8 +813,8 @@ table Tickets
 		lineageTag: d1543d8e-181a-51cc-9321-f1532945ad8a
 
 	measure 'Was first reply' =
-			VAR Before = [First reply before]
-			RETURN IF(NOT ISBLANK(Before), "was " & IF(Before < 90, FORMAT(Before, "0") & " min", FORMAT(Before / 60, "0.0") & " h"), "")
+			VAR LastTime = [First reply before]
+			RETURN IF(NOT ISBLANK(LastTime), "was " & IF(LastTime < 90, FORMAT(LastTime, "0") & " min", FORMAT(LastTime / 60, "0.0") & " h"), "")
 		displayFolder: 7 Shown on the cards
 		lineageTag: b3c64ed7-7401-54bb-affe-116d02bd5e5e
 
