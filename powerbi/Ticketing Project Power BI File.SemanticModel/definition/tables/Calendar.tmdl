@@ -71,7 +71,7 @@ table Calendar
 	partition Calendar = calculated
 		mode: import
 		source =
-				VAR LastDay = COALESCE(MAX(Tickets[As of]), NOW())
+				VAR LastDay = COALESCE(MAX(Tickets[Data as of]), NOW())
 				RETURN
 				    ADDCOLUMNS(
 				        CALENDAR(DATE(YEAR(LastDay) - 2, MONTH(LastDay), 1), EOMONTH(LastDay, 0)),

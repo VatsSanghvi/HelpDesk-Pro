@@ -184,7 +184,7 @@ table Tickets
 			VAR Oldest = [Days in period]
 			RETURN
 			    CALCULATE(
-			        AVERAGE(Tickets[Rating]),
+			        AVERAGE(Tickets[Score]),
 			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
 			        KEEPFILTERS(Tickets[Status] = "Completed"),
 			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
@@ -197,7 +197,7 @@ table Tickets
 			VAR Oldest = [Days in period]
 			RETURN
 			    CALCULATE(
-			        COUNT(Tickets[Rating]),
+			        COUNT(Tickets[Score]),
 			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
 			        KEEPFILTERS(Tickets[Status] = "Completed"),
 			        KEEPFILTERS('Calendar'[Days back] >= 1 && 'Calendar'[Days back] <= Oldest)
@@ -213,13 +213,13 @@ table Tickets
 		lineageTag: 2fc407e7-8615-5156-97c2-b74e2b541217
 
 	/// The share of ratings that were 4 or 5.
-	measure 'Happy %' = DIVIDE(CALCULATE([Ratings given], KEEPFILTERS(Tickets[Rating] >= 4)) + 0, [Ratings given])
+	measure 'Happy %' = DIVIDE(CALCULATE([Ratings given], KEEPFILTERS(Tickets[Score] >= 4)) + 0, [Ratings given])
 		formatString: 0%
 		displayFolder: 1 Results in the chosen period
 		lineageTag: f8ae6dca-6cb5-5435-be25-a9f783365d3b
 
 	/// Ratings of 1 or 2.
-	measure 'Unhappy ratings' = CALCULATE([Ratings given], KEEPFILTERS(Tickets[Rating] <= 2)) + 0
+	measure 'Unhappy ratings' = CALCULATE([Ratings given], KEEPFILTERS(Tickets[Score] <= 2)) + 0
 		formatString: #,0
 		displayFolder: 1 Results in the chosen period
 		lineageTag: 35a5df40-6429-5340-9f1a-9693dd7a2366
@@ -284,7 +284,7 @@ table Tickets
 		lineageTag: 5499d6e5-1593-5658-98a4-a4e11daedec5
 
 	/// When the website produced this data.
-	measure 'As of' = COALESCE(CALCULATE(MAX(Tickets[As of]), REMOVEFILTERS()), NOW())
+	measure 'As of' = COALESCE(CALCULATE(MAX(Tickets[Data as of]), REMOVEFILTERS()), NOW())
 		formatString: d mmm yyyy, hh:nn
 		isHidden
 		displayFolder: 2 Right now
@@ -387,7 +387,7 @@ table Tickets
 			VAR Newest = [Days in period]
 			RETURN
 			    IF([Has earlier period], CALCULATE(
-			        AVERAGE(Tickets[Rating]),
+			        AVERAGE(Tickets[Score]),
 			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
 			        KEEPFILTERS(Tickets[Status] = "Completed"),
 			        KEEPFILTERS('Calendar'[Days back] > Newest && 'Calendar'[Days back] <= Oldest)
@@ -447,7 +447,7 @@ table Tickets
 		displayFolder: 4 By month
 		lineageTag: d116c7a8-3a19-52a9-a3eb-d64b61251cc4
 
-	measure 'Rating by month' = CALCULATE(AVERAGE(Tickets[Rating]), USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]), KEEPFILTERS(Tickets[Status] = "Completed"), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
+	measure 'Rating by month' = CALCULATE(AVERAGE(Tickets[Score]), USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]), KEEPFILTERS(Tickets[Status] = "Completed"), KEEPFILTERS('Calendar'[Months back] >= 1 && 'Calendar'[Months back] <= 12))
 		formatString: 0.0
 		displayFolder: 4 By month
 		lineageTag: 3dd623b7-5e02-5111-bd89-02ee354325f2
@@ -960,7 +960,7 @@ table Tickets
 		lineageTag: 8148bfdb-13d7-54f1-a344-eb15495ba830
 
 	/// When a ticket nobody has looked at was raised.
-	measure 'Waiting since' = CALCULATE(MIN(Tickets[Raised]), KEEPFILTERS(Tickets[Due] = "Not looked at yet"))
+	measure 'Waiting since' = CALCULATE(MIN(Tickets[Raised at]), KEEPFILTERS(Tickets[Due] = "Not looked at yet"))
 		formatString: d mmm, hh:nn
 		displayFolder: 8 Lists
 		lineageTag: 41f1aa43-31b0-53fa-8082-a0ae2b399510
@@ -970,7 +970,7 @@ table Tickets
 			VAR Oldest = [Days in period]
 			RETURN
 			    CALCULATE(
-			        MAX(Tickets[Rating]),
+			        MAX(Tickets[Score]),
 			        USERELATIONSHIP(Tickets[Finished date], 'Calendar'[Date]),
 			        KEEPFILTERS(Tickets[Status] = "Completed"),
 			        KEEPFILTERS(Tickets[Comment] <> ""),
@@ -1019,7 +1019,7 @@ table Tickets
 		displayFolder: 9 Colours and bars
 		lineageTag: 7e0662c9-e41c-530b-87be-d9c29d8343e5
 
-	measure 'Colour rating' = IF(SELECTEDVALUE(Tickets[Rating]) <= 2, "#ec5a2c", "#9a9183")
+	measure 'Colour rating' = IF(SELECTEDVALUE(Tickets[Score]) <= 2, "#ec5a2c", "#9a9183")
 		isHidden
 		displayFolder: 9 Colours and bars
 		lineageTag: f16d6c02-cf38-5d79-b8b5-868c7843047c
@@ -1278,12 +1278,12 @@ table Tickets
 		annotation SummarizationSetBy = User
 
 	/// All times are on the company's clock.
-	column Raised
+	column 'Raised at'
 		dataType: dateTime
 		formatString: d mmm yyyy, hh:nn
-		lineageTag: a4c70ce3-4a4d-5a30-b4c8-8f06b778759d
+		lineageTag: 5f34776a-a308-56e8-a4fa-0bfaef50c8da
 		summarizeBy: none
-		sourceColumn: Raised
+		sourceColumn: Raised at
 
 		annotation SummarizationSetBy = User
 
@@ -1366,12 +1366,12 @@ table Tickets
 		annotation SummarizationSetBy = User
 
 	/// 1 to 5, from the person who raised the ticket.
-	column Rating
+	column Score
 		dataType: int64
 		formatString: 0
-		lineageTag: e8e00943-bee3-58fe-84b4-41964f78d832
+		lineageTag: b1480277-c338-5c56-ba85-35eb3fc358a9
 		summarizeBy: none
-		sourceColumn: Rating
+		sourceColumn: Score
 
 		annotation SummarizationSetBy = User
 
@@ -1385,13 +1385,13 @@ table Tickets
 		annotation SummarizationSetBy = User
 
 	/// When the website produced this data.
-	column 'As of'
+	column 'Data as of'
 		dataType: dateTime
 		formatString: d mmm yyyy, hh:nn
 		isHidden
-		lineageTag: a7f0ea05-1e50-561d-a7aa-ca11a3ca17ae
+		lineageTag: 3ea3e9fa-4850-59c3-8ca4-9bdabeefe041
 		summarizeBy: none
-		sourceColumn: As of
+		sourceColumn: Data as of
 
 		annotation SummarizationSetBy = User
 
@@ -1537,17 +1537,17 @@ table Tickets
 				    Named = Table.RenameColumns(Rows, {
 				        {"ticket_number", "Ticket"}, {"title", "Title"}, {"category", "Category"}, {"subcategory", "Subcategory"},
 				        {"business_area", "Business area"}, {"priority", "Priority"}, {"status", "Status"}, {"created_by", "Requested by"},
-				        {"assigned_to", "Assigned to"}, {"source", "Source"}, {"url", "Link"}, {"raised_local", "Raised"},
+				        {"assigned_to", "Assigned to"}, {"source", "Source"}, {"url", "Link"}, {"raised_local", "Raised at"},
 				        {"assigned_local", "Assigned at"}, {"first_reply_local", "First reply at"}, {"due_local", "Deadline"}, {"finished_local", "Finished at"},
 				        {"first_reply_minutes", "First reply minutes"}, {"fix_hours", "Fix hours"}, {"hours_left", "Hours left"}, {"late_by_hours", "Hours late"},
-				        {"csat_rating", "Rating"}, {"csat_feedback", "Comment"}, {"as_of", "As of"}
+				        {"csat_rating", "Score"}, {"csat_feedback", "Comment"}, {"as_of", "Data as of"}
 				    }),
 				    Typed = Table.TransformColumnTypes(Named, {
 				        {"Ticket", type text}, {"Title", type text}, {"Category", type text}, {"Subcategory", type text}, {"Business area", type text},
 				        {"Priority", type text}, {"Status", type text}, {"Requested by", type text}, {"Assigned to", type text}, {"Source", type text},
-				        {"Link", type text}, {"Raised", type datetime}, {"Assigned at", type datetime}, {"First reply at", type datetime}, {"Deadline", type datetime},
+				        {"Link", type text}, {"Raised at", type datetime}, {"Assigned at", type datetime}, {"First reply at", type datetime}, {"Deadline", type datetime},
 				        {"Finished at", type datetime}, {"First reply minutes", type number}, {"Fix hours", type number}, {"Hours left", type number}, {"Hours late", type number},
-				        {"Rating", Int64.Type}, {"Comment", type text}, {"As of", type datetime}
+				        {"Score", Int64.Type}, {"Comment", type text}, {"Data as of", type datetime}
 				    }, "en-US"),
 				    // A person reads "Not set" more easily than an empty cell
 				    Filled = Table.ReplaceValue(Table.ReplaceValue(Table.ReplaceValue(Typed,
@@ -1563,8 +1563,8 @@ table Tickets
 				        if [is_open] <> true then null
 				        else if [Hours left] = null then 5
 				        else if [Hours left] < 0 then 1
-				        else if Date.From([Deadline]) <= Date.From([As of]) then 2
-				        else if Date.From([Deadline]) <= Date.AddDays(Date.From([As of]), 3) then 3
+				        else if Date.From([Deadline]) <= Date.From([Data as of]) then 2
+				        else if Date.From([Deadline]) <= Date.AddDays(Date.From([Data as of]), 3) then 3
 				        else 4, Int64.Type),
 				    Due = Table.AddColumn(DueOrder, "Due", each
 				        if [Due order] = null then null
@@ -1581,15 +1581,15 @@ table Tickets
 				        else {"Under 2 h", "2 to 8 h", "8 to 16 h", "Over 16 h"}{[How late order] - 1}, type text),
 				    // When people ask for help
 				    WeekdayOrder = Table.AddColumn(HowLate, "Weekday order", each
-				        List.Min({Date.DayOfWeek([Raised], Day.Monday) + 1, 6}), Int64.Type),
+				        List.Min({Date.DayOfWeek([Raised at], Day.Monday) + 1, 6}), Int64.Type),
 				    Weekday = Table.AddColumn(WeekdayOrder, "Weekday", each
 				        {"Mon", "Tue", "Wed", "Thu", "Fri", "Weekend"}{[Weekday order] - 1}, type text),
 				    HourOrder = Table.AddColumn(Weekday, "Hour order", each
-				        List.Max({7, List.Min({18, Time.Hour([Raised])})}), Int64.Type),
+				        List.Max({7, List.Min({18, Time.Hour([Raised at])})}), Int64.Type),
 				    Hour = Table.AddColumn(HourOrder, "Hour", each
 				        if [Hour order] = 7 then "Before 8" else if [Hour order] = 18 then "After 6"
 				        else Text.From(if [Hour order] > 12 then [Hour order] - 12 else [Hour order]) & (if [Hour order] < 12 then " am" else " pm"), type text),
-				    RaisedDate = Table.AddColumn(Hour, "Raised date", each Date.From([Raised]), type date),
+				    RaisedDate = Table.AddColumn(Hour, "Raised date", each Date.From([Raised at]), type date),
 				    FinishedDate = Table.AddColumn(RaisedDate, "Finished date", each if [Finished at] = null then null else Date.From([Finished at]), type date),
 				    Tickets = Table.RemoveColumns(FinishedDate, {"is_open", "on_time", "reply_on_time"})
 				in

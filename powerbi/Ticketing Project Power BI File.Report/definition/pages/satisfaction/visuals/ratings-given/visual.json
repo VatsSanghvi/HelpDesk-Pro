@@ -23,11 +23,11 @@
                       "Entity": "Tickets"
                     }
                   },
-                  "Property": "Rating"
+                  "Property": "Score"
                 }
               },
-              "queryRef": "Tickets.Rating",
-              "nativeQueryRef": "Rating"
+              "queryRef": "Tickets.Score",
+              "nativeQueryRef": "Score"
             }
           ]
         },
@@ -61,7 +61,7 @@
                     "Entity": "Tickets"
                   }
                 },
-                "Property": "Rating"
+                "Property": "Score"
               }
             },
             "direction": "Ascending"
