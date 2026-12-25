@@ -17,14 +17,16 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 - **Ticket Lifecycle Management** — 7 stages: Pending → Assigned → Scoping → In Progress → Completed (plus Cancelled, Rejected)
 - **Work Notes & Audit Trail** — every status change and field update logged with actor and timestamp
 - **Automated SLA Tracking** — response and resolution deadlines per priority (P1 to P4) from configurable SLA policies per customer, product, service or contact; breach flagged automatically
-- **Email notifications** — to the requester when a ticket is raised, assigned, moved, transferred, rejected, cancelled or completed, and to the assignee when a ticket is assigned or transferred to them
+- **Email for every change** — the person who raised a ticket hears about each step until it is closed: status, priority, assignment, transfer and every note. What changed stands first, highlighted, with the old value struck through, so nobody has to open the ticket to find out
 - **Tickets by email** — an email to the support mailbox becomes a ticket; a reply with the ticket number in its subject is added to that ticket; unknown senders wait for an Admin to accept or dismiss
 - **Transfer** — the owner of a ticket (or an Admin) hands it to another Manager with an optional reason; the handover is recorded and emailed
 - **Three category levels** — Category, Subcategory and an optional Detail, with counts at every level on the dashboard
-- **Turnaround time (TAT)** — working time from assignment to completion, per ticket and averaged per person
+- **Turnaround time (TAT)** — working time from assignment to completion, per ticket, and the typical time per person
+- **Working-hours deadlines** — deadlines skip nights, weekends and the holidays you list, in the company's own time zone
+- **People who leave** — an Admin switches their access off, their tickets and history stay, and the Admin is told what they still had open
 
 ### Analytics
-- **In-app dashboard** — KPI cards, 7-day volume chart, priority donut, category progress bars, team workload
+- **In-app dashboard** — one sentence on what needs attention, every open ticket placed at its deadline, team workload, and charts by day, priority and category
 - **Power BI report** — six pages, each led by a sentence that says what is going on *(see below)*
 - **CSV & Excel export** — all active filters carry through to the download
 
@@ -94,11 +96,11 @@ How to open it, connect it and change the target is in [`powerbi/README.md`](pow
 | Layer | Technology |
 |---|---|
 | Backend | Python 3.13, Django 5.2 LTS |
-| REST API | Django REST Framework 3.15, django-filter |
+| REST API | Django REST Framework 3.18, django-filter |
 | Frontend | Django templates, a self-contained CSS design system (no framework), Chart.js 4 shipped with the app |
 | Business Intelligence | Power BI Desktop (PBIP/PBIR), DAX, Power Query (M) |
 | Database | SQLite |
-| Notifications | Email (Gmail SMTP), in-app bell. WhatsApp through Twilio is written but switched off |
+| Notifications | Email (Gmail or any SMTP server), in-app bell. WhatsApp through Twilio is written but switched off |
 | Data Export | openpyxl (Excel), Python `csv` |
 
 ---
@@ -127,7 +129,7 @@ pip install -r requirements.txt
 ```bash
 cp .env.example .env
 ```
-Fill in the secret key, Gmail, and the `POWERBI_API_KEY` used by the reporting endpoint. The rest has sensible defaults for Canada.
+Fill in the secret key, Gmail, and the `POWERBI_API_KEY` used by the reporting endpoint. The rest has sensible defaults for Canada. A live site (`DEBUG=False`) refuses to start while either key is still the example value.
 
 ### 5. Migrate and run
 ```bash
@@ -190,7 +192,7 @@ python manage.py test
 
 | Role | Permissions |
 |---|---|
-| Admin | Create users, approve/reject tickets, manage categories, view all data |
+| Admin | Create and edit users, switch off access, assign or reject tickets, manage categories and SLA policies, view all data |
 | Manager | Handle assigned tickets (Scoping → In Progress → Completed), add work notes |
 | Viewer | Raise tickets, track own tickets, comment on own tickets |
 
@@ -199,17 +201,22 @@ python manage.py test
 ## 📁 Project Structure
 
 ```
-├── tickit/                   # Django project config (settings, URLs, SLA config)
-├── registration/             # Custom User model (email login, role field), auth views
+├── tickit/                   # Django project config (settings, URLs, security headers)
+├── registration/             # Custom User model (email login, role field), people pages, sign-in limits
 ├── vats/                     # Core ticketing app
-│   ├── models.py             # Ticket, Category, Subcategory, Worknote + SLA fields
-│   ├── api_views.py          # REST API, analytics, CSV/Excel export, Power BI feed
-│   ├── serializers.py        # DRF serializers (compact list / full detail)
-│   └── filters.py            # django-filter FilterSets
-├── templates/                # Django templates: top band, dashboard, ticket pages, forms
+│   ├── models.py             # Ticket, Category, Subcategory, Worknote, SLA policies
+│   ├── workflow.py           # Every step a ticket can take: saves it, writes its history, tells people
+│   ├── mailer.py             # Builds and sends every ticket email
+│   ├── sla.py  worktime.py   # Deadlines, and the working-hours arithmetic behind them
+│   ├── querysets.py          # The one definition of open, on time and late
+│   ├── api_views.py          # REST API and analytics
+│   ├── powerbi_views.py      # The feed the Power BI report reads
+│   ├── exports.py            # CSV and Excel
+│   └── inbound.py            # Emails to the support mailbox become tickets
+├── templates/                # Django templates: top band, dashboard, ticket pages, forms, emails/
 ├── static/
 │   ├── css/main.css          # The design system: tokens, components, responsive rules
-│   ├── js/app.js             # Menus, bulk selection, tooltips — no framework
+│   ├── js/                   # Menus, bulk selection, tooltips, dashboard charts — no framework
 │   └── fonts/  vendor/       # Typeface and Chart.js, shipped with the app
 ├── PRODUCT.md  DESIGN.md     # Who the product is for, and the design system's rules
 ├── CLAUDE.md                 # Notes for Claude Code sessions (demo logins, database)
@@ -242,10 +249,14 @@ The tickets are made up, but the problems the report uncovered in the app were r
 
 ## 🔐 Security
 
-- All credentials (Django secret key, Gmail, Power BI feed key) live in `.env`, listed in `.gitignore`
-- SLA hours per priority are configurable via `.env` with no code changes
-- Role-based access enforced at both view level (decorators) and API level (DRF permissions)
-- Session auth for the web UI; the Power BI feed uses a separate shared key, since scheduled refresh cannot complete an interactive login
+- **One sign-in page.** Five wrong passwords lock that email address for 15 minutes. A separate, higher limit per network address means one person's typing mistakes never lock out the whole office
+- **Roles are checked twice,** in the pages and in the API. People only reach the tickets that concern them
+- **Leaving means leaving.** Switching off someone's access signs them out at once
+- **Only the site's own scripts run** (Content-Security-Policy), and nothing loads from outside
+- **Safe exports.** Text that a spreadsheet would run as a formula is exported as plain text
+- **Emails that claim to be from an employee** only count when the mail provider confirms the sender. Anything else waits for an Admin
+- **Keys live in `.env`,** which is never committed. A live site refuses to start with the example keys
+- **The Power BI feed has its own key,** since scheduled refresh cannot complete an interactive sign-in
 
 ---
 

@@ -8,10 +8,6 @@
 # ── Core Django (5.2 LTS: security fixes until April 2028)
 Django==5.2.20
 
-# ── Forms & UI
-django-crispy-forms==2.3
-crispy-bootstrap4==2024.10
-
 # ── REST API
 djangorestframework==3.18.3
 django-filter==25.1

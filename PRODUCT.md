@@ -45,13 +45,14 @@ and Excel export, a REST API, and a Power BI report.
   Cancelled and Rejected.
 - Priority is empty until an Admin triages the ticket ("Untriaged").
 - Priorities P1 Critical, P2 High, P3 Moderate, P4 Low. Each has a response SLA (raised to first response) and a resolution SLA (first response to completion), set by Admin-managed SLA policies per customer, product, service or contact.
-- An email goes out when a ticket is raised and each time it changes.
-- A separate four-page Power BI report reads a key-authenticated feed. It is
-  out of scope for app design work.
+- An email goes out when a ticket is raised and each time it changes (status,
+  priority, person or note), with the change highlighted at the top.
+- A separate six-page Power BI report reads a key-authenticated feed. It uses
+  the app's own colours and the same figures.
 
 ## Capabilities and Constraints
 
-- Django 5.1 server-rendered templates and plain CSS in `static/css/main.css`,
+- Django 5.2 server-rendered templates and plain CSS in `static/css/main.css`,
   with no CSS framework and no JS build step. Fonts, icons and Chart.js 4 ship
   with the app; pages make no outside requests.
 - Role-based access: each role sees a different queryset and navigation.
@@ -59,9 +60,12 @@ and Excel export, a REST API, and a Power BI report.
   page load.
 - Ticket list has status tabs, search, bulk actions, CSV and Excel export.
 - Single-tenant: one company per installation. No sign-up, plans or billing.
-- **Undecided:** pricing model (subscription versus one-time purchase). The
-  owner chose to decide later; nothing billing-related is designed or built.
-- **Undecided:** hosted versus self-hosted delivery.
+- **Decided by the owner:** sold as a subscription, monthly or yearly. Each
+  company gets its own private copy, hosted by the owner, with updates
+  included. Customers never receive the code. Nothing billing-related is
+  designed or built yet.
+- First customers are expected in Canada: Canadian time zones and phone numbers
+  are the defaults.
 
 ## Brand Commitments
 

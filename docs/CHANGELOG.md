@@ -3,6 +3,69 @@
 Every entry here is written for interview storytelling, not just as a commit
 log: what changed, why it mattered, and what problem it solved. Newest first.
 
+## [v4.0] — 2026-12-25 — Ready to show customers: true numbers, a new Power BI report, new emails
+
+**Why:** The goal is now to sell HelpDesk Pro as a subscription, starting in
+Canada. A client who checks one figure by hand and finds it wrong stops
+trusting the rest, so the numbers came first, then everything a client sees.
+
+**The numbers**
+
+- **The on-time figure was wrong.** Power BI called a ticket late only while it
+  was open and overdue, so a ticket finished two days late counted as fine. On
+  fresh demo data the report said 90% on time and the truth was 75%.
+- Open, on time and late are now decided in one place (`vats/querysets.py`).
+  The website, the exports, the API and the report all use that answer.
+- **Deadlines count working hours,** skipping nights, weekends and holidays, in
+  the company's own time zone. A 4-hour ticket raised on Friday at 17:00 used
+  to be late by 21:00 the same night.
+- Reply and turnaround times show the typical (middle) value. In the demo data
+  the average ticket takes about 14 hours, but the typical one takes 10:
+  a few very long tickets pull the average up.
+
+**The Power BI report, rebuilt**
+
+- Six pages, each answering one question and led by a sentence worked out from
+  the data: Overview, Today, Deadlines, Demand, Team, Satisfaction.
+- Three colours. Orange appears only where something is late or under target.
+- The demo data went from 30 tickets over 24 days to about 2,500 over a year,
+  with a real story in it, so trends have something to show.
+
+**Emails**
+
+- New design, and the field that changed stands first in a highlighted panel
+  with the old value struck through.
+- Bulk actions, notes, priority changes and tickets raised through the API used
+  to send nothing. Every change now sends an email until the ticket is closed.
+- Sending happens in the background. Approving a ticket used to wait for the
+  mail server to answer, which takes a second or two, and is now instant.
+
+**Reusable code**
+
+- Every step a ticket can take lives in `vats/workflow.py`. The pages, the bulk
+  actions, the API and the support mailbox call the same functions, which is
+  what fixed the missing emails for good.
+- With 10,000 tickets the ticket list opens about 4 times faster.
+
+**Security and people**
+
+- One sign-in page with one limit on wrong passwords, counted per person first,
+  so one person's typing mistakes no longer lock out the whole office.
+- Admins can edit any account and switch off the access of someone who leaves.
+- Categories and people with tickets can no longer be deleted together with
+  those tickets, and a ticket number is never used twice.
+- Pages run only the site's own scripts, exports are safe to open in Excel, and
+  a live site refuses to start with the example keys.
+
+**Also**
+
+- The dashboard fits a 1280-pixel laptop screen without cutting off columns.
+- WhatsApp messages through Twilio are switched off and every trace of an
+  account is gone. The code stays, commented, until a customer asks for it.
+- 219 tests, up from 112.
+
+---
+
 ## [v3.1] — 2026-11-16 — Stakeholder round one: email, transfer, TAT, third category level
 
 **Why:** First review by the stakeholder. The requests were about the

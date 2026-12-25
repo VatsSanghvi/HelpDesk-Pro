@@ -62,7 +62,7 @@ SUPPORT_IMAP_HOST     = env('SUPPORT_IMAP_HOST', default='imap.gmail.com')
 SUPPORT_IMAP_USER     = env('SUPPORT_IMAP_USER', default='')
 SUPPORT_IMAP_PASSWORD = env('SUPPORT_IMAP_PASSWORD', default='')
 # Only senders from these domains raise tickets directly (comma-separated,
-# e.g. "atulauto.co.in"). Empty means any known user. Everyone else is held
+# e.g. "company.com"). Empty means any known user. Everyone else is held
 # for an Admin to review.
 SUPPORT_ALLOWED_DOMAINS = [d.strip().lower() for d in env('SUPPORT_ALLOWED_DOMAINS', default='').split(',') if d.strip()]
 # The From address of an email can be forged. Mail only acts as a user when
@@ -90,10 +90,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-
-    # Forms
-    'crispy_forms',
-    'crispy_bootstrap4',       # Django 5.x requires this as separate package
 
     # Your apps
     'registration',
@@ -158,10 +154,6 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
-
-# ── Crispy Forms (Django 5.x requires both settings) ──────────────
-CRISPY_ALLOWED_TEMPLATE_PACKS = 'bootstrap4'
-CRISPY_TEMPLATE_PACK = 'bootstrap4'
 
 # ── Django REST Framework ──────────────────────────────────────────
 REST_FRAMEWORK = {

@@ -12,10 +12,10 @@ feature, so re-skim it before each interview even if you've read it before.
 > "I built HelpDesk Pro, a full-stack IT ticketing system — Django backend,
 > role-based access for Admins, Managers, and Viewers, with a REST API
 > underneath two analytics surfaces: an in-app dashboard for the support team,
-> and a four-page Power BI report for stakeholders. It's built the way a real
-> internal support tool would be — SLA deadlines calculated automatically,
-> audit trail on every change, email and WhatsApp alerts, and CSV/Excel export
-> for ad-hoc analysis."
+> and a six-page Power BI report for stakeholders. It's built the way a real
+> internal support tool would be — SLA deadlines calculated automatically in
+> working hours, an audit trail and an email for every change, and CSV/Excel
+> export for ad-hoc analysis."
 
 **Why two dashboards?** This is the follow-up, and it's your best answer in the
 whole project — have it ready:
@@ -32,12 +32,13 @@ whole project — have it ready:
 
 | Term | One-line definition | How to answer if asked |
 |---|---|---|
-| **SLA** (Service Level Agreement) | A promised time limit to resolve a ticket, based on how urgent it is. | "High-priority tickets have a 4-hour SLA, Moderate is 24 hours, Low is 72 hours. If a ticket isn't resolved in that window, I flag it as breached." |
-| **SLA Breach** | A ticket that blew past its promised deadline and is still open. | "It's calculated automatically — if the current time is past the ticket's due date and the ticket isn't closed yet, `is_sla_breached` returns true." |
-| **KPI** (Key Performance Indicator) | A single number that tells you how the operation is doing at a glance. | "My dashboard shows KPIs like total tickets, open tickets, SLA breach %, and average resolution time." |
-| **CSAT** (Customer Satisfaction) | A 1-5 rating the customer gives after their ticket is resolved. | "Once a ticket is marked Completed, the person who raised it can rate their experience 1 to 5 and leave optional feedback. I average that into a CSAT KPI." |
-| **First Response Time (FRT)** | How long it took before a support agent actually engaged with the ticket — not just got assigned to it. | "I measure the time between ticket creation and the first time a Manager moves it past 'Assigned' into active work, like Scoping." |
-| **Resolution Time** | Total time from ticket creation to it being closed. | "Calculated as `resolved_at minus created_at`, shown in hours." |
+| **SLA** (Service Level Agreement) | A promised time limit to resolve a ticket, based on how urgent it is. | "There are two promises per priority: how fast we answer and how fast we fix it. On the standard policy a Critical ticket gets a reply in 1 working hour and a fix in 6; a Low one gets 8 and 48. A company can set its own per customer, product or person." |
+| **SLA Breach** | A ticket that missed its promised deadline. | "I keep two cases apart: open and already overdue, which needs action today, and finished late, which counts against the on-time figure. Mixing them up is what made my first report wrong." |
+| **KPI** (Key Performance Indicator) | A single number that tells you how the operation is doing at a glance. | "The report leads with one: the share of tickets finished on time, against a 90% target. Next to it are open tickets, first reply, time to fix and the rating." |
+| **CSAT** (Customer Satisfaction) | A 1-5 rating the customer gives after their ticket is resolved. | "Once a ticket is marked Completed, the person who raised it can rate their experience 1 to 5 and leave optional feedback. I average that, and the report shows how many people rated, because 4.2 from 270 people means more than 4.2 from three." |
+| **First Response Time (FRT)** | How long it took before a support agent actually engaged with the ticket — not just got assigned to it. | "I measure the working time from the ticket being raised to the first time a Manager starts on it. I show the median, because one ticket that waited over a long weekend would distort an average." |
+| **Turnaround / Time to fix** | Working time from assignment to completion. | "Nights and weekends don't count, so it's fair to the team. The typical ticket takes about 10 working hours. The average says 14, because a few very long ones pull it up." |
+| **Median vs average** | The middle value, against the sum divided by the count. | "I use medians for times, since a few extreme tickets move an average but not the middle." |
 | **RBAC** (Role-Based Access Control) | Different users see and can do different things based on their role. | "I have three roles — Admin, Manager, Viewer — each with a different queryset and different permissions enforced both in the views and the API." |
 | **REST API** | A standard way for other programs (or a frontend) to read/write your data over HTTP. | "I built mine with Django REST Framework — full CRUD on tickets, filtering, search, and dedicated analytics endpoints." |
 | **CRUD** | Create, Read, Update, Delete — the four basic things any data-backed app needs to do. | "Every entity — tickets, categories, users — supports all four, with role checks on each." |
@@ -54,12 +55,12 @@ whole project — have it ready:
 | Term | One-line definition | How to answer if asked |
 |---|---|---|
 | **Power BI** | Microsoft's business intelligence tool for turning raw data into interactive dashboards. | "I built a dedicated flat JSON feed so Power BI's Web connector can pull ticket data straight from my Django backend and refresh on demand." |
-| **DAX** | The formula language Power BI uses for calculated fields (like Excel formulas, but for dashboards). | "I use DAX to calculate things like SLA compliance % and average resolution time directly inside the report." |
+| **DAX** | The formula language Power BI uses for calculated fields (like Excel formulas, but for dashboards). | "Every figure is a measure, so it recalculates for whatever the reader filters to. The chart titles are measures too: 'Hardware: 59% of late tickets' rewrites itself when the filter changes." |
 | **Data refresh** | Re-pulling the latest data from the source into the report. | "Since my feed hits the live database, refreshing in Power BI instantly reflects any new or updated tickets." |
-| **Drillthrough** | Clicking a chart element to jump to a detail page filtered to just that item. | ⚠️ **Not built yet — do not claim it.** If asked: "Not yet — right now filtering is handled by cross-page slicers. Drillthrough is the next thing I'd add." |
+| **Drillthrough** | Clicking a chart element to jump to a detail page filtered to just that item. | ⚠️ **Not built — do not claim it.** If asked: "Not needed here: the ticket numbers on the Today page are links that open the ticket itself in the app." |
 | **Cross-filtering** | Clicking a bar in one visual filters every other visual on the page. | "It's on by default in Power BI, and I left it on — clicking a category filters the whole page to that category." |
-| **Slicer** | An on-canvas filter control the user interacts with. | "Five on every page — created-date range, category, priority, status, assignee — so the whole report filters as one." |
-| **Semantic model** | The data layer underneath a Power BI report: tables, relationships and measures. | "Mine is a single wide Tickets table — 21 columns and 13 DAX measures. No relationships needed because the feed arrives denormalised." |
+| **Slicer** | An on-canvas filter control the user interacts with. | "Three at the top of each page: period, business area and priority. They're synced, so you choose once and it holds on every page. I cut it from five to keep the pages calm; status and assignee have pages of their own now." |
+| **Semantic model** | The data layer underneath a Power BI report: tables, relationships and measures. | "A Tickets table from my API, plus a Calendar and a small Period table. Tickets link to the Calendar twice: by the day they were raised, which is the active link, and by the day they were finished, which measures switch on with `USERELATIONSHIP`. There are 154 measures; most of them write the headings and labels." |
 | **PBIP** | Power BI Project format — saves the report as plain-text JSON instead of a binary .pbix. | "It means the dashboard is version-controlled in Git next to the Django code, and every visual change is a reviewable diff." |
 | **Flat/denormalized data** | Data with foreign keys already resolved into plain readable values, instead of IDs. | "My Power BI feed flattens `category`, `assigned_to`, etc. into plain text, since Power BI's JSON parser handles flat data far better than nested objects." |
 
@@ -67,57 +68,69 @@ whole project — have it ready:
 
 ## ⚠️ The honesty trap — read this every time
 
-Two fields are **captured by the app but empty in the data**: `csat_rating` and
-`first_response_at` are populated on **0 of 32 tickets**. Nothing in the sample
-dataset has been rated or given a first response yet.
+**The data is made up.** The company, the people and all 2,500 tickets come from
+a script (`seed_data`). The trends in the report are ones that script put there
+on purpose. So never say "I found that hardware was late at a real company."
 
-So you can say *"I built CSAT capture"* — true. You **cannot** say *"my
-dashboard shows customer satisfaction"* — if they ask to see it, it's blank,
-and you've just been caught overselling. That is far worse than the gap itself.
+**Say this instead, and say it before they ask:**
 
-**Say this instead, and say it before they find it:**
+> "The company is fictional. I generated a year of realistic tickets, with a
+> problem hidden in them, to prove the report would lead someone to it. What's
+> real is the model, the measures and the habit of checking them against the
+> raw data."
 
-> "One thing I'd point out — I built CSAT and first-response capture into the
-> model, but there's no data in those fields yet in my sample set. So rather
-> than ship a dashboard with three blank tiles on it, I pulled those visuals
-> out and documented why. The measures are still in the model, ready for when
-> the data's there."
+**Do that check yourself once, so it's true when you say it (5 minutes):**
+click **Refresh** in Power BI, then on the Tickets page click **Excel**. Filter
+Status to Completed, and Resolved At to after today's date three months ago (on
+25 December, that is after 25 September). Divide the tickets with "No" under SLA
+Breached by all of them. It should match **Finished on time** on the Overview.
 
-Volunteering this is a *strong* move. It shows you audit your own data and that
-you'd rather remove a visual than show an empty one. Interviewers remember
-candidates who flag their own gaps — it reads as trustworthy, not weak.
+Volunteering this is a *strong* move. Interviewers remember candidates who are
+exact about what they did and didn't do — it reads as trustworthy, not weak.
 
 ---
 
 ## Power BI — how to talk about it
 
 **If they ask what's in the report:**
-> "Four pages. Overview for the health of the service, SLA & Aging for where
-> we're missing commitments, Category Deep-Dive for which problem areas cost
-> the most, and Agent Workload for how work is distributed across the team.
-> Five slicers repeated on every page so the whole thing filters as one."
+> "Six pages, and each one answers a question. Overview: do we finish on time,
+> and if not, why? Today: what needs attention right now? Then Deadlines,
+> Demand, Team and Satisfaction for the detail. Each page opens with one
+> sentence worked out from the data, so a manager gets the answer before
+> looking at a single chart."
 
-**Your strongest Power BI answer — what the data told you:**
-> "Building the report surfaced things the in-app dashboard was hiding. Six
-> tickets had no assignee, and all six were still open — nothing in the
-> existing UI made that visible. That's what drove me to add the Agent
-> Workload page and an Unassigned Tickets KPI. The dashboard didn't just
-> display the data, it changed what I built."
+**Your strongest answer — the number that was wrong:**
+> "My first version said 90% of tickets were finished on time. A check against
+> the raw tickets gave 75%. The formula only looked at tickets that were
+> *open* and overdue, so a ticket finished two days late counted as fine
+> the moment it was closed. I moved the rule into one place that the website,
+> the exports and Power BI all share, and wrote tests for it. The lesson was
+> that a dashboard can look perfect and still be wrong, so I check it against
+> the raw data."
 
-Why this lands: you're describing analysis driving a decision, not chart-making.
+Why this lands: it's a data-quality story with a number, a cause and a fix.
+That is the job of an analyst.
 
-**Second strong answer — measures live in the model:**
-> "Every metric is a DAX measure, not a pre-computed column from Python. That
-> matters because measures respond to filter context — when someone slices to
-> one category, SLA compliance recalculates for that category. If I'd
-> calculated it in Django it would be a frozen number that lies the moment
-> someone filters."
+**Second strong answer — walk through the finding:**
+> "On-time work is about 85%, under the 90% target, and it was 92% the quarter
+> before. The Overview says why: hardware is more than half of the late
+> tickets, and requests for it are up by about half since a laptop refresh
+> started. Go one level deeper and hardware for Retail Banking is only 65% on
+> time. So the action isn't 'work faster', it's 'look at the laptop refresh in
+> that one department'."
 
-**If they ask about the numbers:**
-> "62.5% SLA compliance, 12 of 32 breached, concentrated in June. Average
-> resolution 23.1 hours — but that ranges from 16.2 for Hardware to 34.5 for
-> Network & Connectivity. The average alone hides the problem; you only see it
-> once you break resolution time out by category."
+Practise clicking through it: Overview, then Deadlines, then choose Retail
+Banking. The figures move a little with the date, so read them off the screen.
+
+**Third strong answer — designing for the reader:**
+> "I use three colours. Dark for the main thing, stone for the rest, and orange
+> only where something is late or under target. If everything is colourful,
+> nothing stands out. Here your eye goes straight to the problem."
+
+**If they ask about the calendar table:**
+> "A period on the report counts back from the date of the data, not from
+> today's date, so an old copy still compares fair periods. 'Was' always means
+> the same length of time just before."
 
 **If they ask why PBIP instead of .pbix:**
 > "A .pbix is a binary blob — you can't diff it, so a dashboard in Git is just
@@ -136,20 +149,29 @@ Why this lands: you're describing analysis driving a decision, not chart-making.
 ## Likely follow-up questions
 
 **"What was the hardest part of this project?"**
-> "Getting the SLA and satisfaction metrics to be *automatic* rather than manually entered — I wanted the system to calculate breach status and resolution time itself based on timestamps, not rely on someone remembering to log it."
+> "Getting every screen to give the same answer. 'Open' and 'late' were worked out in several places, each slightly different, so the website said 16 open tickets and Power BI said 17. I moved the definition into one place that everything calls, and now they can't disagree."
 
 **"How would you scale this to more users?"**
-> "Right now it's SQLite for development; the settings are already structured to swap in MySQL/Postgres for production. I'd also move the Power BI feed's shared-secret key auth to proper OAuth2 if this became multi-tenant."
+> "Today it's SQLite, and with 10,000 tickets the dashboard still opens in well under a second. For a bigger company I'd move to PostgreSQL. The code goes through Django's ORM, so that's mostly a settings change plus testing. Each customer gets their own copy, so one company's growth never slows down another."
 
 **"Why did you separate the Power BI endpoint from the main API?"**
 > "The main API uses session-based auth, which Power BI's scheduled refresh can't use interactively. So I built a separate flat endpoint secured with a single key from environment variables, meant specifically for reporting tools."
 
+**"Did you use AI to build this?"**
+> "Yes, Claude Code, and the commit history says so. I decided what it should do and for whom, set the rules, and checked the results. I can walk you through any part of it."
+
+Say the last sentence only once you have clicked through every page yourself.
+
 **"What would you add next?"**
-> "Historical trend snapshots — right now the dashboard shows current state, so I'd add a daily job that stores point-in-time snapshots to chart trends over months, not just the last 7 days."
+> "An email that warns the team *before* a deadline is missed. Today the report explains lateness well, but only afterwards. Then attachments, so people can send a screenshot with their ticket."
 
 ---
 
 ## The UI redesign — how to talk about it
+
+*This is the story of the first redesign (September 2026). The look has changed
+twice since, and Bootstrap is gone. The thinking still holds, so tell it as "my
+first redesign".*
 
 If they ask about the redesign, **do not say "I made it look nicer."** That
 invites "so, a colour change?" Lead with a problem you found and fixed.
@@ -205,6 +227,14 @@ someone who designed a thing from someone who decorated one.
 Keep this section updated every time a feature ships — it's your "what's new"
 answer if an interviewer has seen this project before or asks what you've
 been working on lately.
+
+- **2026-12-25** — Got it ready to show customers. Found and fixed a wrong
+  on-time figure (90% reported, 75% true), rebuilt the Power BI report as six
+  question-led pages in three colours, and generated a year of demo tickets.
+  Redesigned the ticket emails so the field that changed stands out, and made
+  every change send one. Moved every ticket step into one shared module, closed
+  the security gaps an audit found, and took the test count from 112 to 219.
+  Full list in `docs/CHANGELOG.md`.
 
 - **2026-09-11** — Rebuilt the Power BI report end to end. Went from three
   pages of unfiltered visuals on the stock theme to four pages on a shared
