@@ -225,7 +225,7 @@ def build_dashboard(user):
             **{key: load.get(person.pk, {}).get(key, 0) for key in ('total', 'open', 'resolved')},
             'late': late_by_person[person.pk],
             'turnaround': _mean_text(turnarounds.get(person.pk)),
-        } for person in User.objects.filter(role='Manager', is_active=True).order_by('first_name')]
+        } for person in User.objects.managers().order_by('first_name')]
         context['team'] = sorted(team, key=lambda m: -m['open'])
         context['held_count'] = InboundEmail.objects.filter(status='Held').count()
 

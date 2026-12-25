@@ -1,42 +1,135 @@
 """
-Every email the helpdesk sends about a ticket goes through here, so the
-subject format, the content and the failure handling are the same everywhere.
+Every email about a ticket is built and sent here, so the design, the subject
+and the failure handling are the same everywhere.
 
-The subject always carries the ticket number in square brackets. That is what
-lets a reply to any of these emails find its way back to the ticket.
+The subject always starts with the ticket number in square brackets. That is
+what lets a reply to any of these emails find its way back to the ticket.
 """
+import logging
+from contextlib import contextmanager
+from contextvars import ContextVar
+from threading import Thread
+
 from django.conf import settings
-from django.core.mail import EmailMessage
+from django.core.mail import EmailMultiAlternatives, get_connection
 from django.template.loader import render_to_string
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.text import Truncator
+
+from .models import Ticket
+
+log = logging.getLogger(__name__)
+
+SMTP = 'django.core.mail.backends.smtp.EmailBackend'
+_collected = ContextVar('collected_emails', default=None)
 
 
-def ticket_subject(ticket, headline):
-    return f"[{ticket.number}] {headline}"
+def _moment(value):
+    """A time on the company's clock, with the zone named: the reader may be anywhere."""
+    return date_format(timezone.localtime(value), 'D j M Y, H:i T')
 
 
-def send_ticket_mail(ticket, recipients, headline, message):
+def _facts(ticket, person):
+    """What the email says about the ticket, as (label, value). Empty values are left out."""
+    due = 'First reply due' if ticket.sla_phase == 'response' else 'Due'
+    category = ' / '.join(str(level) for level in (ticket.category, ticket.subcategory, ticket.detail) if level)
+    facts = [
+        ('Status', ticket.status),
+        ('Assigned to', ticket.assigned_to.get_full_name() if ticket.assigned_to else 'Not assigned yet'),
+        ('Priority', ticket.get_priority_display()),
+        (due, _moment(ticket.due_by) if ticket.due_by and ticket.is_open() else ''),
+        ('Time taken', ticket.turnaround_text),
+        ('Category', category),
+        ('Raised by', ticket.created_by.get_full_name() if person != ticket.created_by else ''),
+        ('Raised', _moment(ticket.created_at)),
+    ]
+    return [(label, value) for label, value in facts if value]
+
+
+def _readable(field, value):
+    """'P2' is written as 'P2 - High', the way the facts write it."""
+    return dict(Ticket.priority_choice).get(value, value) if field == 'Priority' else value
+
+
+def ticket_mail(ticket, person, subject, heading, message, changes=(), note=''):
     """
-    Email `message` about `ticket` to each recipient (users or addresses).
-    Never raises: a mail server problem must not stop the ticket action that
-    triggered it. Returns the number of emails handed to the mail server.
+    One email to one person about `ticket`. `changes` (field, old, new) and
+    `note` are what the step did: they stand first, in a highlighted panel.
     """
-    addresses = []
-    for recipient in recipients:
-        address = getattr(recipient, 'email', recipient)
-        if address and address not in addresses:
-            addresses.append(address)
-    if not addresses:
-        return 0
+    changed = [{'label': c.field, 'value': _readable(c.field, c.new), 'old': _readable(c.field, c.old)} for c in changes]
+    named = {c.field for c in changes}
+    news = bool(changes or note)
+    context = {
+        'ticket': ticket, 'heading': heading, 'message': message, 'changed': changed, 'note': note,
+        'facts': [fact for fact in _facts(ticket, person) if fact[0] not in named],
+        # Whoever wrote the description only needs it back once, to check it arrived.
+        'description': '' if news and person == ticket.created_by else ticket.problem_descp,
+        'link': f"{settings.SITE_URL}{reverse('ticket_detail', args=[ticket.pk])}" if settings.SITE_URL else '',
+        'link_text': 'Rate how it went' if ticket.status == 'Completed' and person == ticket.created_by else 'Open the ticket',
+        'reply_works': bool(settings.SUPPORT_IMAP_USER),
+        'why': 'you raised this ticket' if person == ticket.created_by else 'you work on this ticket',
+    }
+    # A title can hold anything a person typed. On one line it cannot add a header.
+    title = Truncator(' '.join(ticket.title.split())).chars(80)
+    mail = EmailMultiAlternatives(
+        f'[{ticket.number}] {subject}: {title}',
+        render_to_string('emails/ticket.txt', context),
+        to=[person.email],
+        reply_to=[settings.SUPPORT_IMAP_USER] if settings.SUPPORT_IMAP_USER else None,
+        headers={
+            # Asks out-of-office replies not to answer, which would otherwise add notes to the ticket.
+            'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All',
+            # Mail programs keep emails that share a reference in one conversation.
+            'References': f'<{ticket.number}.{ticket.created_at:%Y%m%d%H%M%S}@helpdesk-pro>',
+        },
+    )
+    mail.attach_alternative(render_to_string('emails/ticket.html', context), 'text/html')
+    return mail
 
-    html = render_to_string('vats/email_ticket.html', {
-        'ticket': ticket, 'headline': headline, 'message': message,
-    })
-    sent = 0
-    for address in addresses:
-        mail = EmailMessage(ticket_subject(ticket, headline), html, settings.EMAIL_HOST_USER or None, [address])
-        mail.content_subtype = 'html'
-        try:
-            sent += mail.send()
-        except Exception as error:      # noqa: BLE001 - see docstring
-            print(f"Email to {address} about {ticket.number} failed: {error}")
-    return sent
+
+def send(mails):
+    """
+    Hand the emails to the mail server. Never raises: a mail server problem
+    must not undo the step that caused the emails, so it is logged instead.
+
+    Signing in to a mail server takes a second or more. Over SMTP that happens
+    in the background, once for all of them, so nobody waits for it.
+    """
+    collected = _collected.get()
+    if collected is not None:
+        collected.extend(mails)
+    elif not mails:
+        return
+    elif settings.EMAIL_BACKEND == SMTP:
+        Thread(target=_deliver, args=(mails,), name='ticket-emails').start()
+    else:
+        _deliver(mails)
+
+
+@contextmanager
+def one_delivery():
+    """Everything sent inside this block goes out together, over one connection to the mail server."""
+    mails = []
+    token = _collected.set(mails)
+    try:
+        yield
+    finally:
+        _collected.reset(token)
+        send(mails)
+
+
+def _deliver(mails):
+    connection = get_connection()
+    try:
+        connection.open()
+        for mail in mails:
+            try:
+                connection.send_messages([mail])
+            except Exception as error:      # noqa: BLE001 - one bad address must not stop the others
+                log.error('Email "%s" was not sent: %s', mail.subject, error)
+    except Exception as error:              # noqa: BLE001 - see send()
+        log.error('%d ticket email(s) were not sent. The mail server said: %s', len(mails), error)
+    finally:
+        connection.close()

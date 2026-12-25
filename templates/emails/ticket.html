@@ -1,0 +1,48 @@
+{% extends 'emails/layout.html' %}
+{% load ui_extras %}
+{% block title %}{{ heading }}{% endblock %}
+{% block preview %}{% for line in changed %}{{ line.label }}: {{ line.value }}{% if line.old %} (was {{ line.old }}){% endif %}. {% endfor %}{% firstof message note %}{% endblock %}
+{% block corner %}{{ ticket.number }}{% endblock %}
+
+{% block body %}
+          <h1 style="margin:0 0 10px;font-size:26px;line-height:1.2;font-weight:bold;color:#1c1f25;">{{ heading }}</h1>
+          <p style="margin:0;font-weight:bold;">{{ ticket.title }}</p>
+          {% if message %}<p style="margin:2px 0 0;color:#3d424b;">{{ message }}</p>{% endif %}
+
+          {% if changed or note %}
+          <table class="changed" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#fbe7dd" style="margin:22px 0 0;border:1px solid #f0b69c;border-radius:6px;">
+            {% if changed %}<tr><td colspan="2" style="padding:14px 18px 0;font-size:14px;line-height:1.4;font-weight:bold;color:#1c1f25;">What changed</td></tr>{% endif %}
+            {% for line in changed %}<tr>
+              <th scope="row" align="left" valign="baseline" width="104" style="width:104px;padding:{% if forloop.first %}6{% else %}0{% endif %}px 0 14px 18px;font-size:15px;line-height:1.4;font-weight:normal;color:#3d424b;">{{ line.label }}</th>
+              <td valign="baseline" style="padding:{% if forloop.first %}6{% else %}0{% endif %}px 18px 14px 12px;font-size:21px;line-height:1.3;font-weight:bold;color:#1c1f25;">{{ line.value }}{% if line.old %} <span style="font-size:15px;font-weight:normal;color:#3d424b;">was&nbsp;{{ line.old }}</span>{% endif %}</td>
+            </tr>{% endfor %}
+            {% if note %}<tr><td colspan="2" style="padding:{% if changed %}0{% else %}16px{% endif %} 18px 16px;font-size:16px;line-height:1.5;color:#1c1f25;">{{ note|linebreaksbr }}</td></tr>{% endif %}
+          </table>
+          {% endif %}
+
+          {% if ticket.status != 'Cancelled' and ticket.status != 'Rejected' %}
+          {% lifecycle ticket as steps %}
+          <table role="presentation" aria-hidden="true" width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;margin:26px 0 0;"><tr>
+            {% for step in steps %}<td valign="top" style="{% if not forloop.last %}padding-right:4px;{% endif %}">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td height="4" bgcolor="{% if step.state == 'todo' %}#cfc8bd{% else %}#1c1f25{% endif %}" style="height:4px;font-size:0;line-height:4px;">&nbsp;</td></tr></table>
+              <div class="step" style="padding-top:6px;font-size:13px;line-height:1.3;{% if step.name == ticket.status %}font-weight:bold;color:#1c1f25;{% else %}color:#5d626b;{% endif %}">{{ step.name }}</div>
+            </td>{% endfor %}
+          </tr></table>
+          {% endif %}
+
+          <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0;font-size:15px;line-height:1.45;">
+            {% for label, value in facts %}<tr>
+              <th scope="row" align="left" valign="top" width="122" style="width:122px;padding:9px 12px 9px 0;border-top:1px solid #e3dfd7;font-weight:normal;color:#5d626b;">{{ label }}</th>
+              <td valign="top" style="padding:9px 0;border-top:1px solid #e3dfd7;color:#1c1f25;">{{ value }}</td>
+            </tr>{% endfor %}
+          </table>
+
+          {% if description %}
+          <h2 style="margin:22px 0 4px;font-size:15px;line-height:1.4;font-weight:bold;color:#1c1f25;">Description</h2>
+          <p style="margin:0;font-size:15px;line-height:1.5;color:#3d424b;">{{ description|linebreaksbr }}</p>
+          {% endif %}
+
+          {% if link %}{% include 'emails/button.html' with text=link_text %}{% endif %}
+{% endblock %}
+
+{% block foot %}You get this email because {{ why }}.{% if reply_works %} Reply to this email to add a note to it.{% elif link %} To add something, open the ticket and post a note.{% endif %}{% endblock %}

@@ -17,15 +17,13 @@ class UserManager(BaseUserManager):
         """
         if not first_name:
             raise ValueError('Users must have a first name')
-        if not last_name:
-            raise ValueError('Users must have a last name')
         if not email:
             raise ValueError('Users must have an email address')
-        
+
         user = self.model(
-            email = self.normalize_email(email), 
-            first_name = self.normalize_email(first_name),
-            last_name = self.normalize_email(last_name),
+            email=self.normalize_email(email),
+            first_name=first_name.strip(),
+            last_name=(last_name or '').strip(),        # some people have one name
             **extra_fields
         )
         user.set_password(password)
@@ -46,6 +44,15 @@ class UserManager(BaseUserManager):
             raise ValueError(_('Superuser must have is_superuser=True.'))
         return self.create_user(first_name, last_name, email, password, **extra_fields)
 
+    def managers(self):
+        """The people a ticket can be assigned to. Someone who has left keeps their past tickets but gets no new ones."""
+        return self.filter(role='Manager', is_active=True)
+
+    def admins(self):
+        """The people who hear about new tickets and held emails."""
+        return self.filter(role='Admin', is_active=True)
+
+
 class User(AbstractBaseUser, PermissionsMixin):
     role_choice = (
         ("Admin","Admin"),
@@ -55,7 +62,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     
     email           = models.EmailField(_('Email Address'), max_length=255, unique=True)
     first_name      = models.CharField(_('First Name'), max_length=30)
-    last_name       = models.CharField(_('Last Name'), max_length=30)
+    last_name       = models.CharField(_('Last Name'), max_length=30, blank=True)
     phone_number    = models.CharField(_("Phone Number"), max_length=10,null=True,blank=True)
     is_active       = models.BooleanField(_('Active'), default=True)
     is_staff        = models.BooleanField(_('Staff'), default=False)
@@ -83,8 +90,9 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.email
 
     def get_full_name(self):
-        full_name = self.first_name + ' ' + self.last_name
-        return full_name.strip()
+        """'Sarah Chen', from names typed in any casing."""
+        names = (self.first_name.strip(), self.last_name.strip())
+        return ' '.join(name[0].upper() + name[1:] for name in names if name)
 
     def get_short_name(self):
         return self.first_name

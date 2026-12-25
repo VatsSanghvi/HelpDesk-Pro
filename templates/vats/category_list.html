@@ -30,12 +30,13 @@
         {% for category in categories %}
         <tr>
           <td><span class="t-title">{{ category.name }}</span></td>
-          <td><a href="{% url 'subcategory_list' category.id %}">View {{ category.subcategory_set.count }} subcategories</a></td>
-          <td>{{ category.ticket_set.count }} tickets</td>
+          <td><a href="{% url 'subcategory_list' category.id %}">View {{ category.subcategories }} subcategories</a></td>
+          <td>{{ category.tickets }} tickets</td>
           <td class="col-end col-tight">
             <span class="row-actions">
               <a class="btn btn-secondary btn-sm" href="{% url 'subcategory_create' category.id %}">{% icon 'plus' 'i-sm' %}Subcategory</a>
-              <form method="post" action="{% url 'category_delete' category.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger btn-sm" data-confirm="Delete category {{ category.name }}? Its {{ category.ticket_set.count }} tickets and its subcategories are deleted with it.">Delete</button></form>
+              {# Only an unused one can go: tickets keep their category for their history and the reports. #}
+              {% if not category.tickets %}<form method="post" action="{% url 'category_delete' category.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger btn-sm" data-confirm="Delete category {{ category.name }}? Its subcategories are deleted with it.">Delete</button></form>{% endif %}
             </span>
           </td>
         </tr>

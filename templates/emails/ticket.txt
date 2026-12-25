@@ -1,0 +1,20 @@
+{% autoescape off %}{{ heading }}
+
+{{ ticket.title }}
+{% if message %}{{ message }}
+{% endif %}{% if changed %}
+WHAT CHANGED
+{% for line in changed %}{{ line.label }}: {{ line.value }}{% if line.old %} (was {{ line.old }}){% endif %}
+{% endfor %}{% endif %}{% if note %}
+{{ note }}
+{% endif %}
+{{ ticket.number }}
+{% for label, value in facts %}{{ label }}: {{ value }}
+{% endfor %}{% if description %}
+{{ description }}
+{% endif %}{% if link %}
+{{ link_text }}: {{ link }}
+{% endif %}
+--
+You get this email because {{ why }}.{% if reply_works %} Reply to this email to add a note to it.{% elif link %} To add something, open the ticket and post a note.{% endif %}
+{% endautoescape %}

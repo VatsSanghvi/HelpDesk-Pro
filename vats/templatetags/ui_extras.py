@@ -56,12 +56,8 @@ def initials(user):
 
 @register.filter
 def display_name(user):
-    """'Sarah Chen' from stored names of any casing."""
-    if not user:
-        return ""
-    first = (getattr(user, "first_name", "") or "").strip()
-    last = (getattr(user, "last_name", "") or "").strip()
-    return " ".join(part[:1].upper() + part[1:] for part in (first, last) if part)
+    """'Sarah Chen', or nothing for nobody."""
+    return user.get_full_name() if user else ""
 
 
 @register.filter
@@ -124,6 +120,12 @@ def sla_windows():
         windows.append({"priority": name, "rank": PRIORITY_RANK[name],
                         "hours": resolution, "response": response})
     return windows
+
+
+@register.simple_tag
+def help_desk_name():
+    """The name emails come from, which a company can set to its own."""
+    return settings.EMAIL_FROM_NAME
 
 
 @register.simple_tag

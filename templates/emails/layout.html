@@ -1,0 +1,36 @@
+{% load ui_extras %}{% comment %}
+The frame every email shares. Emails are built from tables with inline styles,
+and use no pictures or web fonts: many inboxes ignore or block everything else.
+Colours are the app's own (DESIGN.md). Orange appears once, on what changed.
+{% endcomment %}<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="supported-color-schemes" content="light">
+  <title>{% block title %}{% help_desk_name %}{% endblock %}</title>
+  <style>@media (max-width: 480px) { .pad { padding-left: 20px !important; padding-right: 20px !important; } .step { font-size: 12px !important; } }</style>
+</head>
+<body style="margin:0;padding:0;background:#f4f2ee;">
+  <div style="display:none;max-height:0;overflow:hidden;">{% block preview %}{% endblock %}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4f2ee">
+    <tr><td align="center" style="padding:24px 12px 32px;">
+      <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;text-align:left;font-family:Archivo,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:16px;line-height:1.5;color:#1c1f25;">
+        <tr><td class="pad" bgcolor="#1c1f25" style="padding:16px 32px;border-radius:12px 12px 0 0;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td style="font-size:17px;line-height:1.4;font-weight:bold;color:#fcfbf9;">{% help_desk_name %}</td>
+            <td align="right" style="font-size:15px;line-height:1.4;color:#b9bcc3;">{% block corner %}{% endblock %}</td>
+          </tr></table>
+        </td></tr>
+        <tr><td class="pad" bgcolor="#fcfbf9" style="padding:30px 32px 32px;border:1px solid #d8d2c7;border-top:0;border-radius:0 0 12px 12px;">
+{% block body %}{% endblock %}
+        </td></tr>
+        <tr><td class="pad" style="padding:16px 32px 0;font-size:13px;line-height:1.5;color:#5d626b;">{% block foot %}{% endblock %}</td></tr>
+      </table>
+      <!--[if mso]></td></tr></table><![endif]-->
+    </td></tr>
+  </table>
+</body>
+</html>

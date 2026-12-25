@@ -202,11 +202,12 @@ class Ticket(models.Model):
     )
 
     # ── Original fields (ALL UNCHANGED) ──────────────────────────────────────
-    number       = models.CharField(_("Number"), max_length=50, null=True, blank=True)
+    number       = models.CharField(_("Number"), max_length=50, null=True, blank=True, unique=True)
     # Category and subcategory are optional in the database because a ticket
     # raised by email arrives without them; the web form still requires both.
-    category     = models.ForeignKey("vats.Category", on_delete=models.CASCADE, null=True, blank=True)
-    subcategory  = models.ForeignKey("vats.Subcategory", on_delete=models.CASCADE, null=True, blank=True)
+    # PROTECT: deleting a category or a person must never take tickets with it.
+    category     = models.ForeignKey("vats.Category", on_delete=models.PROTECT, null=True, blank=True)
+    subcategory  = models.ForeignKey("vats.Subcategory", on_delete=models.PROTECT, null=True, blank=True)
     detail       = models.ForeignKey(
         "vats.Detail", verbose_name=_("Detail"), on_delete=models.SET_NULL, null=True, blank=True,
         help_text="Optional third category level.",
@@ -215,7 +216,7 @@ class Ticket(models.Model):
     title        = models.CharField(_("Title"), max_length=150)
     problem_descp = models.TextField(_("Problem Description"), max_length=500)
     created_by   = models.ForeignKey(
-        "registration.User", related_name=_("Issues"), on_delete=models.CASCADE
+        "registration.User", related_name=_("Issues"), on_delete=models.PROTECT
     )
     priority     = models.CharField(
         _("Priority"), max_length=50, null=True, blank=True, choices=priority_choice
@@ -243,7 +244,7 @@ class Ticket(models.Model):
     # ── NEW fields added in v2.2 ──────────────────────────────────────────────
     first_response_at = models.DateTimeField(
         _("First Response At"), null=True, blank=True,
-        help_text="Auto-set the first time a Manager moves the ticket past 'Assigned' (Scoping/In Progress/Completed/Cancelled/Rejected)."
+        help_text="Auto-set the first time IT acts on the ticket after it is assigned, or rejects or cancels it."
     )
     csat_rating  = models.PositiveSmallIntegerField(
         _("CSAT Rating"), null=True, blank=True,
@@ -293,16 +294,6 @@ class Ticket(models.Model):
 
     # ── save() — upgraded from original ──────────────────────────────────────
     def save(self, *args, **kwargs):
-        # Auto-generate ticket number (UNCHANGED from original)
-        if not self.number:
-            latest = Ticket.objects.all().order_by('number').last()
-            if latest:
-                number = int(latest.number[3:]) + 1
-            else:
-                number = 1
-            str_zeros = "0" * (6 - len(str(number)))
-            self.number = "TKT" + str_zeros + str(number)
-
         # Customer follows the contact who raised the ticket, unless set.
         if not self.customer_id and self.created_by_id:
             self.customer_id = self.created_by.customer_id
@@ -320,8 +311,10 @@ class Ticket(models.Model):
             self.resolved_at = timezone.now()
 
         # ── NEW: stamp first_response_at the first time a Manager actually
-        #    engages with the ticket (i.e. it leaves Pending/Assigned) ────────
-        if self.status not in (None, 'Pending', 'Assigned') and not self.first_response_at:
+        #    engages with the ticket (i.e. it leaves Pending/Assigned). A
+        #    cancellation may be the requester's own, which is not a response:
+        #    vats/workflow.py stamps it when IT is the one who cancels. ───────
+        if self.status not in (None, 'Pending', 'Assigned', 'Cancelled') and not self.first_response_at:
             self.first_response_at = timezone.now()
             # Response SLA done: the resolution SLA starts now.
             if self.in_response_phase_until(self.first_response_at):
@@ -351,7 +344,19 @@ class Ticket(models.Model):
         #         # Don't crash the save if Twilio fails
         #         print(f"Twilio notification failed: {e}")
 
-        return super(Ticket, self).save(*args, **kwargs)
+        super().save(*args, **kwargs)
+        if not self.number:
+            self.number = self._new_number()
+            super().save(update_fields=['number'])
+
+    def _new_number(self):
+        """
+        TKT000123, from the id the database just gave this ticket. The database
+        never gives two tickets the same id, even when they arrive in the same
+        moment or the newest one was deleted, so a number always means one ticket.
+        """
+        highest = (Ticket.objects.aggregate(top=models.Max('number'))['top'] or '')[3:]
+        return f'TKT{max(self.pk, int(highest) + 1 if highest.isdigit() else 0):06d}'
 
     # ── What the ticket says about itself ────────────────────────────────────
     def is_open(self):
@@ -388,7 +393,7 @@ class Ticket(models.Model):
         return counted_seconds(self.first_response_at or self.created_at, self.resolved_at)
 
     def work_note_list(self):
-        return Worknote.objects.filter(ticket=self).order_by('-created_at')
+        return self.Worknotes.select_related('commented_by').order_by('-created_at', '-id')
 
     # ── On time or late (the same rules as TicketQuerySet.figures) ────────────
     @property
@@ -613,7 +618,7 @@ class Worknote(models.Model):
         _("Type"), max_length=50, blank=True, null=True, choices=type_choice
     )
     comment      = models.TextField(_("Comments"))
-    commented_by = models.ForeignKey("registration.User", on_delete=models.CASCADE)
+    commented_by = models.ForeignKey("registration.User", on_delete=models.PROTECT)
     created_at   = models.DateTimeField(_("Created Date/Time"), auto_now_add=True)
     field_name   = models.CharField(_("Field name"), max_length=40, blank=True, null=True)
     old_value    = models.CharField(_("Old value"), max_length=40, blank=True, null=True)

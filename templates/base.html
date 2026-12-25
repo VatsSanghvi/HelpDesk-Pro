@@ -49,7 +49,7 @@
         <div class="menu-panel notif-panel" id="notif-panel" hidden>
           <div class="notif-head">
             <span>Notifications</span>
-            {% if notif_unread_count %}<a href="{% url 'notifications_mark_all_read' %}">Mark all read</a>{% endif %}
+            {% if notif_unread_count %}<form method="post" action="{% url 'notifications_mark_all_read' %}" class="inline-form">{% csrf_token %}<button type="submit">Mark all read</button></form>{% endif %}
           </div>
           {% for n in notif_recent %}
           <a class="notif-item{% if not n.is_read %} is-unread{% endif %}" href="{% url 'notification_open' n.id %}">

@@ -11,6 +11,8 @@ from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.core.cache import cache
 
+from .forms import ResetForm
+
 
 def _limit():
     return getattr(settings, 'LOGIN_MAX_ATTEMPTS', 5)
@@ -66,6 +68,11 @@ class ThrottledLoginView(auth_views.LoginView):
 
 
 class ThrottledPasswordResetView(auth_views.PasswordResetView):
+    form_class = ResetForm
+    subject_template_name = 'emails/password_reset_subject.txt'
+    email_template_name = 'emails/password_reset.txt'
+    html_email_template_name = 'emails/password_reset.html'
+
     def post(self, request, *args, **kwargs):
         address = request.POST.get('email', '')
         if is_locked(request, 'reset', address):

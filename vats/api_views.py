@@ -33,6 +33,7 @@ from .exports import HEADERS, csv_text, ticket_row, workbook
 from .filters import TicketFilter
 from .models import Category, Subcategory, Ticket, Worknote
 from .querysets import CLOSED_STATUSES, OPEN_STATUSES
+from .workflow import raise_ticket
 from .serializers import (
     CategorySerializer,
     SubcategorySerializer,
@@ -96,11 +97,7 @@ class TicketViewSet(viewsets.ModelViewSet):
         return TicketListSerializer
 
     def perform_create(self, serializer):
-        ticket = serializer.save(
-            created_by=self.request.user,
-            status='Pending',
-        )
-        Worknote.objects.create(ticket=ticket, type='Create', comment='', commented_by=self.request.user)
+        serializer.instance = raise_ticket(Ticket(created_by=self.request.user, **serializer.validated_data))
 
     # ── Exports: the same rows as CSV or Excel, with the list's own filters ───
     def _download(self, content, content_type, extension):
@@ -260,7 +257,7 @@ class ManagerListView(generics.ListAPIView):
     permission_classes = [IsAdminOrManager]
 
     def get_queryset(self):
-        return User.objects.filter(role='Manager', is_active=True)
+        return User.objects.managers()
 
 
 class CurrentUserView(APIView):

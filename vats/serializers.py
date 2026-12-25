@@ -3,6 +3,7 @@ vats/serializers.py  —  HelpDesk Pro v2
 DRF serializers — correct app references (vats.models, registration.models).
 """
 from rest_framework import serializers
+from .forms import level_errors
 from .models import Category, Subcategory, Ticket, Worknote
 from registration.models import User
 
@@ -105,11 +106,9 @@ class TicketCreateSerializer(serializers.ModelSerializer):
                         'subcategory': {'required': True, 'allow_null': False}}
 
     def validate(self, data):
-        if data['subcategory'].category_id != data['category'].id:
-            raise serializers.ValidationError({'subcategory': 'This subcategory is not under that category.'})
-        detail = data.get('detail')
-        if detail and detail.subcategory_id != data['subcategory'].id:
-            raise serializers.ValidationError({'detail': 'This detail is not under that subcategory.'})
+        errors = level_errors(data['category'], data['subcategory'], data.get('detail'))
+        if errors:
+            raise serializers.ValidationError(errors)
         return data
 
 

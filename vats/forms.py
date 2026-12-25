@@ -14,6 +14,7 @@ def _name_choices(form):
         form.fields['priority'].choices = [('', 'Choose a priority')] + list(Ticket.priority_choice)
         form.fields['priority'].error_messages['required'] = 'Choose a priority.'
     if 'assigned_to' in form.fields:
+        form.fields['assigned_to'].queryset = User.objects.managers()
         form.fields['assigned_to'].empty_label = 'Choose a manager'
         form.fields['assigned_to'].label_from_instance = _person_label
         form.fields['assigned_to'].error_messages['required'] = 'Choose a manager.'
@@ -28,8 +29,31 @@ def _optional_sla_fields(form):
             form.fields[name].empty_label = 'None'
 
 
-class TicketForm(forms.ModelForm):
-    
+def level_errors(category, subcategory, detail):
+    """
+    The category's levels must belong together. The dropdowns only offer ones
+    that do, but anything can be posted. Returns {field: message}.
+    """
+    errors = {}
+    if category and subcategory and subcategory.category_id != category.pk:
+        errors['subcategory'] = 'This subcategory is not under that category.'
+    if detail and (not subcategory or detail.subcategory_id != subcategory.pk):
+        errors['detail'] = 'This detail is not under that subcategory.'
+    return errors
+
+
+class LevelsMixin:
+    """For the ticket forms that ask for a category, a subcategory and a detail."""
+
+    def clean(self):
+        data = super().clean()
+        for field, message in level_errors(data.get('category'), data.get('subcategory'), data.get('detail')).items():
+            self.add_error(field, message)
+        return data
+
+
+class TicketForm(LevelsMixin, forms.ModelForm):
+
     class Meta:
         model = Ticket
         fields = ("category", "subcategory", "detail", "product", "service", "title","problem_descp")
@@ -50,8 +74,8 @@ class TicketForm(forms.ModelForm):
         self.fields['title'].error_messages['required'] = 'Give the ticket a short title.'
         self.fields['problem_descp'].error_messages['required'] = 'Describe the problem so IT can act on it.'
 
-class TicketApproveForm(forms.ModelForm):
-    
+class TicketApproveForm(LevelsMixin, forms.ModelForm):
+
     class Meta:
         model = Ticket
         fields = ("category", "subcategory", "detail", "product", "service", "priority", "assigned_to")
@@ -73,14 +97,6 @@ class TicketApproveForm(forms.ModelForm):
         self.fields['assigned_to'].required = True
         _name_choices(self)
 
-class TicketRejectForm(forms.ModelForm):
-    
-    comments = forms.CharField(widget=forms.Textarea, max_length=150, required=True)
-    
-    class Meta:
-        model = Ticket
-        fields = ("priority",)
-    
 class TicketUpdateForm(forms.ModelForm):
     
     class Meta:
@@ -126,7 +142,7 @@ class TicketTransferForm(forms.Form):
 
     def __init__(self, *args, ticket=None, **kwargs):
         super().__init__(*args, **kwargs)
-        managers = User.objects.filter(role='Manager', is_active=True)
+        managers = User.objects.managers()
         if ticket and ticket.assigned_to_id:
             managers = managers.exclude(pk=ticket.assigned_to_id)
         self.fields['assigned_to'].queryset = managers

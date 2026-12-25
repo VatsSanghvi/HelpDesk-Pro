@@ -1,4 +1,4 @@
-from django.contrib.auth.forms import UserCreationForm, UserChangeForm
+from django.contrib.auth.forms import PasswordResetForm, UserChangeForm, UserCreationForm
 from .models import User
 
 class CustomUserCreationForm(UserCreationForm):
@@ -21,3 +21,13 @@ class CustomUserChangeForm(UserChangeForm):
         model = User
         fields = ('email', 'first_name', 'last_name')
         labels = {'email': 'Email address', 'first_name': 'First name', 'last_name': 'Last name'}
+
+
+class ResetForm(PasswordResetForm):
+    """
+    "Forgot password", also for people who never had one, such as someone whose
+    first email was accepted as a ticket. Django would quietly send them nothing.
+    """
+
+    def get_users(self, email):
+        return User.objects.filter(email__iexact=email, is_active=True)

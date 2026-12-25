@@ -239,7 +239,7 @@ The token names `green`, `green-deep`, `green-wash` and `theatre*` are kept from
 - **Signal Wash / Edge**: alert and danger-hover surfaces, the clock's pale last-quarter zone.
 
 ### Named Rules
-**The One Signal Rule.** Vermilion means time is short or something is wrong. It is never used for categories, charts of neutral data, avatars or decoration.
+**The One Signal Rule.** Vermilion means time is short or something is wrong. It is never used for categories, charts of neutral data, avatars or decoration. In an email it marks the one thing that changed.
 
 **The Weight Not Hue Rule.** Urgency is drawn by how much ink a mark carries. No state depends on colour alone: squares hold a digit, clocks have words, status has a dot fill or icon, and Untriaged is dashed.
 
@@ -295,6 +295,13 @@ Shown for every open, triaged ticket. A 0.875rem track spanning the SLA window p
 ### Chips, tables, inputs, navigation, alerts
 As in the first design, recoloured: count chips are stone; table heads are 600 labels in Ink 3 over a 2px ink rule; fields are paper with a Field Edge border and an ink border plus vermilion ring on focus; tabs underline the current one in ink; alerts are washed in stone (success), vermilion wash (warning and error).
 
+### Emails
+Every email shares one frame (`templates/emails/layout.html`): an ink band with the help desk's name and the ticket number, then a paper sheet up to 600px wide. The heading says what happened ("Your ticket is now In Progress"), the ticket's title follows, then the change itself.
+
+What changed stands in a Signal Wash panel with a Signal Edge border: the field, its new value large and bold, and "was ..." for the old one. It is the only colour in the email, and the one place the signal means "look here" instead of "time is short", because an email has no clock to compete with. A note is shown in the same panel. Below it, the ticket's steps are drawn as five bars, filled in ink up to the current one, then the facts in hairline rows and one ink button.
+
+Emails are built from tables with inline styles and use no pictures or web fonts, because many inboxes ignore or block them. Each one also has a plain text version with the same words in the same order.
+
 ## Do's and Don'ts
 
 ### Do:
@@ -312,5 +319,6 @@ As in the first design, recoloured: count chips are stone; table heads are 600 l
 - **Don't** make it playful: no illustration, mascots or celebratory motion.
 - **Don't** colour the status of a ticket in progress.
 - **Don't** add shadows to panels, tables or figures.
+- **Don't** highlight anything in an email except what changed.
 - **Don't** add a second typeface, capitals or letter-spaced labels.
 - **Don't** animate anything on load beyond the clock fill, the runway chips fading in and the meters, and never animate layout properties.

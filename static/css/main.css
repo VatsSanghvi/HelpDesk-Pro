@@ -334,7 +334,10 @@ table { border-collapse: collapse; width: 100%; }
   display: flex; align-items: baseline; justify-content: space-between;
   padding: 0.75rem 0.875rem; border-bottom: 1px solid var(--rule); font-weight: 700;
 }
-.notif-head a { font-size: var(--fs-sm); font-weight: 600; }
+.notif-head button {
+  padding: 0; border: 0; background: none; cursor: pointer;
+  font: 600 var(--fs-sm)/1.4 var(--font); color: var(--ink); text-decoration: underline; text-underline-offset: 0.2em;
+}
 .notif-item {
   display: grid; grid-template-columns: 1.125rem minmax(0, 1fr); gap: 0.625rem;
   padding: 0.625rem 0.875rem; border-bottom: 1px solid var(--rule);

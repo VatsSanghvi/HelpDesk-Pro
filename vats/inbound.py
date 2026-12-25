@@ -15,27 +15,34 @@ import email
 import re
 from email import policy
 from email.utils import parseaddr
+from html import unescape
 
 from django.conf import settings
 
 from registration.models import User
-from .mailer import send_ticket_mail
-from .models import Category, Detail, InboundEmail, Subcategory, Ticket, Worknote, notify
+from . import workflow
+from .models import Category, Detail, InboundEmail, Subcategory, Ticket, notify
 
 TICKET_NUMBER = re.compile(r'\bTKT\d{6,}\b', re.IGNORECASE)
 REPLY_PREFIX = re.compile(r'^\s*((re|fw|fwd)\s*:\s*)+', re.IGNORECASE)
-# Where a quoted earlier message usually starts in a reply.
-QUOTE_START = re.compile(r'^\s*(On .+ wrote:|-----Original Message-----|From: .+)\s*$', re.MULTILINE)
+# Where a quoted earlier message usually starts in a reply. Gmail breaks a long
+# "On (date), (name) wrote:" over two lines; Outlook draws a line first.
+QUOTE_START = re.compile(
+    r'^\s*(On\b[^\n]*(?:\n[^\n]*)?\bwrote:|-----Original Message-----|_{20,}|From: .+)\s*$', re.MULTILINE)
 
 
 def _body_text(message):
     part = message.get_body(preferencelist=('plain', 'html'))
     if part is None:
         return ''
-    text = part.get_content()
+    try:
+        text = part.get_content()
+    except (LookupError, UnicodeError):     # written in a character set Python does not know
+        text = part.get_payload(decode=True).decode('utf-8', errors='replace')
     if part.get_content_type() == 'text/html':
-        text = re.sub(r'<(br|/p|/div)[^>]*>', '\n', text, flags=re.IGNORECASE)
-        text = re.sub(r'<[^>]+>', '', text)
+        text = re.sub(r'<(style|script|head)\b.*?</\1\s*>', '', text, flags=re.IGNORECASE | re.DOTALL)
+        text = re.sub(r'<(br|/p|/div|/tr)[^>]*>', '\n', text, flags=re.IGNORECASE)
+        text = unescape(re.sub(r'<[^>]+>', '', text)).replace('\xa0', ' ')
     return text.strip()
 
 
@@ -121,17 +128,23 @@ def create_ticket_from_email(user, subject, body):
     """Shared by direct intake and by an Admin accepting a held email."""
     title = REPLY_PREFIX.sub('', subject).strip() or '(no subject)'
     category, subcategory, detail = guess_category(f"{title}\n{body}")
-    ticket = Ticket.objects.create(
-        title=title[:150], problem_descp=body or title, created_by=user, status='Pending',
-        category=category, subcategory=subcategory, detail=detail, source='Email',
-    )
-    Worknote.objects.create(ticket=ticket, type='Create', comment='', commented_by=user)
-    for admin in User.objects.filter(role='Admin', is_active=True):
-        notify(admin, f"{user.get_full_name()} emailed in {ticket.number} — awaiting triage",
-               kind='Assigned', ticket=ticket, actor=user)
-    send_ticket_mail(ticket, [user], 'New Ticket Generated',
-                     'We received your email and created a ticket. An admin will review it and assign it.')
-    return ticket
+    return workflow.raise_ticket(Ticket(
+        title=title[:150], problem_descp=body or title, created_by=user, source='Email',
+        category=category, subcategory=subcategory, detail=detail,
+    ))
+
+
+def accept(held):
+    """An Admin lets a held email in: a sender without an account gets one, and the email becomes a ticket."""
+    user = User.objects.filter(email__iexact=held.sender).first()
+    if not user:
+        # Without a password: "Forgot password" on the sign-in page lets them choose one.
+        first, _, last = (held.sender_name.strip() or held.sender.split('@')[0]).partition(' ')
+        user = User.objects.create_user(first[:30], last.strip()[:30], held.sender, None, role='Viewer')
+    held.ticket = create_ticket_from_email(user, held.subject, held.body)
+    held.status = 'Accepted'
+    held.save()
+    return held.ticket
 
 
 def process_message(raw):
@@ -142,7 +155,7 @@ def process_message(raw):
     subject = str(message.get('Subject', '')).strip()
     message_id = str(message.get('Message-ID', '')).strip() or f"{sender}:{subject}:{message.get('Date', '')}"
 
-    own = {a.lower() for a in (settings.EMAIL_HOST_USER, getattr(settings, 'SUPPORT_IMAP_USER', '')) if a}
+    own = {a.lower() for a in (settings.EMAIL_FROM_ADDRESS, settings.EMAIL_HOST_USER, settings.SUPPORT_IMAP_USER) if a}
     automatic = str(message.get('Auto-Submitted', 'no')).lower() != 'no' or message.get('X-Autoreply')
     if not sender or sender in own or automatic:
         return 'skipped', None
@@ -162,10 +175,7 @@ def process_message(raw):
         if ticket and (user in (ticket.created_by, ticket.assigned_to) or user.role == 'Admin'):
             words = _without_quote(body)
             if words:
-                Worknote.objects.create(ticket=ticket, type='Comment', comment=words, commented_by=user)
-                for person in (ticket.created_by, ticket.assigned_to):
-                    notify(person, f"{user.get_full_name()} replied by email on {ticket.number}",
-                           kind='Comment', ticket=ticket, actor=user)
+                workflow.add_note(ticket, user, words)
             InboundEmail.objects.create(message_id=message_id[:255], sender=sender, sender_name=sender_name[:100],
                                         subject=subject[:255], body=body, status='Accepted', ticket=ticket,
                                         reason='Reply added to ticket')
@@ -185,6 +195,6 @@ def process_message(raw):
         reason = 'Sender has no account'
     held = InboundEmail.objects.create(message_id=message_id[:255], sender=sender, sender_name=sender_name[:100],
                                        subject=subject[:255], body=body, reason=reason)
-    for admin in User.objects.filter(role='Admin', is_active=True):
+    for admin in User.objects.admins():
         notify(admin, f"Email from {sender} is waiting for review", kind='Assigned')
     return 'held', held

@@ -20,9 +20,7 @@ urlpatterns = [
     path('my_tickets/', views.my_tickets, name='my_tickets'),
     path('notification/<int:id>/', views.notification_open, name='notification_open'),
     path('notifications/read_all/', views.notifications_mark_all_read, name='notifications_mark_all_read'),
-    path('email_template/',views.ticket_create, name='email_template'),
-    # path('worknotes_create/<int:id>',views.worknotes_create, name='worknotes_create'),
-    
+
     # CATEGORY URLS
     path('category_create/', views.category_create, name='category_create'),
     path('category_list/', views.category_list, name='category_list'),

@@ -3,6 +3,7 @@ Django settings for tickit project — HelpDesk Pro v2
 Compatible with Django 5.2 LTS + Python 3.13
 """
 from datetime import date
+from email.utils import formataddr
 from pathlib import Path
 
 import environ
@@ -173,12 +174,22 @@ REST_FRAMEWORK = {
 }
 
 # ── Email ──────────────────────────────────────────────────────────
+# Gmail unless .env names another mail server.
 EMAIL_BACKEND       = 'django.core.mail.backends.smtp.EmailBackend'
-EMAIL_HOST          = 'smtp.gmail.com'
-EMAIL_PORT          = 587
+EMAIL_HOST          = env('EMAIL_HOST', default='smtp.gmail.com')
+EMAIL_PORT          = env.int('EMAIL_PORT', default=587)
 EMAIL_USE_TLS       = True
+EMAIL_TIMEOUT       = 20    # seconds before giving up on a mail server that does not answer
 EMAIL_HOST_USER     = env('EMAIL_HOST_USER',     default='')
 EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
+# The name people see in their inbox and at the top of each email.
+EMAIL_FROM_NAME     = env('EMAIL_FROM_NAME', default='HelpDesk Pro')
+# Only needed when the mail server's user name is not an email address.
+EMAIL_FROM_ADDRESS  = env('EMAIL_FROM_ADDRESS', default=EMAIL_HOST_USER)
+DEFAULT_FROM_EMAIL  = formataddr((EMAIL_FROM_NAME, EMAIL_FROM_ADDRESS or 'webmaster@localhost'))
+# Where people open the site, e.g. https://help.company.com. Emails link to it;
+# without it they carry no link.
+SITE_URL            = env('SITE_URL', default='http://localhost:8000' if DEBUG else '').rstrip('/')
 
 # ── Static files ───────────────────────────────────────────────────
 STATIC_URL  = '/static/'

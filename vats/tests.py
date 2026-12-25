@@ -351,8 +351,8 @@ class AssignmentAndTransferTests(Fixture):
         self.new.refresh_from_db()
         self.assertIsNotNone(self.new.assigned_at)
         sent = {(m.to[0], m.subject) for m in mail.outbox}
-        self.assertIn(("manager@example.com", f"[{self.new.number}] Ticket assigned to you"), sent)
-        self.assertIn(("viewer@example.com", f"[{self.new.number}] Your ticket has been assigned"), sent)
+        self.assertIn(("manager@example.com", f"[{self.new.number}] Assigned to you: Printer jam"), sent)
+        self.assertIn(("viewer@example.com", f"[{self.new.number}] Assigned to Sarah Chen: Printer jam"), sent)
 
     def test_transfer_moves_the_ticket_and_tells_everyone(self):
         self.approve()

@@ -1,69 +1,58 @@
+"""
+The ticket pages: raise, list, open, move on, plus the Admin's categories and inbox.
+
+A view checks who is asking and shows the result. What a step does to a ticket,
+and who hears about it, is in vats/workflow.py.
+"""
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import Case, Count, F, IntegerField, Q, Value, When
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from registration.decorators import adminnotallowed, admin_required, assigned_manager_required, viewer_required, viewernotallowed
-from registration.models import User
+from . import inbound, workflow
 from .dashboard import average_first_response
 from .forms import CategoryForm, DetailForm, SubcategoryForm, TicketApproveForm, TicketForm, TicketTransferForm, TicketUpdateForm
-from .mailer import send_ticket_mail
-from .models import Category, Detail, InboundEmail, Notification, Subcategory, Ticket, Worknote, notify
-from .sla import start_sla
+from .mailer import one_delivery
+from .models import Category, Detail, InboundEmail, Notification, Subcategory, Ticket
 
-def work_note_update(request, ticket_id, field_name, old_value, new_value):
-    work_note = Worknote()
-    work_note.type = "Field"
-    work_note.commented_by = request.user
-    work_note.ticket = Ticket.objects.get(id=ticket_id)
-    work_note.field_name = field_name
-    work_note.old_value = old_value
-    work_note.new_value = new_value
-    work_note.save()
+
+def _sent(request):
+    """What a form was filled in with, or None while it is only being shown."""
+    return request.POST if request.method == 'POST' else None
+
+
+def _take(request, step, ticket, *args, done=''):
+    """Take a step on a ticket and say how it went. True when it happened."""
+    try:
+        step(ticket, request.user, *args)
+    except workflow.NotPossible as reason:
+        messages.warning(request, str(reason))
+        return False
+    if done:
+        messages.success(request, done)
+    return True
+
+
+def _tickets(count):
+    return f'{count} ticket{"" if count == 1 else "s"}'
+
 
 @login_required
 @viewer_required
 def ticket_create(request):
-    context = {}
-    form = TicketForm()
-    if request.method == "POST":
-        form = TicketForm(request.POST)
+    form = TicketForm(_sent(request))
+    if form.is_valid():
+        ticket = form.save(commit=False)
+        ticket.created_by = request.user
+        workflow.raise_ticket(ticket)
+        messages.success(request, f'{ticket.number} raised. You will get an email each time something changes.')
+        return redirect('ticket_list')
+    return render(request, 'vats/ticket_create.html', {'form': form})
 
-        if form.is_valid():
-            ticket = form.save(commit=False)
-            ticket.created_by = request.user
-            ticket.status = "Pending"
-            
-            ticket.save()
-            
-            work_note = Worknote()
-            work_note.ticket = ticket
-            work_note.type = "Create"
-            work_note.commented_by = request.user
-            work_note.save()
-
-            # Triage is the Admin's job, so every Admin needs to know a ticket
-            # is waiting on them.
-            for admin in User.objects.filter(role="Admin", is_active=True):
-                notify(
-                    admin,
-                    f"{request.user.get_full_name()} raised {ticket.number} — awaiting triage",
-                    kind="Assigned", ticket=ticket, actor=request.user,
-                )
-            
-            messages.success(request, 'Ticket raised. You will get an email each time its status changes.')
-            
-            send_ticket_mail(ticket, [request.user], 'New Ticket Generated',
-                             'Your ticket has been created. An admin will review it and assign it.')
-
-            return redirect('ticket_list')
-
-    context['form'] = form
-    return render(request, 'vats/ticket_create.html', context)
 
 def role_scoped_tickets(user):
     """The tickets this person may see, with the names each row prints."""
@@ -155,12 +144,10 @@ def notification_open(request, id):
 
 
 @login_required
+@require_POST
 def notifications_mark_all_read(request):
     """Clear the badge in one go, returning the user to where they were."""
-    updated = Notification.objects.filter(
-        recipient=request.user, is_read=False
-    ).update(is_read=True)
-    messages.success(request, f'{updated} notification(s) marked as read.')
+    Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
 
     # Validate the referer before trusting it — an unchecked redirect back to
     # whatever the header says is an open-redirect vector.
@@ -193,64 +180,42 @@ def my_tickets(request):
         ticket_list_context(request, tickets, page_title=title, my_view=True),
     )
 
-@login_required
-def ticket_bulk_action(request):
-    """
-    Shared bulk-action endpoint. Each role can only perform the bulk actions
-    it already has permission to do one-at-a-time elsewhere in this file.
-    """
-    if request.method != 'POST':
-        return redirect('ticket_list')
 
-    ticket_ids  = request.POST.getlist('ticket_ids')
-    bulk_action = request.POST.get('bulk_action')
-    next_view   = request.POST.get('next')
+# action: (who may take it, what happened, the step)
+BULK_ACTIONS = {
+    'reject':   ('Admin', 'rejected', workflow.reject),
+    'complete': ('Manager', 'completed', lambda ticket, user: workflow.move(ticket, user, 'Completed')),
+    'delete':   ('Admin', 'deleted', lambda ticket, user: ticket.delete()),
+}
+
+
+@login_required
+@require_POST
+def ticket_bulk_action(request):
+    """One step on every ticked ticket. The same step, checks and emails as taking it one at a time."""
+    next_view = request.POST.get('next')
     if next_view not in ('ticket_list', 'my_tickets'):
         next_view = 'ticket_list'
-
-    tickets = Ticket.objects.filter(id__in=ticket_ids)
-
-    if request.user.role == 'Admin' and bulk_action == 'reject':
-        # Iterate rather than .update() — a queryset update bypasses
-        # Ticket.save(), which is what stamps resolved_at. Using update() here
-        # left bulk-rejected tickets with no resolution timestamp and silently
-        # skewed the resolution-time metrics.
-        count = 0
-        for ticket in tickets.filter(status='Pending'):
-            ticket.status = 'Rejected'
-            ticket.save()
-            work_note_update(request, ticket.id, "Status", "Pending", "Rejected")
-            notify(
-                ticket.created_by,
-                f"{ticket.number} was rejected by {request.user.get_full_name()}",
-                kind="Status", ticket=ticket, actor=request.user,
-            )
-            count += 1
-        messages.success(request, f'{count} ticket(s) rejected.')
-
-    elif request.user.role == 'Admin' and bulk_action == 'delete':
-        count = tickets.count()
-        tickets.delete()
-        messages.success(request, f'{count} ticket(s) deleted.')
-
-    elif request.user.role == 'Manager' and bulk_action == 'complete':
-        count = 0
-        for ticket in tickets.filter(assigned_to=request.user, status='In Progress'):
-            ticket.status = 'Completed'
-            ticket.save()
-            work_note_update(request, ticket.id, "Status", "In Progress", "Completed")
-            notify(
-                ticket.created_by,
-                f"{ticket.number} was completed by {request.user.get_full_name()}",
-                kind="Status", ticket=ticket, actor=request.user,
-            )
-            count += 1
-        messages.success(request, f'{count} ticket(s) marked Completed.')
-
-    else:
+    ticked = [int(id) for id in request.POST.getlist('ticket_ids') if id.isdigit()]
+    role, outcome, step = BULK_ACTIONS.get(request.POST.get('bulk_action'), (None, None, None))
+    if not ticked or request.user.role != role:
         messages.warning(request, 'Nothing changed. Tick at least one ticket and choose an action.')
+        return redirect(next_view)
 
+    done, refused = 0, []
+    with one_delivery():
+        for ticket in role_scoped_tickets(request.user).filter(id__in=ticked):
+            try:
+                step(ticket, request.user)
+                done += 1
+            except workflow.NotPossible as reason:
+                refused.append(reason)
+    if done:
+        messages.success(request, f'{_tickets(done)} {outcome}.')
+    if refused:
+        messages.warning(request, f'{_tickets(len(refused))} not {outcome}. {refused[0]}')
     return redirect(next_view)
+
 
 @login_required
 def ticket_list_status(request, status):
@@ -260,9 +225,10 @@ def ticket_list_status(request, status):
         ticket_list_context(request, tickets, status=status),
     )
 
+
 @login_required
 def ticket_detail(request, id):
-    ticket = get_object_or_404(Ticket, id=id)
+    ticket = get_object_or_404(Ticket.objects.with_names(), id=id)
 
     # Access is decided before anything is read from or written by the request:
     # only the person who raised it, the Manager it is assigned to, or an Admin.
@@ -270,199 +236,87 @@ def ticket_detail(request, id):
         messages.warning(request, 'You are not allowed to access this page.')
         return redirect('home')
 
-    if request.method == "POST" and request.POST.get('work_note', '').strip():
-        work_note = Worknote()
-        work_note.ticket = ticket
-        work_note.comment = request.POST['work_note'].strip()
-        work_note.commented_by = request.user
-        work_note.type = "Comment"
-        work_note.save()
-
-        # Tell the other side of the conversation. notify() drops the case
-        # where the commenter is the recipient, so nobody is told about their
-        # own note.
-        snippet = work_note.comment[:60] + ("…" if len(work_note.comment) > 60 else "")
-        for person in (ticket.created_by, ticket.assigned_to):
-            notify(
-                person,
-                f"{request.user.get_full_name()} commented on {ticket.number}: {snippet}",
-                kind="Comment", ticket=ticket, actor=request.user,
-            )
-        
+    note = request.POST.get('work_note', '').strip()
+    if request.method == 'POST' and note:
+        workflow.add_note(ticket, request.user, note)
+        return redirect('ticket_detail', id)        # so refreshing the page does not post it again
     return render(request, 'vats/ticket_detail.html', {'ticket': ticket})
+
 
 @login_required
 @admin_required
 def ticket_approve(request, id):
-    ticket = Ticket.objects.get(id=id)
-    form = TicketApproveForm(instance=ticket)
-    form.fields["assigned_to"].queryset = User.objects.filter(role='Manager')
-    
-    if request.method == 'POST':
-        form = TicketApproveForm(request.POST, instance=ticket)
-        if form.is_valid():
-            ticket = form.save(commit=False)
-            ticket.status = "Assigned"
-            if not ticket.assigned_at:
-                ticket.assigned_at = timezone.now()
-            ticket.save()
-            
-            work_note_update(request, id, "Status", "Pending", "Assigned")
-            work_note_update(request, id, "Assigned to", "None", ticket.assigned_to.first_name + " " + ticket.assigned_to.last_name)
-            work_note_update(request, id, "Priority", "None", ticket.priority)
+    """Triage: category, priority and manager, then the ticket is on the clock."""
+    ticket = get_object_or_404(Ticket, id=id)
+    if ticket.status != 'Pending':
+        messages.warning(request, f'{ticket.number} is already {ticket.status}. Only a Pending ticket can be assigned.')
+        return redirect('ticket_detail', id)
+    form = TicketApproveForm(_sent(request), instance=ticket)
+    if form.is_valid():
+        ticket = form.save(commit=False)
+        _take(request, workflow.assign, ticket, done=f'{ticket.number} assigned to {ticket.assigned_to.get_full_name()}.')
+        return redirect('ticket_list')
+    return render(request, 'vats/ticket_update.html', {'form': form, 'update_type': 'Assign'})
 
-            notify(
-                ticket.assigned_to,
-                f"{request.user.get_full_name()} assigned you {ticket.number} ({ticket.priority} priority)",
-                kind="Assigned", ticket=ticket, actor=request.user,
-            )
-            notify(
-                ticket.created_by,
-                f"{ticket.number} was approved and assigned to {ticket.assigned_to.get_full_name()}",
-                kind="Status", ticket=ticket, actor=request.user,
-            )
-            send_ticket_mail(ticket, [ticket.assigned_to], 'Ticket assigned to you',
-                             f"{request.user.get_full_name()} assigned you this ticket with {ticket.priority} priority.")
-            send_ticket_mail(ticket, [ticket.created_by], 'Your ticket has been assigned',
-                             f"Your ticket is now with {ticket.assigned_to.get_full_name()}, who will work on it.")
-            
-            return redirect('ticket_list')
-    
-    context = {}
-    context['form'] = form
-    context['update_type'] = "Assign"
-    return render(request, "vats/ticket_update.html", context)
-
-# @login_required
-# @admin_required
-# def ticket_reject(request, id):
-#     ticket = Ticket.objects.get(id=id)
-#     # form = TicketRejectForm(instance=ticket)
-#     ticket.status == "Rejected"
-#     ticket.save()
-#     # context = {}
-#     # context['form'] = form
-#     # context['update_type'] = "Reject"
-#     messages.success(request, 'Ticket rejected. The person who raised it has been told.')
-            
-#     # html_message = render_to_string('vats/email_template.html')
-#     message = EmailMessage('Your tickit has been rejected due to lack of information. Kindly provide more information in detail if your problem is still not', request.user.email, ticket.created_by)
-#     message.content_subtype = 'html'
-#     return render(request, "vats/ticket_list.html")
 
 @login_required
 @admin_required
 @require_POST
-def ticket_reject(request,id):
+def ticket_reject(request, id):
+    _take(request, workflow.reject, get_object_or_404(Ticket, id=id),
+          done='Ticket rejected. The person who raised it has been told.')
+    return redirect('ticket_detail', id)
+
+
+def _move(request, id, new_status):
     ticket = get_object_or_404(Ticket, id=id)
-    if ticket.status != "Pending":
-        messages.warning(request, 'Only a Pending ticket can be rejected.')
-        return redirect("ticket_detail", id)
-    old_status = ticket.status
-    ticket.status = "Rejected"
-    ticket.save()
-    work_note_update(request, id, "Status", old_status, "Rejected")
-    notify(
-        ticket.created_by,
-        f"{ticket.number} was rejected by {request.user.get_full_name()}",
-        kind="Status", ticket=ticket, actor=request.user,
-    )
-    send_ticket_mail(ticket, [ticket.created_by], 'Your ticket was rejected',
-                     'An admin reviewed your ticket and rejected it. Raise a new one with more detail if you still need help.')
-    messages.success(request, 'Ticket rejected. The person who raised it has been told.')
-        
-    return redirect("ticket_detail",id)
-
-def _move_ticket(request, id, expected, new_status):
-    """
-    One step of the Manager's workflow. Only the Manager the ticket is assigned
-    to may take it (checked by the decorator), and only from the status that
-    step starts at, so a ticket cannot jump ahead or be moved twice.
-    """
-    ticket = get_object_or_404(Ticket, id=id)
-    if ticket.status != expected:
-        messages.warning(request, f'{ticket.number} is {ticket.status}, so it cannot move to {new_status}.')
-        return redirect('ticket_detail', id)
-    ticket.status = new_status
-    ticket.save()
-    work_note_update(request, id, "Status", expected, new_status)
-    return _status_changed(request, ticket)
-
-
-def _status_changed(request, ticket):
-    messages.success(request, 'Ticket status updated.')
-    notify(
-        ticket.created_by,
-        f"{ticket.number} moved to {ticket.status}",
-        kind="Status", ticket=ticket, actor=request.user,
-    )
-    send_ticket_mail(ticket, [ticket.created_by], f'Ticket status updated: {ticket.status}',
-                     f"{request.user.get_full_name()} moved your ticket to {ticket.status}.")
-    return redirect('ticket_list')
+    if _take(request, workflow.move, ticket, new_status, done=f'{ticket.number} is now {new_status}.'):
+        return redirect('ticket_list')
+    return redirect('ticket_detail', id)
 
 
 @login_required
 @assigned_manager_required
 @require_POST
 def ticket_scoping(request, id):
-    return _move_ticket(request, id, "Assigned", "Scoping")
+    return _move(request, id, 'Scoping')
+
 
 @login_required
 @assigned_manager_required
 @require_POST
 def ticket_inprogress(request, id):
-    return _move_ticket(request, id, "Scoping", "In Progress")
+    return _move(request, id, 'In Progress')
+
+
+@login_required
+@assigned_manager_required
+@require_POST
+def ticket_completed(request, id):
+    return _move(request, id, 'Completed')
+
+
+@login_required
+@adminnotallowed
+@require_POST
+def ticket_cancel(request, id):
+    ticket = get_object_or_404(Ticket, id=id)
+    _take(request, workflow.cancel, ticket, done=f'{ticket.number} cancelled.')
+    return redirect('ticket_detail', id)
+
 
 @login_required
 @viewernotallowed
 def ticket_update(request, id):
-
-    ticket = Ticket.objects.get(id=id)
-    if request.user.role == "Manager" and ticket.assigned_to != request.user:
-        messages.warning(request, 'Only the person a ticket is assigned to can edit it.')
-        return redirect('home')
-    ticket_old_priority = ticket.priority
-    ticket_old_assigned_to = ticket.assigned_to
-
-    form = TicketUpdateForm(instance=ticket)
-    form.fields["assigned_to"].queryset = User.objects.filter(role='Manager')
-    
-    if request.method == 'POST':
-        form = TicketUpdateForm(request.POST, instance=ticket)
-        if form.is_valid():
-            ticket = form.save(commit=False)
-            if ticket_old_priority != ticket.priority and ticket.is_open():
-                start_sla(ticket, ticket.assigned_at or timezone.now())
-            ticket.save()
-
-            if ticket_old_priority !=ticket.priority:
-                work_note_update(request, id, "Priority", ticket_old_priority, ticket.priority)
-            if ticket_old_assigned_to != ticket.assigned_to:
-                record_transfer(request, ticket, ticket_old_assigned_to)
-
-            return redirect('ticket_list')
-    
-    context = {}
-    context['form'] = form
-    context['update_type'] = 'Update'
-    return render(request, "vats/ticket_update.html", context)
-
-def record_transfer(request, ticket, previous, reason=''):
-    """History, notifications and emails for a ticket changing hands."""
-    old_name = previous.get_full_name() if previous else "None"
-    work_note_update(request, ticket.id, "Assigned to", old_name, ticket.assigned_to.get_full_name())
-    if reason:
-        Worknote.objects.create(ticket=ticket, type="Comment", commented_by=request.user,
-                                comment=f"Transfer reason: {reason}")
-    notify(ticket.assigned_to, f"{request.user.get_full_name()} transferred {ticket.number} to you",
-           kind="Assigned", ticket=ticket, actor=request.user)
-    notify(previous, f"{ticket.number} was transferred to {ticket.assigned_to.get_full_name()}",
-           kind="Assigned", ticket=ticket, actor=request.user)
-    why = f" Reason: {reason}" if reason else ""
-    send_ticket_mail(ticket, [ticket.assigned_to], 'Ticket transferred to you',
-                     f"{request.user.get_full_name()} transferred this ticket to you.{why}")
-    send_ticket_mail(ticket, [ticket.created_by], 'Your ticket has a new owner',
-                     f"Your ticket is now with {ticket.assigned_to.get_full_name()}.")
+    """Change the priority or the owner of a ticket that is being worked on."""
+    ticket = get_object_or_404(Ticket, id=id)
+    form = TicketUpdateForm(_sent(request), instance=ticket)
+    if form.is_valid():
+        ticket.refresh_from_db()        # checking the form wrote the new values onto it; the step needs the old ones
+        chosen = form.cleaned_data
+        _take(request, workflow.update, ticket, chosen['priority'], chosen['assigned_to'], done=f'{ticket.number} updated.')
+        return redirect('ticket_list')
+    return render(request, 'vats/ticket_update.html', {'form': form, 'update_type': 'Update'})
 
 
 @login_required
@@ -472,22 +326,49 @@ def ticket_transfer(request, id):
     an Admin, may do it. Afterwards it leaves the previous person's queue:
     responsibility moves with the ticket.
     """
-    ticket = Ticket.objects.get(id=id)
+    ticket = get_object_or_404(Ticket, id=id)
     allowed = request.user.role == "Admin" or (request.user.role == "Manager" and ticket.assigned_to == request.user)
-    if not allowed or ticket.status not in ("Assigned", "Scoping", "In Progress"):
+    if not allowed or ticket.status not in workflow.NEXT_STATUS:
         messages.warning(request, 'This ticket cannot be transferred by you right now.')
         return redirect('home')
 
-    form = TicketTransferForm(request.POST or None, ticket=ticket)
-    if request.method == "POST" and form.is_valid():
-        previous = ticket.assigned_to
-        ticket.assigned_to = form.cleaned_data['assigned_to']
-        ticket.save()
-        record_transfer(request, ticket, previous, form.cleaned_data['reason'].strip())
-        messages.success(request, f'{ticket.number} transferred to {ticket.assigned_to.get_full_name()}.')
+    form = TicketTransferForm(_sent(request), ticket=ticket)
+    if form.is_valid():
+        owner = form.cleaned_data['assigned_to']
+        _take(request, workflow.update, ticket, ticket.priority, owner, form.cleaned_data['reason'].strip(),
+              done=f'{ticket.number} transferred to {owner.get_full_name()}.')
         return redirect('ticket_detail', id) if request.user.role == "Admin" else redirect('ticket_list')
     return render(request, 'vats/ticket_transfer.html', {'form': form, 'ticket': ticket})
 
+
+@login_required
+def ticket_rate(request, id):
+    ticket = get_object_or_404(Ticket, id=id)
+    if ticket.created_by != request.user:
+        messages.warning(request, 'You are not allowed to rate this ticket.')
+    elif ticket.status != 'Completed':
+        messages.warning(request, 'You can only rate a ticket once it is Completed.')
+    elif request.method == 'POST':
+        rating = request.POST.get('csat_rating', '')
+        if rating in ('1', '2', '3', '4', '5'):
+            ticket.csat_rating = int(rating)
+            ticket.csat_feedback = request.POST.get('csat_feedback', '').strip()
+            ticket.save()
+            messages.success(request, 'Thanks for rating your support experience!')
+        else:
+            messages.warning(request, 'Choose a rating from 1 to 5, then send it again.')
+    return redirect('ticket_detail', id)
+
+
+@login_required
+@admin_required
+@require_POST
+def ticket_delete(request, id):
+    get_object_or_404(Ticket, id=id).delete()
+    return redirect('ticket_list')
+
+
+# ── Emails waiting for an Admin ───────────────────────────────────────────────
 
 @login_required
 @admin_required
@@ -500,50 +381,109 @@ def inbound_list(request):
 
 @login_required
 @admin_required
+@require_POST
 def inbound_decide(request, id):
-    if request.method != 'POST':
-        return redirect('inbound_list')
     held = InboundEmail.objects.filter(id=id, status='Held').first()
-    if not held:
-        return redirect('inbound_list')
-
-    if request.POST.get('decision') == 'accept':
-        from .inbound import create_ticket_from_email
-        user = User.objects.filter(email__iexact=held.sender).first()
-        if not user:
-            # A new requester: an Employee account they can claim with "Forgot password".
-            name = (held.sender_name or held.sender.split('@')[0]).split()
-            user = User.objects.create_user(name[0][:30], ' '.join(name[1:])[:30], held.sender, None)
-            user.role = 'Viewer'
-            user.save()
-        held.ticket = create_ticket_from_email(user, held.subject, held.body)
-        held.status = 'Accepted'
+    if held and request.POST.get('decision') == 'accept':
+        ticket = inbound.accept(held)
+        messages.success(request, f'{ticket.number} created for {held.sender}.')
+        return redirect('ticket_detail', ticket.id)
+    if held:
+        held.status = 'Dismissed'
         held.save()
-        messages.success(request, f'{held.ticket.number} created for {held.sender}.')
-        return redirect('ticket_detail', held.ticket.id)
-
-    held.status = 'Dismissed'
-    held.save()
-    messages.success(request, f'Email from {held.sender} dismissed.')
+        messages.success(request, f'Email from {held.sender} dismissed.')
     return redirect('inbound_list')
+
+
+# ── Categories: three levels, category > subcategory > detail ─────────────────
+
+def _with_counts(things):
+    """Categories or subcategories with the number of tickets filed under each."""
+    return things.annotate(tickets=Count('ticket', distinct=True)).order_by('name')
+
+
+def _delete_unused(request, thing):
+    """Tickets keep their category for good: their history and the reports need it."""
+    used = thing.ticket_set.count()
+    if used:
+        messages.warning(request, f'{thing.name} stays, because {_tickets(used)} use it.')
+    else:
+        thing.delete()
+        messages.success(request, f'{thing.name} deleted.')
+
+
+@login_required
+@admin_required
+def category_list(request):
+    categories = _with_counts(Category.objects).annotate(subcategories=Count('subcategory', distinct=True))
+    return render(request, 'vats/category_list.html', {'categories': categories})
+
+
+@login_required
+@admin_required
+def category_create(request):
+    form = CategoryForm(_sent(request))
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'Category created.')
+        return redirect('category_list')
+    return render(request, 'vats/category_create.html', {'form': form})
+
+
+@login_required
+@admin_required
+@require_POST
+def category_delete(request, id):
+    _delete_unused(request, get_object_or_404(Category, id=id))
+    return redirect('category_list')
+
+
+@login_required
+@admin_required
+def subcategory_list(request, id):
+    category = get_object_or_404(Category, id=id)
+    return render(request, 'vats/subcategory_list.html', {
+        'category': category, 'subcategories': _with_counts(category.subcategory_set),
+    })
+
+
+@login_required
+@admin_required
+def subcategory_create(request, id):
+    category = get_object_or_404(Category, id=id)
+    form = SubcategoryForm(_sent(request), initial={'category': category})
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'Subcategory created.')
+        return redirect('subcategory_list', id)
+    return render(request, 'vats/subcategory_create.html', {'form': form})
+
+
+@login_required
+@admin_required
+@require_POST
+def subcategory_delete(request, id):
+    subcategory = get_object_or_404(Subcategory, id=id)
+    category_id = subcategory.category_id
+    _delete_unused(request, subcategory)
+    return redirect('subcategory_list', category_id)
 
 
 @login_required
 @admin_required
 def detail_list(request, id):
-    subcategory = Subcategory.objects.get(id=id)
+    subcategory = get_object_or_404(Subcategory, id=id)
     return render(request, 'vats/detail_list.html', {
-        'subcategory': subcategory, 'details': Detail.objects.filter(subcategory=subcategory),
-        'form': DetailForm(),
+        'subcategory': subcategory, 'details': subcategory.details.all(), 'form': DetailForm(),
     })
 
 
 @login_required
 @admin_required
 def detail_create(request, id):
-    subcategory = Subcategory.objects.get(id=id)
-    form = DetailForm(request.POST or None)
-    if request.method == 'POST' and form.is_valid():
+    subcategory = get_object_or_404(Subcategory, id=id)
+    form = DetailForm(_sent(request))
+    if form.is_valid():
         detail = form.save(commit=False)
         detail.subcategory = subcategory
         detail.save()
@@ -555,179 +495,26 @@ def detail_create(request, id):
 @admin_required
 @require_POST
 def detail_delete(request, id):
-    detail = Detail.objects.get(id=id)
-    subcategory_id = detail.subcategory_id
+    detail = get_object_or_404(Detail, id=id)
     detail.delete()
-    return redirect('detail_list', subcategory_id)
+    return redirect('detail_list', detail.subcategory_id)
+
+
+# ── The next dropdown's choices, asked for by the ticket forms ────────────────
+
+def _chosen(request, name):
+    """The id picked in the dropdown before this one, or None while nothing is."""
+    value = request.GET.get(name, '')
+    return int(value) if value.isdigit() else None
+
+
+@login_required
+def load_subcategories(request):
+    subcategories = Subcategory.objects.filter(category_id=_chosen(request, 'category')).order_by('name')
+    return render(request, 'vats/subcategory_dropdown_list_options.html', {'subcategories': subcategories})
 
 
 @login_required
 def load_details(request):
-    details = Detail.objects.filter(subcategory_id=request.GET.get('subcategory') or None)
+    details = Detail.objects.filter(subcategory_id=_chosen(request, 'subcategory'))
     return render(request, 'vats/detail_dropdown_list_options.html', {'details': details})
-
-
-@login_required
-def ticket_rate(request, id):
-    ticket = Ticket.objects.get(id=id)
-
-    if ticket.created_by != request.user:
-        messages.warning(request, 'You are not allowed to rate this ticket.')
-        return redirect('ticket_detail', id)
-
-    if ticket.status != 'Completed':
-        messages.warning(request, 'You can only rate a ticket once it is Completed.')
-        return redirect('ticket_detail', id)
-
-    if request.method == 'POST':
-        try:
-            rating = int(request.POST.get('csat_rating'))
-        except (TypeError, ValueError):
-            rating = None
-
-        if rating in (1, 2, 3, 4, 5):
-            ticket.csat_rating = rating
-            ticket.csat_feedback = request.POST.get('csat_feedback', '').strip()
-            ticket.save()
-            messages.success(request, 'Thanks for rating your support experience!')
-        else:
-            messages.warning(request, 'Choose a rating from 1 to 5, then send it again.')
-
-    return redirect('ticket_detail', id)
-
-@login_required
-@admin_required
-@require_POST
-def ticket_delete(request, id):
-    ticket = Ticket.objects.get(id=id)
-    ticket.delete()
-    return redirect('ticket_list')
-
-@login_required
-@assigned_manager_required
-@require_POST
-def ticket_completed(request, id):
-    return _move_ticket(request, id, "In Progress", "Completed")
-
-@login_required
-@adminnotallowed
-@require_POST
-def ticket_cancel(request,id):
-    ticket = get_object_or_404(Ticket, id=id)
-    if ticket.status not in ("Pending", "Assigned", "Scoping", "In Progress"):
-        messages.warning(request, f'{ticket.number} is already {ticket.status}.')
-        return redirect('ticket_detail', id)
-    ticket_old_status = ticket.status
-    ticket.status = "Cancelled"
-    ticket.save()
-    work_note_update(request, id, "Status", ticket_old_status, "Cancelled")
-    # Whoever was working it needs to know to stop
-    notify(
-        ticket.assigned_to,
-        f"{ticket.number} was cancelled by {request.user.get_full_name()}",
-        kind="Status", ticket=ticket, actor=request.user,
-    )
-    send_ticket_mail(ticket, [p for p in (ticket.created_by, ticket.assigned_to) if p and p != request.user],
-                     'Ticket cancelled', f"{request.user.get_full_name()} cancelled this ticket.")
-    return redirect('ticket_detail',id)
-
-
-
-##########################################################  CATEGORY VIEWS  ##########################################################
-@login_required
-@admin_required
-def category_create(request):
-    context = {}
-    form = CategoryForm()
-
-    if request.method == "POST":
-        form = CategoryForm(request.POST)
-        if form.is_valid():
-            form.save()                     
-            messages.success(request, 'Category created.')
-            return redirect('category_list')
-
-    context['form'] = form
-    return render(request, 'vats/category_create.html', context)
-
-@login_required
-@admin_required
-def category_list(request):
-    context = {}
-    context['categories'] = Category.objects.all()
-    return render(request, 'vats/category_list.html', context)
-
-@login_required
-@admin_required
-@require_POST
-def category_delete(request, id):
-    category = Category.objects.get(id=id)
-    category.delete()
-    return redirect('category_list')
-
-######################################################### SUBCATEGORY VIEWS  #########################################################
-@login_required
-@admin_required
-def subcategory_create(request, id):
-    context = {}
-    category = Category.objects.get(id=id)
-    form = SubcategoryForm()
-    form.fields['category'].initial = id
-
-    if request.method == "POST":
-        form = SubcategoryForm(request.POST)
-        if form.is_valid():
-            form.save()                     
-            messages.success(request, 'Subcategory created.')
-            return redirect('subcategory_list', id)
-
-    context['form'] = form
-    return render(request, 'vats/subcategory_create.html', context)
-
-@login_required
-@admin_required
-def subcategory_list(request, id):
-    context = {}
-    category = Category.objects.get(id=id)
-    context['category'] = category
-    context['subcategories'] = Subcategory.objects.filter(category=category)
-    return render(request, 'vats/subcategory_list.html', context)
-
-@login_required
-@admin_required
-@require_POST
-def subcategory_delete(request, id):
-    subcategory = Subcategory.objects.get(id=id)
-    category_id = subcategory.category_id
-    subcategory.delete()
-    # Back to the list it was deleted from. The route needs the category id;
-    # redirecting without it raised NoReverseMatch after every delete.
-    return redirect('subcategory_list', category_id)
-
-
-
-
-# @login_required
-# @manager_required
-# def worknotes_create(request,id):
-#     context = {}
-#     form = WorkNotesForm()
-
-#     if request.method == "POST":
-#         form = WorkNotesForm(request.POST)
-#         if form.is_valid():
-#             worknotes = form.save(commit=False)
-#             worknotes.commented_by = request.user
-            
-#             worknotes.save()                     
-#             messages.success(request, 'Your comment for cancellation of ticket has been created successfully.')
-#             return redirect('ticket_list')
-
-    # context['form'] = form
-    # return render(request, 'vats/worknotes_create.html', context)
-
-@login_required
-def load_subcategories(request):
-    category_id = request.GET.get('category')
-    subcategories = Subcategory.objects.filter(category_id=category_id).order_by('name')
-    return render(request, 'vats/subcategory_dropdown_list_options.html', {'subcategories': subcategories})
