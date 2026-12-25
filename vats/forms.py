@@ -1,8 +1,16 @@
+from datetime import date
+from zoneinfo import available_timezones
+
 from django import forms
 from django.conf import settings
+from django.core.files.storage import default_storage
+from django.core.files.uploadedfile import UploadedFile
+from django.db import transaction
 from registration.models import User
 from . import attachments
-from .models import Ticket, Category, Subcategory, Detail, Customer, SlaPolicy
+from .company import clock
+from .holidays import PROVINCES
+from .models import Ticket, Category, Company, Subcategory, Detail, Customer, SlaPolicy
 
 
 def _person_label(user):
@@ -121,6 +129,7 @@ class TicketApproveForm(LevelsMixin, forms.ModelForm):
     class Meta:
         model = Ticket
         fields = ("category", "subcategory", "detail", "product", "service", "priority", "assigned_to")
+        help_texts = {'detail': ''}
     
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -145,6 +154,7 @@ class TicketUpdateForm(forms.ModelForm):
         model = Ticket
         fields = ("category","subcategory", "detail", "title","problem_descp","created_by","status","assigned_to","priority")
         labels = {'problem_descp': 'Problem description', 'created_by': 'Raised by', 'assigned_to': 'Assigned to'}
+        help_texts = {'detail': ''}
     
     def __init__(self, *args, **kwargs):
         super(TicketUpdateForm,self).__init__(*args, **kwargs)
@@ -278,3 +288,99 @@ class SlaPolicyForm(forms.ModelForm):
             if response is not None and resolution is not None and response > resolution:
                 self.add_error(f'{level}_response_hours', 'The response target should not be longer than the resolution target.')
         return data
+
+
+HALF_HOURS = [(minutes, clock(minutes)) for minutes in range(0, 24 * 60 + 1, 30)]
+CANADA = [
+    ('America/St_Johns', 'Newfoundland'), ('America/Halifax', 'Atlantic'), ('America/Toronto', 'Eastern'),
+    ('America/Winnipeg', 'Central'), ('America/Regina', 'Saskatchewan'), ('America/Edmonton', 'Mountain'),
+    ('America/Vancouver', 'Pacific'), ('America/Whitehorse', 'Yukon'),
+]
+
+
+def time_zones():
+    """Canada first, then the rest of the world by the name computers use."""
+    canada = [(zone, f"{name} ({zone.split('/')[1].replace('_', ' ')})") for zone, name in CANADA]
+    others = sorted(zone for zone in available_timezones() - dict(CANADA).keys() if '/' in zone and not zone.startswith('Etc/'))
+    return [('Canada', canada), ('Elsewhere', [(zone, zone.replace('_', ' ')) for zone in others])]
+
+
+class CompanyForm(forms.ModelForm):
+    """The settings page. Everything here takes effect at once."""
+
+    LOGOS = ('png', 'jpg', 'jpeg', 'webp')
+
+    remove_logo = forms.BooleanField(label='Remove the logo', required=False)
+    opens = forms.TypedChoiceField(label='Opens at', choices=HALF_HOURS[:-1], coerce=int)
+    closes = forms.TypedChoiceField(label='Closes at', choices=HALF_HOURS[1:], coerce=int)
+    work_days = forms.MultipleChoiceField(
+        label='Working days', choices=[(str(number), day) for number, day in enumerate(Company.DAYS)],
+        widget=forms.CheckboxSelectMultiple, error_messages={'required': 'Choose at least one working day.'})
+    province = forms.ChoiceField(
+        label='Public holidays', choices=[('', 'None')] + list(PROVINCES.items()), required=False,
+        help_text='Deadlines skip the public holidays of this province, every year.')
+    time_zone = forms.ChoiceField(label='Time zone', choices=time_zones)
+
+    class Meta:
+        model = Company
+        fields = ('name', 'logo', 'opens', 'closes', 'work_days', 'working_hours_only', 'time_zone', 'province', 'days_off')
+        labels = {'working_hours_only': 'Deadlines count only these hours', 'days_off': 'Other days off'}
+        help_texts = {
+            'name': 'Shown on every page and in every email.',
+            'logo': 'PNG, JPG or WebP, up to 1 MB. It is shown on white.',
+            'working_hours_only': 'When this is off, deadlines run day and night.',
+            'days_off': 'One on each line: the date, then what it is.',
+        }
+        widgets = {
+            'logo': forms.FileInput(attrs={'accept': '.png,.jpg,.jpeg,.webp'}),
+            'days_off': forms.Textarea(attrs={'rows': 4, 'placeholder': '2027-12-27 Office closed'}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.initial['work_days'] = list(self.instance.work_days)
+
+    def clean_name(self):
+        return ' '.join(self.cleaned_data['name'].split())      # one line: it goes in the header of every email
+
+    def clean_logo(self):
+        logo = self.cleaned_data['logo']
+        if isinstance(logo, UploadedFile):                      # otherwise it is the one already there
+            if attachments.ending(logo.name) not in self.LOGOS:
+                raise forms.ValidationError('Use a PNG, JPG or WebP picture.')
+            if logo.size > attachments.MB:
+                raise forms.ValidationError('The logo can be up to 1 MB.')
+            if attachments.refusal(logo):
+                raise forms.ValidationError(attachments.refusal(logo))
+        return logo
+
+    def clean_work_days(self):
+        return ''.join(sorted(self.cleaned_data['work_days']))
+
+    def clean_days_off(self):
+        days = {}
+        for number, line in enumerate(self.cleaned_data['days_off'].splitlines(), 1):
+            day, _, name = line.strip().partition(' ')
+            if day:
+                try:
+                    days[date.fromisoformat(day)] = ' '.join(name.split())
+                except ValueError:
+                    raise forms.ValidationError(f'Line {number} needs a date first, such as 2027-12-27.')
+        return '\n'.join(f'{day} {name}'.strip() for day, name in sorted(days.items()))
+
+    def clean(self):
+        data = super().clean()
+        if data.get('opens') is not None and data.get('closes') is not None and data['closes'] <= data['opens']:
+            self.add_error('closes', 'Closing time must be after opening time.')
+        if data.get('remove_logo') and not isinstance(data.get('logo'), UploadedFile):
+            data['logo'] = False                                # Django's way to say: empty it
+        return data
+
+    def save(self, person):
+        before = Company.objects.values_list('logo', flat=True).first()
+        company = super().save(commit=False)
+        company.changed_by = person
+        company.save()
+        if before and before != company.logo.name:
+            transaction.on_commit(lambda: default_storage.delete(before))
+        return company

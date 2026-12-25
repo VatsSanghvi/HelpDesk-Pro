@@ -1,13 +1,13 @@
-{% load static ui_extras %}<!DOCTYPE html>
+{% load static ui_extras %}{% company as here %}<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}Dashboard{% endblock %} · HelpDesk Pro</title>
+  <title>{% block title %}Dashboard{% endblock %} · {{ here.name }}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <link rel="preload" href="{% static 'fonts/archivo-latin-wdth-wght-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   {# ?v= is a cache buster: bump it when main.css or app.js changes. #}
-  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=21">
+  <link rel="stylesheet" href="{% static 'css/main.css' %}?v=22">
   {% block css %}{% endblock %}
 </head>
 <body>
@@ -20,7 +20,7 @@
   <div class="band-inner">
     <button type="button" class="icon-btn nav-toggle" data-nav-toggle aria-controls="nav" aria-expanded="false" aria-label="Menu">{% icon 'menu' %}</button>
 
-    <a class="brand" href="{% url 'home' %}">{% include 'partials/mark.html' %}<span>HelpDesk Pro</span></a>
+    <a class="brand" href="{% url 'home' %}">{% include 'partials/brand.html' %}</a>
 
     <nav class="nav" id="nav" aria-label="Main">
       <a class="nav-link" href="{% url 'home' %}"{% if section == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a>
@@ -78,6 +78,7 @@
         <div class="menu-panel" id="user-panel" hidden>
           <a class="menu-item" href="{% url 'profile' request.user.id %}">{% icon 'user' %}My profile</a>
           <a class="menu-item" href="{% url 'password_change' %}">{% icon 'key-round' %}Change password</a>
+          {% if request.user.role == "Admin" %}<a class="menu-item" href="{% url 'company_settings' %}">{% icon 'settings' %}Company settings</a>{% endif %}
           <form class="menu-sep" method="POST" action="{% url 'logout' %}">
             {% csrf_token %}
             <button type="submit" class="menu-item">{% icon 'log-out' %}Sign out</button>

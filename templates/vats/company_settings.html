@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% load ui_extras %}
+{% block title %}Company settings{% endblock %}
+{% block page_class %}page-narrow{% endblock %}
+
+{% block body %}
+
+<div class="page-head">
+  <div>
+    <h1>Company settings</h1>
+    <p class="lede">Your name, your working hours and the days you are closed.</p>
+  </div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="stack">
+
+  {% if form.errors %}
+  <div class="alert alert-error alert-inline" role="alert">{% icon 'triangle-alert' %}<span>Nothing was saved yet. Correct what is marked below, then save again.</span></div>
+  {% endif %}
+
+  <section class="panel" aria-labelledby="name-title">
+    <div class="panel-head"><h2 id="name-title">Name and logo</h2></div>
+    <div class="panel-body form">
+      {% csrf_token %}
+      {% include 'partials/field.html' with field=form.name %}
+      <div class="field">
+        <label for="{{ form.logo.id_for_label }}">Logo</label>
+        <div class="logo-field">
+          {% if here.logo %}<span class="logo"><img src="{{ here.logo_address }}" alt="The logo now"></span>{% endif %}
+          {{ form.logo }}
+          {% if here.logo %}<label class="check" for="{{ form.remove_logo.id_for_label }}">{{ form.remove_logo }}{{ form.remove_logo.label }}</label>{% endif %}
+        </div>
+        {% if form.logo.errors %}<p class="field-error" id="{{ form.logo.auto_id }}_error">{% icon 'circle-alert' 'i-sm' %}{{ form.logo.errors.0 }}</p>
+        {% elif form.files.logo %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}Choose the logo again.</p>{% endif %}
+        <div class="field-help" id="{{ form.logo.auto_id }}_helptext">{{ form.logo.help_text }}</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="hours-title">
+    <div class="panel-head"><h2 id="hours-title">Working hours</h2></div>
+    <div class="panel-body form">
+      <div class="form-row">
+        {% include 'partials/field.html' with field=form.opens %}
+        {% include 'partials/field.html' with field=form.closes %}
+      </div>
+      <fieldset class="field">
+        <legend class="field-label">{{ form.work_days.label }}</legend>
+        <div class="check-row">
+          {% for day in form.work_days %}<label class="check" for="{{ day.id_for_label }}">{{ day.tag }}{{ day.choice_label }}</label>{% endfor %}
+        </div>
+        {% if form.work_days.errors %}<p class="field-error" id="{{ form.work_days.auto_id }}_error">{% icon 'circle-alert' 'i-sm' %}{{ form.work_days.errors.0 }}</p>{% endif %}
+      </fieldset>
+      {% include 'partials/field.html' with field=form.time_zone %}
+      {% include 'partials/field.html' with field=form.working_hours_only %}
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="days-title">
+    <div class="panel-head"><h2 id="days-title">Days off</h2></div>
+    <div class="panel-body form-row">
+      <div class="form">
+        {% include 'partials/field.html' with field=form.province %}
+        {% include 'partials/field.html' with field=form.days_off %}
+      </div>
+      <div>
+        <h3 class="field-label">The next twelve months</h3>
+        {% if coming %}
+        <ul class="day-list">
+          {% for day, name, worked in coming %}
+          <li{% if not worked %} class="muted"{% endif %}><time datetime="{{ day|date:'Y-m-d' }}">{{ day|date:"D j M Y" }}</time>{{ name }}</li>
+          {% endfor %}
+        </ul>
+        <p class="field-help">A holiday on a weekend does not move. If you close on the Monday instead, add that Monday as another day off.</p>
+        {% else %}
+        <p class="muted">No days off yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <div class="form-between">
+    <p class="muted">{% if here.pk %}Last changed by {{ here.changed_by|display_name|default:"someone who has left" }} on {{ here.changed_at|date:"j M Y, H:i" }}.{% endif %}</p>
+    <button type="submit" class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+{% endblock %}

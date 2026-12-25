@@ -24,7 +24,8 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 - **Transfer** — the owner of a ticket (or an Admin) hands it to another Manager with an optional reason; the handover is recorded and emailed
 - **Three category levels** — Category, Subcategory and an optional Detail, with counts at every level on the dashboard
 - **Turnaround time (TAT)** — working time from assignment to completion, per ticket, and the typical time per person
-- **Working-hours deadlines** — deadlines skip nights, weekends and the holidays you list, in the company's own time zone
+- **Working-hours deadlines** — deadlines skip nights, weekends, the public holidays of your province and any other day you close, in the company's own time zone
+- **Company settings** — an Admin puts in the company's name and logo, working hours, time zone and days off on one page. The name and logo then stand on every page, the sign-in page included, and the emails come from that name
 - **People who leave** — an Admin switches their access off, their tickets and history stay, and the Admin is told what they still had open
 
 ### Analytics
@@ -140,7 +141,9 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Visit http://localhost:8000
+Visit http://localhost:8000, sign in, and open **Company settings** in the account menu to put in the company's name, logo, working hours and province. Until an Admin saves that page, the values in `.env` count.
+
+The province adds its public holidays, worked out for every year. A company that keeps other days can choose "None" and list its own.
 
 ### 6. Demo data (optional)
 ```bash
@@ -197,7 +200,7 @@ Two things hold everything a company puts in: the database (`db.sqlite3`) and th
 
 | Role | Permissions |
 |---|---|
-| Admin | Create and edit users, switch off access, assign or reject tickets, manage categories and SLA policies, view all data |
+| Admin | Create and edit users, switch off access, assign or reject tickets, manage categories and SLA policies, set the company's name, logo and hours, view all data |
 | Manager | Handle assigned tickets (Scoping → In Progress → Completed), add work notes, including ones only IT can see |
 | Viewer | Raise tickets, track own tickets, comment on own tickets |
 
@@ -213,6 +216,8 @@ Two things hold everything a company puts in: the database (`db.sqlite3`) and th
 │   ├── workflow.py           # Every step a ticket can take: saves it, writes its history, tells people
 │   ├── mailer.py             # Builds and sends every ticket email
 │   ├── sla.py  worktime.py   # Deadlines, and the working-hours arithmetic behind them
+│   ├── company.py            # Whose help desk this is: name, logo, hours and days off, for everything that asks
+│   ├── holidays.py           # Public holidays of every province and territory, for any year
 │   ├── querysets.py          # The one definition of open, on time and late
 │   ├── api_views.py          # REST API and analytics
 │   ├── powerbi_views.py      # The feed the Power BI report reads

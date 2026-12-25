@@ -1,0 +1,2 @@
+{% load ui_extras %}{# The company's logo and name. Until it has a logo, the product's mark stands in. #}
+{% company as here %}{% if here.logo %}<span class="logo"><img src="{{ here.logo_address }}" alt=""></span>{% else %}{% include 'partials/mark.html' %}{% endif %}<span>{{ here.name }}</span>

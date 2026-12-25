@@ -26,11 +26,7 @@
       {% if field.name == "customer" %}<h2>Applies to</h2>{% endif %}
       {% if field.name == "p1_response_hours" %}<h2>Targets in {% hour_unit %}</h2>{% endif %}
       {% if field.name in "customer,service,p1_response_hours,p2_response_hours,p3_response_hours,p4_response_hours" %}<div class="form-row">{% endif %}
-      <div class="field{% if field.errors %} has-error{% endif %}">
-        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
-        {{ field }}
-        {% if field.errors %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}{{ field.errors.0 }}</p>{% endif %}
-      </div>
+      {% include 'partials/field.html' with star=True %}
       {% if field.name in "product,contact,p1_resolution_hours,p2_resolution_hours,p3_resolution_hours,p4_resolution_hours" %}</div>{% endif %}
       {% endfor %}
 

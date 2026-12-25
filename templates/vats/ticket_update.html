@@ -28,11 +28,7 @@
         {% endif %}
 
         {% for field in form %}
-        <div class="field{% if field.errors %} has-error{% endif %}">
-          <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required and not field.field.disabled %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
-          {{ field }}
-          {% if field.errors %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}{{ field.errors.0 }}</p>{% endif %}
-        </div>
+        {% include 'partials/field.html' with star=True %}
         {% endfor %}
 
         <div class="form-foot">

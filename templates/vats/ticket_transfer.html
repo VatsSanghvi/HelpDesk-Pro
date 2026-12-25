@@ -20,11 +20,7 @@
       {% csrf_token %}
       <p class="aside-note">Currently with {{ ticket.assigned_to|display_name|default:"nobody" }}. After the transfer the ticket leaves their queue, and the new owner and the requester are emailed. Only IT sees the reason. The SLA deadline does not change.</p>
       {% for field in form %}
-      <div class="field{% if field.errors %} has-error{% endif %}">
-        <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
-        {{ field }}
-        {% if field.errors %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}{{ field.errors.0 }}</p>{% endif %}
-      </div>
+      {% include 'partials/field.html' with star=True %}
       {% endfor %}
       <div class="form-foot">
         <a class="btn btn-secondary" href="{% url 'ticket_detail' ticket.id %}">Cancel</a>

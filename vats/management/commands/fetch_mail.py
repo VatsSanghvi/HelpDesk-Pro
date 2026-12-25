@@ -19,6 +19,7 @@ import time
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
+from vats.company import forget
 from vats.inbound import process_message
 
 
@@ -78,6 +79,7 @@ class Command(BaseCommand):
             pass
 
     def check_once(self, box):
+        forget()        # an Admin may have changed the company's settings since the last check
         # Selecting again on every check refreshes the mailbox, so mail that
         # arrived since the last check is seen on a long-lived connection.
         box.select('INBOX')

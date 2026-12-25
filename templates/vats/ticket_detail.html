@@ -92,7 +92,7 @@
         {% else %}
           <form method="POST" action="{% url 'ticket_rate' ticket.id %}" class="form">
             {% csrf_token %}
-            <fieldset class="field" style="border:0;padding:0;margin:0;">
+            <fieldset class="field">
               <legend class="field-label">How satisfied were you with how this ticket was handled?</legend>
               <div class="rating">
                 {% for value in "54321" %}

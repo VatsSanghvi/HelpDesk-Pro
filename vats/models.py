@@ -1,10 +1,16 @@
 """
 The help desk's records: tickets and their history, the categories and SLA
-policies that sort them, files, in-app notifications, and emails waiting for review.
+policies that sort them, files, in-app notifications, emails waiting for
+review, and the company all of it belongs to.
 
 Times are stored in UTC. Templates show them in the company's TIME_ZONE by
 themselves; Python code that prints one uses timezone.localtime().
 """
+from datetime import date, datetime, time, timedelta, timezone as dt_timezone
+from functools import cached_property
+from uuid import uuid4
+from zoneinfo import ZoneInfo
+
 from django.conf import settings
 from django.db import models, transaction
 from django.db.models.signals import post_delete
@@ -14,6 +20,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from . import attachments
+from .company import clock
+from .holidays import PROVINCES, public_holidays
 from .querysets import CLOSED_STATUSES, OPEN_STATUSES, AttachmentQuerySet, TicketQuerySet, WorknoteQuerySet
 from .worktime import counted_seconds, deadline, duration_text, working_seconds
 
@@ -766,7 +774,7 @@ class Attachment(models.Model):
 
     @property
     def content_type(self):
-        return attachments.KINDS[attachments.ending(self.name)][0]
+        return attachments.content_type(self.name)
 
     @property
     def is_picture(self):
@@ -786,3 +794,108 @@ class Attachment(models.Model):
 def delete_from_disk(instance, **kwargs):
     """The file goes when its record does, but not before the database is sure."""
     transaction.on_commit(lambda: instance.file.delete(save=False), robust=True)
+
+
+def logo_name(company, filename):
+    """A new name for every logo, so a browser never shows an old one."""
+    return f'company/{uuid4().hex}.{attachments.ending(filename)}'
+
+
+class Company(models.Model):
+    """
+    The company this copy of the site is for. There is one row, made when an
+    Admin first saves the settings page; until then .env decides. Read it with
+    company() from vats/company.py.
+    """
+    DAYS = ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday')
+
+    name               = models.CharField(max_length=50)
+    logo               = models.FileField(upload_to=logo_name, blank=True)
+    opens              = models.PositiveSmallIntegerField(help_text="Minutes after midnight.")
+    closes             = models.PositiveSmallIntegerField(help_text="Minutes after midnight.")
+    work_days          = models.CharField(max_length=7, help_text="0 is Monday, 6 is Sunday: 01234.")
+    province           = models.CharField(max_length=2, blank=True, help_text="Its public holidays are days off.")
+    days_off           = models.TextField(blank=True, help_text="One on each line: 2027-12-27 Office closed")
+    working_hours_only = models.BooleanField(default=True, help_text="Off: deadlines run day and night.")
+    time_zone          = models.CharField(max_length=50)
+    changed_by         = models.ForeignKey("registration.User", null=True, on_delete=models.SET_NULL)
+    changed_at         = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name_plural = "companies"
+
+    def __str__(self):
+        return self.name
+
+    def save(self, *args, **kwargs):
+        self.pk = 1                 # there is only one
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def current(cls):
+        """What an Admin saved, or what .env says until then."""
+        return cls.objects.select_related('changed_by').first() or cls(
+            name=settings.EMAIL_FROM_NAME, time_zone=settings.TIME_ZONE,
+            opens=settings.WORK_START_HOUR * 60, closes=settings.WORK_END_HOUR * 60,
+            work_days=''.join(str(day) for day in sorted(settings.WORK_DAYS)),
+            days_off='\n'.join(str(day) for day in settings.WORK_HOLIDAYS),
+            working_hours_only=settings.SLA_WORKING_HOURS_ONLY,
+        )
+
+    @property
+    def logo_address(self):
+        """Where the browser gets the logo. Empty without one."""
+        return f"{reverse('company_logo')}?{self.logo.name[-12:]}" if self.logo else ''
+
+    # ── Working time (used by vats/worktime.py) ──────────────────────────────
+    @cached_property
+    def zone(self):
+        return ZoneInfo(self.time_zone)
+
+    def date_of(self, moment):
+        """The date at that moment, on the company's clock."""
+        return moment.astimezone(self.zone).date()
+
+    @cached_property
+    def _own_days_off(self):
+        lines = (line.partition(' ') for line in self.days_off.splitlines())
+        return {date.fromisoformat(day): name or 'Day off' for day, _, name in lines}
+
+    def day_off(self, day):
+        """What a day off is called. None for a weekend, which is not worked anyway, and for any other day."""
+        return public_holidays(self.province, day.year).get(day) or self._own_days_off.get(day)
+
+    def works_on(self, day):
+        """Whether it is one of the working days of the week, holiday or not."""
+        return str(day.weekday()) in self.work_days
+
+    @cached_property
+    def _working_days(self):
+        return {}                   # a report over a year of tickets asks about the same days again and again
+
+    def working_day(self, day):
+        """(opening, closing) of a date as UTC moments, or None when nobody works."""
+        if day not in self._working_days:
+            hours = None
+            if self.works_on(day) and not self.day_off(day):
+                midnight = datetime.combine(day, time(0), tzinfo=self.zone)
+                hours = tuple((midnight + timedelta(minutes=minutes)).astimezone(dt_timezone.utc)
+                              for minutes in (self.opens, self.closes))
+            self._working_days[day] = hours
+        return self._working_days[day]
+
+    def coming_days_off(self, today):
+        """The days off in the next twelve months: (date, name, whether it changes a working day)."""
+        days = (today + timedelta(days=number) for number in range(365))
+        return [(day, self.day_off(day), self.works_on(day)) for day in days if self.day_off(day)]
+
+    @property
+    def hours_text(self):
+        """'09:00 to 18:00, Monday to Friday, except public holidays in Ontario'."""
+        days = [int(day) for day in self.work_days]
+        if len(days) > 2 and days == list(range(days[0], days[-1] + 1)):
+            names = f'{self.DAYS[days[0]]} to {self.DAYS[days[-1]]}'
+        else:
+            names = ', '.join(self.DAYS[day] for day in days)
+        holidays = f', except public holidays in {PROVINCES[self.province]}' if self.province else ''
+        return f'{clock(self.opens)} to {clock(self.closes)}, {names}{holidays}'

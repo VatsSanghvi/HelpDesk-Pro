@@ -1,7 +1,10 @@
-from . import views, sla_views
+from . import company_views, views, sla_views
 from django.urls import path
 
 urlpatterns = [
+    path('settings/', company_views.company_settings, name='company_settings'),
+    path('logo/', company_views.company_logo, name='company_logo'),
+
     path('ticket_create/', views.ticket_create, name='ticket_create'),
     path('ticket_list/', views.ticket_list, name='ticket_list'),
     path('ticket_list/<str:status>', views.ticket_list_status, name='ticket_list_status'),

@@ -39,6 +39,8 @@ KINDS = {
     'log':  ('text/plain', _TEXT),
     'csv':  ('text/plain', _TEXT),
 }
+# Sent with every file, so that not even a clever one can run as a page of this site.
+INERT = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
 # Every browser can draw these. The rest are downloaded.
 PICTURES = ('png', 'jpg', 'jpeg', 'gif', 'webp')
 IN_WORDS = 'picture, PDF, Word, Excel, PowerPoint or text file'
@@ -61,6 +63,11 @@ def clean_name(name):
 def disk_name(attachment, filename):
     """Where the file goes, under MEDIA_ROOT."""
     return f'attachments/{timezone.now():%Y/%m}/{uuid4().hex}'
+
+
+def content_type(name):
+    """The type the browser is told, by the ending of an accepted file."""
+    return KINDS[ending(name)][0]
 
 
 def size_text(size):

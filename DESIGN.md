@@ -264,7 +264,7 @@ The token names `green`, `green-deep`, `green-wash` and `theatre*` are kept from
 
 ## Layout
 
-A sticky ink band (3.75rem) holds brand, navigation, the role's main action, notifications and the account menu; the current page is underlined in vermilion. Pages run the full window width with a 1.5rem to 3rem gutter; the root font steps up on wide monitors.
+A sticky ink band (3.75rem) holds brand, navigation, the role's main action, notifications and the account menu; the current page is underlined in vermilion. The brand is the vermilion tile with the help desk's name. A company's own logo replaces the tile and sits on a paper plate, because most logos are drawn for white; its colours are its own and nothing else takes them on. On a phone the logo stands alone. Pages run the full window width with a 1.5rem to 3rem gutter; the root font steps up on wide monitors.
 
 The Admin and Manager dashboards open with the headline, then the runway across the full width, then the board of open tickets beside the triage and team aside, then the figures row and the charts panel. Other pages keep their earlier structure: a heading row, then panels in a main column with an aside (22rem to 31rem) or an uneven pair.
 

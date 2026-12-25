@@ -5,6 +5,8 @@ from django import template
 from django.conf import settings
 from django.utils.html import format_html
 
+from vats.company import company
+
 register = template.Library()
 
 # Six tinted pairs, all readable against their own background.
@@ -134,25 +136,21 @@ def sla_windows():
     return windows
 
 
-@register.simple_tag
-def help_desk_name():
-    """The name emails come from, which a company can set to its own."""
-    return settings.EMAIL_FROM_NAME
+register.simple_tag(company)        # {% company as here %}: the name, logo and hours on the settings page
 
 
 @register.simple_tag
 def hour_unit():
     """What a target's hours are: working hours, unless deadlines run day and night."""
-    return "working hours" if settings.SLA_WORKING_HOURS_ONLY else "hours"
+    return "working hours" if company().working_hours_only else "hours"
 
 
 @register.simple_tag
 def counted_hours():
     """One sentence on which hours count towards a deadline."""
-    if not settings.SLA_WORKING_HOURS_ONLY:
+    if not company().working_hours_only:
         return "Deadlines run day and night, every day."
-    from vats.worktime import working_hours_text
-    return f"Only working hours count: {working_hours_text()}."
+    return f"Only working hours count: {company().hours_text}."
 
 
 @register.simple_tag

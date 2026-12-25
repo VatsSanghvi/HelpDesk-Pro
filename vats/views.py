@@ -15,7 +15,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from registration.decorators import adminnotallowed, admin_required, assigned_manager_required, viewer_required, viewernotallowed
-from . import inbound, workflow
+from . import attachments, inbound, workflow
 from .dashboard import typical_first_response
 from .forms import (
     CategoryForm, DetailForm, NoteForm, SubcategoryForm, TicketApproveForm, TicketForm, TicketTransferForm, TicketUpdateForm,
@@ -274,7 +274,7 @@ def attachment_open(request, id):
         raise Http404
     headers = {
         'Cache-Control': 'private, no-cache',       # the browser may keep it, but asks here each time
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        'Content-Security-Policy': attachments.INERT,
         'ETag': f'"file-{attachment.pk}"',
     }
     already_there = get_conditional_response(request, etag=headers['ETag'])

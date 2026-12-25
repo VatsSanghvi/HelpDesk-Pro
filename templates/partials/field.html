@@ -1,0 +1,11 @@
+{% load ui_extras %}{# One field of a form: label, input, error and help. Include with field=, and star=True where only some fields are required. #}
+<div class="field{% if field.errors %} has-error{% endif %}">
+  {% if field.widget_type == "checkbox" %}
+  <label class="check" for="{{ field.id_for_label }}">{{ field }}{{ field.label }}</label>
+  {% else %}
+  <label for="{{ field.id_for_label }}">{{ field.label }}{% if star and field.field.required and not field.field.disabled %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
+  {{ field }}
+  {% endif %}
+  {% if field.errors %}<p class="field-error" id="{{ field.auto_id }}_error">{% icon 'circle-alert' 'i-sm' %}{{ field.errors.0 }}</p>{% endif %}
+  {% if field.help_text %}<div class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>{% endif %}
+</div>

@@ -60,6 +60,8 @@ and Excel export, a REST API, and a Power BI report.
   page load.
 - Ticket list has status tabs, search, bulk actions, CSV and Excel export.
 - Single-tenant: one company per installation. No sign-up, plans or billing.
+  An Admin puts in the company's name, logo, working hours, time zone,
+  province (for its public holidays) and other days off on one page.
 - **Decided by the owner:** sold as a subscription, monthly or yearly. Each
   company gets its own private copy, hosted by the owner, with updates
   included. Customers never receive the code. Nothing billing-related is
@@ -71,6 +73,8 @@ and Excel export, a REST API, and a Power BI report.
 
 - Product name: **HelpDesk Pro**.
 - No logo, wordmark or brand assets beyond the name have been made binding.
+- A customer's own name and logo take the place of ours on every page. Only the
+  foot of the sign-in page keeps "HelpDesk Pro".
 
 ## Evidence on Hand
 

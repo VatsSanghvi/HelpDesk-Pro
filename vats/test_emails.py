@@ -152,7 +152,7 @@ class EmailContentTests(EmailFixture):
     def one(self, title="Printer jam", **ticket):
         return self.take(self.manager, "ticket_scoping", self.ticket(title, status="Assigned", **ticket))["viewer@example.com"]
 
-    @override_settings(DEFAULT_FROM_EMAIL="Acme IT <it@acme.example>")
+    @override_settings(EMAIL_FROM_NAME="Acme IT", EMAIL_FROM_ADDRESS="it@acme.example")
     def test_it_comes_from_the_help_desk_by_name(self):
         self.assertEqual(self.one().from_email, "Acme IT <it@acme.example>")
 

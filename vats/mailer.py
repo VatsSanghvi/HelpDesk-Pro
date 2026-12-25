@@ -19,6 +19,7 @@ from django.utils.formats import date_format
 from django.utils.text import Truncator
 
 from .attachments import names
+from .company import company, sender
 from .models import Ticket
 
 log = logging.getLogger(__name__)
@@ -32,7 +33,7 @@ _collected = ContextVar('collected_emails', default=None)
 
 def _moment(value):
     """A time on the company's clock, with the zone named: the reader may be anywhere."""
-    return date_format(timezone.localtime(value), 'D j M Y, H:i T')
+    return date_format(timezone.localtime(value, company().zone), 'D j M Y, H:i T')
 
 
 def _facts(ticket, person):
@@ -95,6 +96,7 @@ def ticket_mail(ticket, person, subject, heading, message, changes=(), note='', 
     mail = EmailMultiAlternatives(
         f'[{ticket.number}] {subject}: {title}',
         render_to_string('emails/ticket.txt', context),
+        from_email=sender(),
         to=[person.email],
         reply_to=[settings.SUPPORT_IMAP_USER] if settings.SUPPORT_IMAP_USER else None,
         headers={

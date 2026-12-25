@@ -37,6 +37,7 @@ from django.utils import timezone
 
 from registration.models import User
 from tickit.email_backend import DEMO_DOMAIN
+from vats.company import company
 from vats.models import (
     Attachment, Category, Customer, InboundEmail, Notification, Product, Service, SlaPolicy,
     Subcategory, Ticket, Worknote,
@@ -329,6 +330,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         self.stdout.write('Making the demo data of Vats Financial Services')
+        timezone.activate(company().zone)
         with transaction.atomic():
             self.create_categories()
             self.create_users()

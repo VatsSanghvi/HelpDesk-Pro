@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from unittest import mock
 from zoneinfo import ZoneInfo
 
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -29,7 +29,7 @@ def at(year, month, day, hour=0, minute=0):
 
 
 @override_settings(**OFFICE)
-class WorkingHoursTests(SimpleTestCase):
+class WorkingHoursTests(TestCase):
     """5 October 2026 is a Monday."""
 
     def test_a_deadline_skips_the_night_and_the_weekend(self):
@@ -380,5 +380,5 @@ class ReportedFigureTests(RuleData):
         self.assertAlmostEqual(rows["Open and overdue"]["hours_left"], -1, places=1)
 
     def test_the_feed_does_not_query_per_ticket(self):
-        with self.assertNumQueries(1):
+        with self.assertNumQueries(2):          # the company's settings, and all tickets at once
             self.feed()

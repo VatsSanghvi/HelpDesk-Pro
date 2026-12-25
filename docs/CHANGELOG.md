@@ -24,6 +24,24 @@ deadline before it is missed instead of after.
 - Signature logos in emails are left out. A picture counts as a logo when the
   text of the email shows it and it is small.
 
+**Company settings**
+
+- One page where an Admin puts in the name, logo, working hours, time zone and
+  days off. These used to be lines in a file on the server, so a customer had
+  to ask for every change.
+- Choose a province and its public holidays are days off, this year and every
+  year after. The dates are worked out, not typed in. They were checked against
+  a public holiday library for all 13 provinces and territories over 35 years:
+  4,130 dates, none different.
+- Working hours can start on the half hour. Until now 08:30 was not possible.
+- Deadlines already given do not move when the hours change, the same promise
+  an SLA policy makes.
+- Every page, email, export and the Power BI feed ask one place for these
+  settings (`vats/company.py`), and it is read once for each page.
+- Nine forms repeated the same lines for a field with its label, help and
+  error. They share one template now, which also links each hint to its field
+  for screen readers.
+
 ---
 
 ## [v4.0] — 2026-12-25 — Ready to show customers: true numbers, a new Power BI report, new emails

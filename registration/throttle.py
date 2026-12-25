@@ -13,6 +13,7 @@ from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.core.cache import cache
 
+from vats.company import sender
 from .forms import ResetForm
 
 
@@ -71,6 +72,10 @@ class ThrottledPasswordResetView(Throttled, auth_views.PasswordResetView):
     subject_template_name = 'emails/password_reset_subject.txt'
     email_template_name = 'emails/password_reset.txt'
     html_email_template_name = 'emails/password_reset.html'
+
+    @property
+    def from_email(self):
+        return sender()
 
     def post(self, request, *args, **kwargs):
         response = super().post(request, *args, **kwargs)
