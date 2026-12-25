@@ -156,7 +156,13 @@ Visit http://localhost:8000
 ```bash
 python manage.py seed_data
 ```
-Creates a fictional company with 5 categories, 9 users, 3 customers, 5 products, 3 services, 7 SLA policies and 30 tickets. Each ticket shows one case (untriaged, waiting on a response, responded late, nearly due, breached, completed on time or late, cancelled, rejected, transferred, raised by email) across P1 to P4. Dates are relative to now, so run `python manage.py seed_data --reset` shortly before a demo to rebuild the tickets dated from that moment.
+Creates a fictional company with 23 users, 5 business areas, 7 SLA policies and a year of about 2,500 tickets, so every report has a trend to show. Thirty of them are hand-written, each showing one case (untriaged, waiting on a response, responded late, nearly due, breached, completed on time or late, cancelled, rejected, transferred, raised by email). `ID_passwords.txt` lists the sign-ins.
+
+Dates are relative to now, so rebuild the tickets shortly before a demo. This deletes the tickets that are there:
+```bash
+python manage.py seed_data --reset
+```
+Add `--showcase-only` for just the 30 hand-written tickets.
 
 ### 7. Test accounts with real inboxes (optional)
 ```bash

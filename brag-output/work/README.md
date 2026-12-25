@@ -40,7 +40,7 @@ ffmpeg -y -i ../brag.mp4 -frames:v 1 -q:v 2 ../brag.jpg          # poster = fram
    POWERBI_API_KEY = 'capture-only-local-key'   # only for fetching feed.json locally
    PY
    export PYTHONPATH=/tmp/capture DJANGO_SETTINGS_MODULE=capture_settings
-   python manage.py migrate && python manage.py seed_data && python manage.py seed_data --retime
+   python manage.py migrate && python manage.py seed_data --showcase-only
    python manage.py runserver 127.0.0.1:8000
    ```
    Use a fresh database for a capture; never re-seed someone's shared demo database.

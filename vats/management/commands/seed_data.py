@@ -1,29 +1,33 @@
 """
-vats/management/commands/seed_data.py
-
 Demo data for a fictional company, Vats Financial Services (VFS). Nothing
 here is real: every person, email address and ticket is made up.
 
     python manage.py seed_data            # first run: builds everything
     python manage.py seed_data --reset    # before a demo: rebuild the tickets dated from now
+    python manage.py seed_data --reset --showcase-only    # just the 30 hand-written tickets
 
 Builds:
-  - 5 categories with subcategories, 1 Admin, 3 Managers, 5 Viewers
-  - 3 customers, 5 products, 3 services and 7 SLA policies (one switched off)
-  - 30 tickets, each written to show one case: untriaged, rejected,
+  - 5 categories with subcategories, 1 Admin, 5 Managers, 17 Viewers
+  - 5 business areas (customers), 5 products, 3 services and 7 SLA policies
+    (one switched off)
+  - 30 showcase tickets, each written to show one case: untriaged, rejected,
     cancelled, waiting on a response (on time, nearly due, breached),
     being worked (on time, nearly due, breached, responded late),
     and completed (on time, resolved late, responded late, both late),
     across P1 to P4, with ratings, a transfer and two emailed tickets
+  - about 2,500 more covering the last year (_demo_history.py), so the
+    reports and the Power BI pages have a trend to show
   - The audit trail, notifications and an email inbox to match
 
 Ticket dates are relative to the moment the command runs, so the SLA clocks
 read the same way whenever it is run. Data ages: run with --reset shortly
 before showing the app.
 """
+from contextlib import contextmanager
 from datetime import timedelta
 from decimal import Decimal
 
+from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.test.utils import override_settings
@@ -34,7 +38,10 @@ from vats.models import (
     Category, Customer, InboundEmail, Notification, Product, Service, SlaPolicy,
     Subcategory, Ticket, Worknote,
 )
-from vats.sla import policy_for
+from vats.sla import policy_for, ticket_keys
+from vats.worktime import counted_seconds, deadline, working_seconds
+
+from ._demo_history import history
 
 DEMO_DOMAIN = '@vatsfinancial.com'
 
@@ -51,16 +58,25 @@ POLICIES = (
     ('Retail Banking weekend cover', {'customer': 'Retail Banking'}, ((2, 8), (4, 16), (8, 32), (12, 72)), False),
 )
 
-CUSTOMERS = {
-    'Wealth Management': ['james.wilson@vatsfinancial.com', 'emily.zhang@vatsfinancial.com'],
-    'Retail Banking': ['robert.patel@vatsfinancial.com', 'jessica.kim@vatsfinancial.com'],
-    'Executive Office': ['david.nguyen@vatsfinancial.com'],
+# The people. Everyone signs in with PASSWORD; ID_passwords.txt lists them.
+PASSWORD = 'VFS@2026Secure'
+ADMIN = ('Alex', 'Thompson')                                    # admin@vatsfinancial.com
+MANAGERS = (('Sarah', 'Chen'), ('Michael', 'Ross'), ('Priya', 'Nair'), ('Liam', 'Murphy'), ('Aisha', 'Khan'))
+VIEWERS = {
+    'Wealth Management': (('James', 'Wilson'), ('Emily', 'Zhang'), ('Daniel', 'Okafor'), ('Sofia', 'Rossi')),
+    'Retail Banking': (('Robert', 'Patel'), ('Jessica', 'Kim'), ('Olivia', 'Grant'), ('Marcus', 'Bell'), ('Hannah', 'Clarke')),
+    'Executive Office': (('David', 'Nguyen'), ('Claire', 'Dubois')),
+    'Operations': (('Nina', 'Kowalski'), ('Omar', 'Farouk'), ('Lucas', 'Martin')),
+    'Finance': (('Grace', 'Liu'), ('Noah', 'Tremblay'), ('Fatima', 'Siddiqui')),
 }
+SHOWCASE_VIEWERS = ('James', 'Emily', 'Robert', 'Jessica', 'David')
+
 PRODUCTS = ('Bloomberg Terminal', 'Salesforce CRM', 'SAP Finance', 'Microsoft 365', 'Dealer Board')
 SERVICES = ('Trading Floor Support', 'Standard IT Support', 'Access Management')
 
-# Viewers by index: 0 James and 1 Emily (Wealth Management), 2 Robert and
-# 3 Jessica (Retail Banking), 4 David (Executive Office, VIP policy).
+# Viewers by index, from SHOWCASE_VIEWERS: 0 James and 1 Emily (Wealth
+# Management), 2 Robert and 3 Jessica (Retail Banking), 4 David (Executive
+# Office, VIP policy).
 # Managers by index: 0 Sarah Chen, 1 Michael Ross, 2 Priya Nair.
 #
 # Timing is given as shares of the ticket's own SLA windows, so the outcome
@@ -245,6 +261,45 @@ HELD_EMAILS = [
 ]
 
 
+RECENT = timedelta(days=14)     # older news is not worth a notification or an inbox row
+
+
+@contextmanager
+def dates_as_given():
+    """Let new rows keep the dates they are given instead of being stamped with the current time."""
+    fields = [model._meta.get_field(name) for model, name in (
+        (Ticket, 'created_at'), (Ticket, 'updated_at'), (Worknote, 'created_at'),
+        (Notification, 'created_at'), (InboundEmail, 'received_at'))]
+    stamps = [(field.auto_now, field.auto_now_add) for field in fields]
+    for field in fields:
+        field.auto_now = field.auto_now_add = False
+    try:
+        yield
+    finally:
+        for field, (now, now_add) in zip(fields, stamps):
+            field.auto_now, field.auto_now_add = now, now_add
+
+
+def counted_before(end, hours):
+    """The moment from which `hours` of counted time run up to `end` (deadline() backwards)."""
+    early, late = end - timedelta(days=90), end
+    while late - early > timedelta(seconds=1):
+        middle = early + (late - early) / 2
+        if counted_seconds(middle, end) >= hours * 3600:
+            early = middle
+        else:
+            late = middle
+    return early
+
+
+def morning(now, days, minutes):
+    """`minutes` after 09:00 on the working day that is `days` ago, or the last one before it."""
+    day = timezone.localtime(now - timedelta(days=days)).replace(hour=9, minute=0, second=0, microsecond=0)
+    while not working_seconds(day, day + timedelta(hours=1)):
+        day -= timedelta(days=1)
+    return day + timedelta(minutes=minutes)
+
+
 class Command(BaseCommand):
     help = 'Seeds the database with Vats Financial Services IT Helpdesk demo data'
 
@@ -254,23 +309,27 @@ class Command(BaseCommand):
             help='Delete every ticket, notification, inbox email and SLA setup, and any user '
                  'outside the demo accounts, then rebuild them dated from now.',
         )
+        parser.add_argument(
+            '--showcase-only', action='store_true',
+            help='Build only the 30 hand-written tickets, without the year of history behind them.',
+        )
 
-    def handle(self, *args, **kwargs):
+    def handle(self, *args, **options):
         self.stdout.write('\n🏢  Vats Financial Services — IT HelpDesk — Seeding demo data...\n')
         with transaction.atomic(), override_settings(TWILIO_ACCOUNT_SID=''):
             self.create_categories()
             self.create_users()
-            if kwargs.get('reset'):
+            if options['reset']:
                 self.reset()
             self.create_sla_setup()
             if Ticket.objects.exists():
                 self.stdout.write('🎫  Tickets already exist. Run with --reset to rebuild them dated from now.')
             else:
-                self.create_tickets()
+                self.create_tickets(with_history=not options['showcase_only'])
                 self.create_inbox()
 
         self.stdout.write(self.style.SUCCESS('\n✅  Done! Database seeded successfully.\n'))
-        self.stdout.write('Sign-ins (password for all: VFS@2026Secure), see ID_passwords.txt:\n')
+        self.stdout.write(f'Sign-ins (password for all: {PASSWORD}), see ID_passwords.txt:\n')
         self.stdout.write('  Admin   → admin@vatsfinancial.com\n')
         self.stdout.write('  Manager → sarah.chen@vatsfinancial.com\n')
         self.stdout.write('  Viewer  → james.wilson@vatsfinancial.com\n')
@@ -348,74 +407,35 @@ class Command(BaseCommand):
 
     def create_users(self):
         self.stdout.write('👥  Creating users...')
+        password = make_password(PASSWORD)          # hashed once: it is slow on purpose
 
-        managers_data = [
-            {'email': 'sarah.chen@vatsfinancial.com',    'first_name': 'Sarah',   'last_name': 'Chen',     'phone_number': '4161234567'},
-            {'email': 'michael.ross@vatsfinancial.com',  'first_name': 'Michael', 'last_name': 'Ross',     'phone_number': '4162345678'},
-            {'email': 'priya.nair@vatsfinancial.com',    'first_name': 'Priya',   'last_name': 'Nair',     'phone_number': '4163456789'},
-        ]
+        def person(names, role, email=None, **extra):
+            first, last = names
+            email = email or f'{first}.{last}{DEMO_DOMAIN}'.lower()
+            user, _ = User.objects.get_or_create(email=email, defaults=dict(
+                first_name=first, last_name=last, role=role, password=password, **extra))
+            return user
 
-        viewers_data = [
-            {'email': 'james.wilson@vatsfinancial.com',  'first_name': 'James',   'last_name': 'Wilson',   'phone_number': '4164567890'},
-            {'email': 'emily.zhang@vatsfinancial.com',   'first_name': 'Emily',   'last_name': 'Zhang',    'phone_number': '4165678901'},
-            {'email': 'robert.patel@vatsfinancial.com',  'first_name': 'Robert',  'last_name': 'Patel',    'phone_number': '4166789012'},
-            {'email': 'jessica.kim@vatsfinancial.com',   'first_name': 'Jessica', 'last_name': 'Kim',      'phone_number': '4167890123'},
-            {'email': 'david.nguyen@vatsfinancial.com',  'first_name': 'David',   'last_name': 'Nguyen',   'phone_number': '4168901234'},
-        ]
-
-        # Admin
-        if not User.objects.filter(email='admin@vatsfinancial.com').exists():
-            User.objects.create_superuser(
-                email='admin@vatsfinancial.com',
-                password='VFS@2026Secure',
-                first_name='Alex',
-                last_name='Thompson',
-            )
-            u = User.objects.get(email='admin@vatsfinancial.com')
-            u.role = 'Admin'
-            u.save()
-            self.stdout.write('   ✓ Admin: admin@vatsfinancial.com')
-
-        self.managers = []
-        for m in managers_data:
-            if not User.objects.filter(email=m['email']).exists():
-                u = User.objects.create_user(
-                    email=m['email'],
-                    password='VFS@2026Secure',
-                    first_name=m['first_name'],
-                    last_name=m['last_name'],
-                    phone_number=m['phone_number'],
-                    role='Manager',
-                )
-            else:
-                u = User.objects.get(email=m['email'])
-            self.managers.append(u)
-            self.stdout.write(f'   ✓ Manager: {m["email"]}')
-
-        self.viewers = []
-        for v in viewers_data:
-            if not User.objects.filter(email=v['email']).exists():
-                u = User.objects.create_user(
-                    email=v['email'],
-                    password='VFS@2026Secure',
-                    first_name=v['first_name'],
-                    last_name=v['last_name'],
-                    phone_number=v['phone_number'],
-                    role='Viewer',
-                )
-            else:
-                u = User.objects.get(email=v['email'])
-            self.viewers.append(u)
-            self.stdout.write(f'   ✓ Viewer:  {v["email"]}')
+        self.admin = person(ADMIN, 'Admin', f'admin{DEMO_DOMAIN}', is_staff=True, is_superuser=True)
+        self.managers = [person(names, 'Manager', phone_number=f'416555{100 + i:04d}') for i, names in enumerate(MANAGERS)]
+        self.viewers, phone = {}, 200
+        for area, people in VIEWERS.items():
+            self.viewers[area] = []
+            for names in people:
+                self.viewers[area].append(person(names, 'Viewer', phone_number=f'416555{phone:04d}'))
+                phone += 1
+        self.stdout.write(f'   ✓ 1 Admin, {len(self.managers)} Managers, {sum(map(len, self.viewers.values()))} Viewers')
 
     # ── SLA setup ─────────────────────────────────────────────────
 
     def create_sla_setup(self):
         self.stdout.write('⏱  Customers, products, services and SLA policies...')
         customers = {}
-        for name, emails in CUSTOMERS.items():
+        for name, people in self.viewers.items():
             customers[name], _ = Customer.objects.get_or_create(name=name)
-            User.objects.filter(email__in=emails, customer__isnull=True).update(customer=customers[name])
+            User.objects.filter(pk__in=[p.pk for p in people], customer__isnull=True).update(customer=customers[name])
+            for person in people:
+                person.refresh_from_db()
         products = {name: Product.objects.get_or_create(name=name)[0] for name in PRODUCTS}
         services = {name: Service.objects.get_or_create(name=name)[0] for name in SERVICES}
         lookups = {'customer': customers, 'product': products, 'service': services}
@@ -433,163 +453,201 @@ class Command(BaseCommand):
 
     # ── Tickets ───────────────────────────────────────────────────
 
-    def create_tickets(self):
+    def create_tickets(self, with_history):
         self.stdout.write('🎫  Creating tickets...')
         now = timezone.now()
-        self.admin = User.objects.get(email='admin@vatsfinancial.com')
-        for user in self.viewers + self.managers:
-            user.refresh_from_db()                    # pick up the customer set above
+        everyone = {p.first_name: p for people in self.viewers.values() for p in people}
+        self.showcase_viewers = [everyone[name] for name in SHOWCASE_VIEWERS]
+        self.managers_by_name = {m.first_name: m for m in self.managers}
+        self.policy_cache = {}
+        category = {(c, s.name): s for c, subs in self.subcategories.items() for s in subs}
 
         plans = [self.plan(spec, now) for spec in TICKETS]
+        if with_history:
+            plans += [self.plan_history(spec, now) for spec in history(now)]
         # Raised order, so ticket numbers rise with time like a real desk.
         plans.sort(key=lambda p: p['raised'])
-        for plan in plans:
-            self.build(plan, now)
-        self.stdout.write(f'   ✓ {len(plans)} tickets')
+
+        tickets, notes, events, emails = [], [], [], []
+        for number, plan in enumerate(plans, start=1):
+            plan['subcategory'] = category[plan['cat'], plan['sub']]
+            ticket, its_notes, its_events = self.build(plan, f'TKT{number:06d}', now)
+            tickets.append(ticket)
+            notes += [Worknote(ticket=ticket, commented_by=author, created_at=when, **{'comment': '', **values})
+                      for author, when, values in sorted(its_notes, key=lambda n: n[1])]
+            events += [Notification(recipient=recipient, actor=actor, kind=kind, text=text[:200], ticket=ticket,
+                                    # Older news has been read; the last day is still unread.
+                                    created_at=when, is_read=(now - when) > timedelta(hours=24))
+                       for recipient, actor, kind, text, when in its_events
+                       if recipient and recipient != actor and now - when < RECENT]
+            if ticket.source == 'Email' and now - ticket.created_at < RECENT:
+                emails.append(InboundEmail(
+                    message_id=f'<demo-{ticket.number.lower()}{DEMO_DOMAIN}>', sender=ticket.created_by.email,
+                    sender_name=ticket.created_by.get_full_name(), subject=ticket.title, body=ticket.problem_descp,
+                    status='Accepted', ticket=ticket, received_at=ticket.created_at))
+        with dates_as_given():
+            for model, rows in ((Ticket, tickets), (Worknote, notes), (Notification, events), (InboundEmail, emails)):
+                model.objects.bulk_create(rows, batch_size=500)
+        self.stdout.write(f'   ✓ {len(tickets):,} tickets')
+
+    def policy(self, viewer, spec):
+        """The policy a ticket would get, looked up once for each combination of conditions."""
+        probe = Ticket(created_by=viewer, customer=viewer.customer, product=self.products.get(spec.get('product')),
+                       service=self.services.get(spec.get('service')))
+        key = tuple(ticket_keys(probe).values())
+        if key not in self.policy_cache:
+            self.policy_cache[key] = policy_for(probe)
+        return self.policy_cache[key]
 
     def plan(self, spec, now):
-        """Work out every timestamp for one ticket from its spec."""
-        plan = dict(spec)
-        plan['viewer_user'] = self.viewers[spec['viewer']]
-        plan['manager_user'] = self.managers[spec['manager']] if 'manager' in spec else None
+        """Work out every moment of one showcase ticket from its spec."""
+        viewer = self.showcase_viewers[spec['viewer']]
+        plan = {**spec, 'viewer_user': viewer, 'manager_user': self.managers[spec['manager']] if 'manager' in spec else None}
+        if 'transfer_from' in spec:
+            plan['first_manager'] = self.managers[spec['transfer_from']]
         status = spec['status']
 
         if status == 'Pending':
-            plan['raised'] = now - timedelta(minutes=spec['age_min'])
-            plan['last'] = plan['raised']
+            plan['raised'] = plan['last'] = now - timedelta(minutes=spec['age_min'])
             return plan
         if status == 'Rejected':
-            plan['raised'] = (now - timedelta(days=spec['days'])).replace(hour=4, minute=10)
-            plan['closed'] = plan['raised'] + timedelta(minutes=95)
-            plan['last'] = plan['closed']
+            plan['raised'] = morning(now, spec['days'], 40)
+            plan['closed'] = plan['last'] = plan['raised'] + timedelta(minutes=95)
             return plan
 
-        # The policy this ticket will get, so its windows are known.
-        probe = Ticket(created_by=plan['viewer_user'], customer=plan['viewer_user'].customer,
-                       product=self.products.get(spec.get('product')),
-                       service=self.services.get(spec.get('service')), priority=spec['priority'])
-        policy = policy_for(probe)
-        response_h, resolution_h = (float(h) for h in policy.targets(spec['priority']))
-        R, S = timedelta(hours=response_h), timedelta(hours=resolution_h)
-
+        plan['policy'] = self.policy(viewer, spec)
+        R, S = (float(hours) for hours in plan['policy'].targets(spec['priority']))
         if status == 'Assigned':                      # waiting on a first response
-            plan['raised'] = now - R * spec['resp']
-            plan['responded'] = None
-            plan['last'] = plan['raised'] + (now - plan['raised']) * 0.3
+            plan['raised'], plan['responded'] = counted_before(now, R * spec['resp']), None
         elif status in ('Scoping', 'In Progress'):    # responded, being worked
-            plan['responded'] = now - S * spec['res']
-            plan['raised'] = plan['responded'] - R * spec['resp']
-            plan['last'] = plan['responded'] + (now - plan['responded']) * 0.7
+            plan['responded'] = counted_before(now, S * spec['res'])
+            plan['raised'] = counted_before(plan['responded'], R * spec['resp'])
         else:                                         # Completed or Cancelled
-            raised = (now - timedelta(days=spec['days'])).replace(hour=4, minute=0, second=0, microsecond=0)
-            plan['raised'] = raised + timedelta(minutes=(spec['days'] * 37) % 240)
-            plan['responded'] = plan['raised'] + R * spec['resp']
-            plan['closed'] = plan['responded'] + S * spec['res']
-            plan['last'] = plan['closed']
-        first_touch = plan['responded'] or now
-        plan['assigned'] = plan['raised'] + min(timedelta(minutes=8), (first_touch - plan['raised']) * 0.3)
-        plan['policy'], plan['R'], plan['S'] = policy, R, S
+            plan['raised'] = morning(now, spec['days'], (spec['days'] * 37) % 240)
+            plan['responded'] = deadline(plan['raised'], R * spec['resp'])
+            plan['closed'] = deadline(plan['responded'], S * spec['res'])
+        return self.finish_plan(plan, R, S, now)
+
+    def plan_history(self, spec, now):
+        """One ticket of the year behind the showcase, as far as it has got by now."""
+        people = self.viewers[spec['area']]
+        viewer = people[int(spec['requester'] * len(people))]
+        plan = {**spec, 'viewer_user': viewer, 'manager_user': self.managers_by_name[spec['manager']]}
+        raised = plan['raised']
+        if spec['status'] == 'Rejected':
+            plan['closed'] = plan['last'] = deadline(raised, .8)
+            plan['notes'] = [('admin', 'Rejected: this is not something the IT team provides. Please ask your manager.')]
+            if plan['closed'] > now:
+                plan.update(status='Pending', last=raised)
+            return plan
+
+        plan['policy'] = self.policy(viewer, spec)
+        R, S = (float(hours) for hours in plan['policy'].targets(spec['priority']))
+        responded = deadline(raised, R * spec['resp'])
+        closed = deadline(responded, S * spec['res'])
+        plan.update(responded=responded, closed=closed)
+        if spec['status'] == 'Cancelled':
+            plan['notes'] = [('viewer', 'This is working again, so I am cancelling it. Thanks.')]
+        else:
+            plan['notes'] = [('mgr', text) for text in spec['notes']]
+        if closed > now:                              # still open: rewind it to this moment
+            plan.update(closed=None, csat=None, feedback=None)
+            if responded > now:
+                plan.update(responded=None, status='Assigned', notes=[])
+            else:
+                worked = counted_seconds(responded, now) / 3600 / (S * spec['res'])
+                plan.update(status='Scoping' if worked < .3 else 'In Progress', notes=plan['notes'][:1])
+        plan = self.finish_plan(plan, R, S, now)
+        if plan['assigned'] > now:                    # nobody has looked at it yet
+            plan.update(status='Pending', last=raised)
         return plan
 
-    def build(self, plan, now):
-        viewer, manager, admin = plan['viewer_user'], plan['manager_user'], self.admin
-        status = plan['status']
+    def finish_plan(self, plan, R, S, now):
+        """Triage time, last change and targets, from the moments already worked out."""
+        raised, responded = plan['raised'], plan['responded']
+        waited = (counted_seconds(raised, responded) if responded else R * 3600) / 3600
+        plan['assigned'] = deadline(raised, min(8 / 60, waited * .3))
+        if plan.get('closed'):
+            plan['last'] = plan['closed']
+        else:
+            since, share = (responded, .7) if responded else (min(plan['assigned'], now), .3)
+            plan['last'] = since + (now - since) * share
+        plan['R'], plan['S'] = R, S
+        return plan
+
+    def build(self, plan, number, now):
+        """The ticket, its work notes and its notifications, not saved yet."""
+        viewer, manager, admin, status = plan['viewer_user'], plan['manager_user'], self.admin, plan['status']
         ticket = Ticket(
-            category=self.categories[plan['cat']],
-            subcategory=next(s for s in self.subcategories[plan['cat']] if s.name == plan['sub']),
+            number=number, category=plan['subcategory'].category, subcategory=plan['subcategory'],
             product=self.products.get(plan.get('product')), service=self.services.get(plan.get('service')),
-            title=plan['title'], problem_descp=plan['descp'], created_by=viewer,
-            status='Pending', source=plan.get('source', 'Web'),
+            title=plan['title'], problem_descp=plan['descp'], created_by=viewer, customer=viewer.customer,
+            status=status, source=plan.get('source', 'Web'), created_at=plan['raised'], updated_at=plan['last'],
         )
-        ticket.save()                                 # number and customer, no clock yet
         notes = [(viewer, plan['raised'], dict(type='Create'))]
         events = []                                   # (recipient, actor, kind, text, when)
 
-        fields = dict(created_at=plan['raised'], status=status)
+        def changed(who, when, field, old, new):
+            notes.append((who, when, dict(type='Field', field_name=field, old_value=old, new_value=new)))
+
         if status == 'Pending':
-            events.append((admin, viewer, 'Assigned', f'{viewer.get_full_name()} raised {ticket.number} — awaiting triage', plan['raised']))
+            events.append((admin, viewer, 'Assigned', f'{viewer.get_full_name()} raised {number} — awaiting triage', plan['raised']))
         elif status == 'Rejected':
-            fields.update(resolved_at=plan['closed'])
-            notes += [(admin, plan['closed'], dict(type='Field', field_name='Status', old_value='Pending', new_value='Rejected'))]
+            ticket.resolved_at = plan['closed']
+            changed(admin, plan['closed'], 'Status', 'Pending', 'Rejected')
             notes += [(admin, plan['closed'], dict(type='Comment', comment=text)) for _, text in plan.get('notes', [])]
-            events.append((viewer, admin, 'Status', f'{ticket.number} was rejected at triage', plan['closed']))
+            events.append((viewer, admin, 'Status', f'{number} was rejected at triage', plan['closed']))
         else:
-            R, S, responded = plan['R'], plan['S'], plan.get('responded')
-            response_due = plan['raised'] + R
-            due = responded + S if responded else response_due
-            first_manager = self.managers[plan['transfer_from']] if 'transfer_from' in plan else manager
-            fields.update(
-                priority=plan['priority'], assigned_to=manager, assigned_at=plan['assigned'],
-                sla_policy=plan['policy'], response_hours=Decimal(str(R.total_seconds() / 3600)),
-                resolution_hours=Decimal(str(S.total_seconds() / 3600)),
-                response_due_by=response_due, due_by=due, first_response_at=responded,
-            )
-            a = plan['assigned']
-            notes += [
-                (admin, a, dict(type='Field', field_name='Status', old_value='Pending', new_value='Assigned')),
-                (admin, a, dict(type='Field', field_name='Assigned to', old_value='None', new_value=first_manager.get_full_name())),
-                (admin, a, dict(type='Field', field_name='Priority', old_value='None', new_value=plan['priority'])),
-            ]
+            responded, a = plan['responded'], plan['assigned']
+            first_manager = plan.get('first_manager', manager)
+            ticket.priority, ticket.assigned_to, ticket.assigned_at = plan['priority'], manager, a
+            ticket.sla_policy, ticket.first_response_at = plan['policy'], responded
+            ticket.response_hours, ticket.resolution_hours = Decimal(str(plan['R'])), Decimal(str(plan['S']))
+            ticket.response_due_by = deadline(plan['raised'], plan['R'])
+            ticket.due_by = deadline(responded, plan['S']) if responded else ticket.response_due_by
+
+            changed(admin, a, 'Status', 'Pending', 'Assigned')
+            changed(admin, a, 'Assigned to', 'None', first_manager.get_full_name())
+            changed(admin, a, 'Priority', 'None', plan['priority'])
             events += [
-                (first_manager, admin, 'Assigned', f'{admin.get_full_name()} assigned you {ticket.number} ({plan["priority"]} priority)', a),
-                (viewer, admin, 'Status', f'{ticket.number} was approved and assigned to {first_manager.get_full_name()}', a),
+                (first_manager, admin, 'Assigned', f'{admin.get_full_name()} assigned you {number} ({plan["priority"]} priority)', a),
+                (viewer, admin, 'Status', f'{number} was approved and assigned to {first_manager.get_full_name()}', a),
             ]
-            if 'transfer_from' in plan:
+            if first_manager != manager:
                 t = a + (responded - a) * 0.5 if responded else a + timedelta(minutes=5)
-                notes += [(admin, t, dict(type='Field', field_name='Assigned to', old_value=first_manager.get_full_name(), new_value=manager.get_full_name())),
-                          (admin, t, dict(type='Comment', comment=f'Transfer reason: {first_manager.first_name} is on leave this week.'))]
-                events += [(manager, admin, 'Assigned', f'{admin.get_full_name()} transferred {ticket.number} to you', t),
-                           (first_manager, admin, 'Assigned', f'{ticket.number} was transferred to {manager.get_full_name()}', t)]
+                changed(admin, t, 'Assigned to', first_manager.get_full_name(), manager.get_full_name())
+                notes.append((admin, t, dict(type='Comment', comment=f'Transfer reason: {first_manager.first_name} is on leave this week.')))
+                events += [(manager, admin, 'Assigned', f'{admin.get_full_name()} transferred {number} to you', t),
+                           (first_manager, admin, 'Assigned', f'{number} was transferred to {manager.get_full_name()}', t)]
             if responded:
-                notes.append((manager, responded, dict(type='Field', field_name='Status', old_value='Assigned', new_value='Scoping')))
-                events.append((viewer, manager, 'Status', f'{manager.get_full_name()} started work on {ticket.number}', responded))
+                changed(manager, responded, 'Status', 'Assigned', 'Scoping')
+                events.append((viewer, manager, 'Status', f'{manager.get_full_name()} started work on {number}', responded))
             end = plan.get('closed') or now
             texts = plan.get('notes', [])
             for i, (who, text) in enumerate(texts):
                 start = responded or a
                 when = start + (end - start) * ((i + 1) / (len(texts) + 1))
-                author = viewer if who == 'viewer' else manager
-                notes.append((author, when, dict(type='Comment', comment=text)))
+                notes.append((viewer if who == 'viewer' else manager, when, dict(type='Comment', comment=text)))
             if status in ('In Progress', 'Completed') and responded:
-                notes.append((manager, responded + (end - responded) * 0.2,
-                              dict(type='Field', field_name='Status', old_value='Scoping', new_value='In Progress')))
+                changed(manager, responded + (end - responded) * 0.2, 'Status', 'Scoping', 'In Progress')
             if status == 'Completed':
-                fields.update(resolved_at=plan['closed'], csat_rating=plan.get('csat'), csat_feedback=plan.get('feedback'))
-                notes.append((manager, plan['closed'], dict(type='Field', field_name='Status', old_value='In Progress', new_value='Completed')))
-                events.append((viewer, manager, 'Status', f'{ticket.number} is completed. Rate how it was handled.', plan['closed']))
+                ticket.resolved_at, ticket.csat_rating, ticket.csat_feedback = plan['closed'], plan.get('csat'), plan.get('feedback')
+                changed(manager, plan['closed'], 'Status', 'In Progress', 'Completed')
+                events.append((viewer, manager, 'Status', f'{number} is completed. Rate how it was handled.', plan['closed']))
             if status == 'Cancelled':
-                fields.update(resolved_at=plan['closed'])
-                notes.append((viewer, plan['closed'], dict(type='Field', field_name='Status', old_value='Scoping', new_value='Cancelled')))
-                events.append((manager, viewer, 'Status', f'{viewer.get_full_name()} cancelled {ticket.number}', plan['closed']))
-            if not responded and now > response_due:
-                events.append((manager, None, 'SLA', f'{ticket.number} has breached its response SLA', response_due))
-            elif responded and status in ('Scoping', 'In Progress') and now > due:
-                events.append((manager, None, 'SLA', f'{ticket.number} has breached its resolution SLA', due))
-
-        fields['updated_at'] = plan['last']
-        Ticket.objects.filter(pk=ticket.pk).update(**fields)
-        for author, when, values in sorted(notes, key=lambda n: n[1]):
-            note = Worknote.objects.create(ticket=ticket, commented_by=author, comment=values.pop('comment', ''), **values)
-            Worknote.objects.filter(pk=note.pk).update(created_at=when)
-        for recipient, actor, kind, text, when in events:
-            if recipient is None or recipient == actor:
-                continue
-            n = Notification.objects.create(recipient=recipient, actor=actor, kind=kind, text=text[:200], ticket=ticket)
-            # Older news has been read; the last day is still unread.
-            Notification.objects.filter(pk=n.pk).update(created_at=when, is_read=(now - when) > timedelta(hours=24))
-
-        if plan.get('source') == 'Email':
-            mail = InboundEmail.objects.create(
-                message_id=f'<demo-{ticket.number.lower()}@vatsfinancial.com>', sender=viewer.email,
-                sender_name=viewer.get_full_name(), subject=plan['title'], body=plan['descp'],
-                status='Accepted', ticket=ticket)
-            InboundEmail.objects.filter(pk=mail.pk).update(received_at=plan['raised'])
+                ticket.resolved_at = plan['closed']
+                changed(viewer, plan['closed'], 'Status', 'Scoping', 'Cancelled')
+                events.append((manager, viewer, 'Status', f'{viewer.get_full_name()} cancelled {number}', plan['closed']))
+            if ticket.is_sla_breached:
+                clock = 'resolution' if responded else 'response'
+                events.append((manager, None, 'SLA', f'{number} has breached its {clock} SLA', ticket.due_by))
+        return ticket, notes, events
 
     def create_inbox(self):
         now = timezone.now()
-        for i, mail in enumerate(HELD_EMAILS):
-            row = InboundEmail.objects.create(
+        with dates_as_given():
+            InboundEmail.objects.bulk_create(InboundEmail(
                 message_id=f'<demo-held-{i}@example.invalid>', sender=mail['sender'], sender_name=mail['name'],
-                subject=mail['subject'], body=mail['body'], reason=mail['reason'], status=mail['status'])
-            InboundEmail.objects.filter(pk=row.pk).update(received_at=now - timedelta(hours=mail['hours']))
+                subject=mail['subject'], body=mail['body'], reason=mail['reason'], status=mail['status'],
+                received_at=now - timedelta(hours=mail['hours'])) for i, mail in enumerate(HELD_EMAILS))
         self.stdout.write(f'📥  {len(HELD_EMAILS)} emails in the inbox')

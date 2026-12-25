@@ -5,6 +5,7 @@ clocks, the Admin-only setup pages, and what a Viewer cannot influence.
 from datetime import timedelta
 from decimal import Decimal
 
+from django.conf import settings
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -340,15 +341,17 @@ class ViewerCannotSteerSlaTests(SlaFixture):
 class DemoDataTests(TestCase):
     """The demo seed shows every SLA case, and --reset rebuilds it cleanly."""
 
+    SHOWCASE = 30
+
     def seed(self, *args):
         from io import StringIO
         from django.core.management import call_command
         call_command("seed_data", *args, stdout=StringIO())
 
     def test_every_case_is_present(self):
-        self.seed()
+        self.seed("--showcase-only")
         tickets = list(Ticket.objects.all())
-        self.assertEqual(len(tickets), 30)
+        self.assertEqual(len(tickets), self.SHOWCASE)
         self.assertEqual({t.priority for t in tickets if t.priority}, {"P1", "P2", "P3", "P4"})
         self.assertEqual({t.status for t in tickets},
                          {"Pending", "Assigned", "Scoping", "In Progress", "Completed", "Cancelled", "Rejected"})
@@ -362,9 +365,33 @@ class DemoDataTests(TestCase):
         self.assertTrue(Ticket.objects.exclude(csat_rating=None).exists())
 
     def test_reset_rebuilds_and_drops_non_demo_users(self):
-        self.seed()
+        self.seed("--showcase-only")
         User.objects.create_user("Real", "Person", "someone@gmail.com", PASSWORD)
-        self.seed("--reset")
-        self.assertEqual(Ticket.objects.count(), 30)
+        self.seed("--reset", "--showcase-only")
+        self.assertEqual(Ticket.objects.count(), self.SHOWCASE)
         self.assertFalse(User.objects.exclude(email__endswith="@vatsfinancial.com").exists())
         self.assertEqual(SlaPolicy.objects.count(), 7)
+
+    def test_the_year_of_history_is_possible_and_tells_its_story(self):
+        self.seed()
+        now, tickets = timezone.now(), list(Ticket.objects.order_by("number"))
+        self.assertGreater(len(tickets), 2000)
+        raised = [t.created_at for t in tickets]
+        self.assertEqual(raised, sorted(raised))                      # numbers rise with time
+        self.assertEqual(len({t.number for t in tickets}), len(tickets))
+        for ticket in tickets:
+            moments = [m for m in (ticket.created_at, ticket.assigned_at, ticket.first_response_at, ticket.resolved_at) if m]
+            self.assertEqual(moments, sorted(moments), ticket.number)
+            self.assertLessEqual(max(moments), now)
+        recent, before = (Ticket.objects.filter(resolved_at__gte=now - timedelta(days=a), resolved_at__lt=now - timedelta(days=b)).figures()
+                          for a, b in ((91, 0), (182, 91)))
+        self.assertLess(recent["on_time_pct"], 90)                    # the laptop refresh
+        self.assertGreater(before["on_time_pct"], 90)
+        self.assertTrue(10 < Ticket.objects.open().count() < 60)
+
+    def test_the_sign_in_list_names_every_demo_user(self):
+        self.seed("--showcase-only")
+        listed = (settings.BASE_DIR / "ID_passwords.txt").read_text()
+        for user in User.objects.all():
+            self.assertIn(f"{user.role}\t{user.email}", listed)
+            self.assertTrue(user.check_password(listed.split("Password for everyone: ")[1].split()[0]))
