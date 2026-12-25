@@ -145,7 +145,7 @@ Visit http://localhost:8000
 ```bash
 python manage.py seed_data
 ```
-Creates a fictional company with 23 users, 5 business areas, 7 SLA policies and a year of over 2,500 tickets, so every report has a trend to show. Thirty of them are hand-written, each showing one case (untriaged, waiting on a response, responded late, nearly due, breached, completed on time or late, cancelled, rejected, transferred, raised by email). `ID_passwords.txt` lists the sign-ins.
+Creates a fictional company with 23 users, 5 business areas, 7 SLA policies and a year of over 2,500 tickets, so every report has a trend to show. Thirty of them are hand-written, each showing one case (untriaged, waiting on a response, responded late, nearly due, breached, completed on time or late, cancelled, rejected, transferred, raised by email). `ID_passwords.txt` lists the sign-ins. These made-up people never get a real email; to see what they would get, set `EMAIL_ALL_TO` in `.env` to your own address.
 
 Dates are relative to now, so rebuild the tickets shortly before a demo. This deletes the tickets that are there:
 ```bash

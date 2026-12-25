@@ -177,7 +177,7 @@ REST_FRAMEWORK = {
 
 # ── Email ──────────────────────────────────────────────────────────
 # Gmail unless .env names another mail server.
-EMAIL_BACKEND       = 'django.core.mail.backends.smtp.EmailBackend'
+EMAIL_BACKEND       = 'tickit.email_backend.EmailBackend'
 EMAIL_HOST          = env('EMAIL_HOST', default='smtp.gmail.com')
 EMAIL_PORT          = env.int('EMAIL_PORT', default=587)
 EMAIL_USE_TLS       = True
@@ -188,6 +188,8 @@ EMAIL_HOST_PASSWORD = env('EMAIL_HOST_PASSWORD', default='')
 EMAIL_FROM_NAME     = env('EMAIL_FROM_NAME', default='HelpDesk Pro')
 # Only needed when the mail server's user name is not an email address.
 EMAIL_FROM_ADDRESS  = env('EMAIL_FROM_ADDRESS', default=EMAIL_HOST_USER)
+# For a demo: every email goes to this one address, and its subject says who it was for.
+EMAIL_ALL_TO        = env('EMAIL_ALL_TO', default='')
 DEFAULT_FROM_EMAIL  = formataddr((EMAIL_FROM_NAME, EMAIL_FROM_ADDRESS or 'webmaster@localhost'))
 # Where people open the site, e.g. https://help.company.com. Emails link to it;
 # without it they carry no link.

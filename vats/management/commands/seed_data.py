@@ -33,6 +33,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from registration.models import User
+from tickit.email_backend import DEMO_DOMAIN
 from vats.models import (
     Category, Customer, InboundEmail, Notification, Product, Service, SlaPolicy,
     Subcategory, Ticket, Worknote,
@@ -42,7 +43,6 @@ from vats.worktime import add_working_hours, counted_seconds, deadline, working_
 
 from ._demo_history import history
 
-DEMO_DOMAIN = '@vatsfinancial.com'
 
 # Response and resolution hours for P1..P4, in that order.
 POLICIES = (

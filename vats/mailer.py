@@ -22,7 +22,7 @@ from .models import Ticket
 
 log = logging.getLogger(__name__)
 
-SMTP = 'django.core.mail.backends.smtp.EmailBackend'
+SMTP = 'tickit.email_backend.EmailBackend'
 # Starts the subject of an email that nobody outside IT gets. It is also how
 # vats/inbound.py knows that an answer to it must stay inside IT.
 ONLY_IT = 'Only for IT'

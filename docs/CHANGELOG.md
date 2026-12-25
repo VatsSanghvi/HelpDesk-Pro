@@ -39,6 +39,9 @@ trusting the rest, so the numbers came first, then everything a client sees.
   to send nothing. Every change now sends an email until the ticket is closed.
 - Sending happens in the background. Approving a ticket used to wait for the
   mail server to answer, which takes a second or two, and is now instant.
+- The made-up people in the demo data never get a real email, because somebody
+  else could own their company's web address. For a demo, `EMAIL_ALL_TO` brings
+  every email to one inbox instead.
 
 **Reusable code**
 
@@ -71,7 +74,7 @@ trusting the rest, so the numbers came first, then everything a client sees.
 - The dashboard fits a 1280-pixel laptop screen without cutting off columns.
 - WhatsApp messages through Twilio are switched off and every trace of an
   account is gone. The code stays, commented, until a customer asks for it.
-- 234 tests, up from 112. Four of them check the Power BI files against each
+- 238 tests, up from 112. Four of them check the Power BI files against each
   other and against the feed, without needing Power BI.
 
 ---

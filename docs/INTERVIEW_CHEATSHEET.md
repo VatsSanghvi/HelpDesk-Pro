@@ -234,7 +234,7 @@ been working on lately.
   Redesigned the ticket emails so the field that changed stands out, and made
   every change send one. Added notes that only the IT team can see. Moved every
   ticket step into one shared module, closed the security gaps an audit found,
-  and took the test count from 112 to 234.
+  and took the test count from 112 to 238.
   Full list in `docs/CHANGELOG.md`.
 
 - **2026-09-11** — Rebuilt the Power BI report end to end. Went from three
