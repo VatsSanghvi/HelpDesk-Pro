@@ -22,5 +22,5 @@ django-environ==0.11.2
 # ── Excel / CSV export
 openpyxl==3.1.5
 
-# ── WhatsApp notifications
-twilio==9.4.0
+# ── WhatsApp messages: switched off (see Ticket.save() in vats/models.py)
+# twilio==9.4.0

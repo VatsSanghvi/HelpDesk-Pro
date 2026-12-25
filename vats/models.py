@@ -327,24 +327,29 @@ class Ticket(models.Model):
             if self.in_response_phase_until(self.first_response_at):
                 self.due_by = deadline(self.first_response_at, self.resolution_hours)
 
-        # ── Twilio WhatsApp notification (FIXED: credentials from settings) ───
-        account_sid = getattr(settings, 'TWILIO_ACCOUNT_SID', '')
-        auth_token  = getattr(settings, 'TWILIO_AUTH_TOKEN', '')
-        from_number = getattr(settings, 'TWILIO_FROM_NUMBER', '')
-        to_number   = getattr(settings, 'TWILIO_TO_NUMBER', '')
-
-        if account_sid and auth_token and from_number and to_number:
-            try:
-                from twilio.rest import Client
-                client = Client(account_sid, auth_token)
-                if self.status == 'Pending':
-                    body = 'Your ticket has been generated and the details have been mailed to you.'
-                else:
-                    body = f'Your ticket {self.number} status has been changed to: {self.status}.'
-                client.messages.create(body=body, from_=from_number, to=to_number)
-            except Exception as e:
-                # Don't crash the save if Twilio fails
-                print(f"Twilio notification failed: {e}")
+        # ── WhatsApp messages through Twilio: switched off ────────────────────
+        # Nobody uses it today and no account is stored. If a company asks for it,
+        # take the comment marks off this block, the TWILIO_ lines in
+        # tickit/settings.py and .env, and twilio in requirements.txt, then put
+        # that company's own Twilio account in its .env.
+        #
+        # account_sid = settings.TWILIO_ACCOUNT_SID
+        # auth_token  = settings.TWILIO_AUTH_TOKEN
+        # from_number = settings.TWILIO_FROM_NUMBER
+        # to_number   = settings.TWILIO_TO_NUMBER
+        #
+        # if account_sid and auth_token and from_number and to_number:
+        #     try:
+        #         from twilio.rest import Client
+        #         client = Client(account_sid, auth_token)
+        #         if self.status == 'Pending':
+        #             body = 'Your ticket has been generated and the details have been mailed to you.'
+        #         else:
+        #             body = f'Your ticket {self.number} status has been changed to: {self.status}.'
+        #         client.messages.create(body=body, from_=from_number, to=to_number)
+        #     except Exception as e:
+        #         # Don't crash the save if Twilio fails
+        #         print(f"Twilio notification failed: {e}")
 
         return super(Ticket, self).save(*args, **kwargs)
 

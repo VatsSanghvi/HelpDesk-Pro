@@ -40,7 +40,7 @@
         <a class="btn btn-secondary" href="{% url 'ticket_update' ticket.id %}">{% icon 'pencil' %}Edit</a>
         <form method="post" action="{% url 'ticket_cancel' ticket.id %}" class="inline-form">{% csrf_token %}<button type="submit" class="btn btn-danger" data-confirm="Cancel {{ ticket.number }}? This stops the SLA clock and cannot be undone.">Cancel</button></form>
       {% endif %}
-      <a class="btn btn-secondary" href="{{ my_string }}" target="_blank" rel="noopener">{% icon 'message-circle' %}WhatsApp</a>
+      {% if ticket.created_by.whatsapp_url %}<a class="btn btn-secondary" href="{{ ticket.created_by.whatsapp_url }}" target="_blank" rel="noopener">{% icon 'message-circle' %}WhatsApp</a>{% endif %}
     {% endif %}
 
     {% if request.user.role == "Viewer" and ticket.created_by == request.user %}

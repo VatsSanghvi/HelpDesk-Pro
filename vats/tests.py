@@ -269,6 +269,26 @@ class ScreenTests(Fixture):
         self.assertContains(response, "Choose a priority.")
         self.assertContains(response, "Choose a manager.")
 
+    def test_the_whatsapp_button_uses_the_company_country_code(self):
+        User.objects.filter(pk=self.viewer.pk).update(phone_number="4165550142")
+        page = reverse("ticket_detail", args=[self.open.id])
+        self.client.force_login(self.manager)
+        self.assertContains(self.client.get(page), 'href="https://wa.me/14165550142"')
+        with override_settings(PHONE_COUNTRY_CODE="44"):
+            self.assertContains(self.client.get(page), 'href="https://wa.me/444165550142"')
+
+    def test_no_whatsapp_button_without_a_phone_number(self):
+        self.client.force_login(self.manager)
+        self.assertNotContains(self.client.get(reverse("ticket_detail", args=[self.open.id])), "wa.me")
+
+    def test_no_page_promises_a_whatsapp_message(self):
+        """Twilio is switched off, so employees are only told about the emails they do get."""
+        self.client.force_login(self.viewer)
+        for name in ("home", "ticket_create"):
+            page = self.client.get(reverse(name))
+            self.assertNotContains(page, "WhatsApp")
+            self.assertContains(page, "email")
+
     def test_deleting_a_subcategory_returns_to_its_list(self):
         spare = Subcategory.objects.create(category=self.category, name="Spare")
         self.client.force_login(self.admin)

@@ -97,8 +97,8 @@ How to open it, connect it and change the target is in [`powerbi/README.md`](pow
 | REST API | Django REST Framework 3.15, django-filter |
 | Frontend | Django templates, a self-contained CSS design system (no framework), Chart.js 4 shipped with the app |
 | Business Intelligence | Power BI Desktop (PBIP/PBIR), DAX, Power Query (M) |
-| Database | SQLite (dev) / MySQL (production-ready) |
-| Notifications | Twilio (WhatsApp), Gmail SMTP |
+| Database | SQLite |
+| Notifications | Email (Gmail SMTP), in-app bell. WhatsApp through Twilio is written but switched off |
 | Data Export | openpyxl (Excel), Python `csv` |
 
 ---
@@ -127,7 +127,7 @@ pip install -r requirements.txt
 ```bash
 cp .env.example .env
 ```
-Fill in database, Gmail, Twilio, and the `POWERBI_API_KEY` used by the reporting endpoint.
+Fill in the secret key, Gmail, and the `POWERBI_API_KEY` used by the reporting endpoint. The rest has sensible defaults for Canada.
 
 ### 5. Migrate and run
 ```bash
@@ -242,7 +242,7 @@ The tickets are made up, but the problems the report uncovered in the app were r
 
 ## 🔐 Security
 
-- All credentials (Django secret key, Gmail, Twilio, Power BI feed key) live in `.env`, listed in `.gitignore`
+- All credentials (Django secret key, Gmail, Power BI feed key) live in `.env`, listed in `.gitignore`
 - SLA hours per priority are configurable via `.env` with no code changes
 - Role-based access enforced at both view level (decorators) and API level (DRF permissions)
 - Session auth for the web UI; the Power BI feed uses a separate shared key, since scheduled refresh cannot complete an interactive login

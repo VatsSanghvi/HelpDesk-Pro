@@ -45,7 +45,7 @@ and Excel export, a REST API, and a Power BI report.
   Cancelled and Rejected.
 - Priority is empty until an Admin triages the ticket ("Untriaged").
 - Priorities P1 Critical, P2 High, P3 Moderate, P4 Low. Each has a response SLA (raised to first response) and a resolution SLA (first response to completion), set by Admin-managed SLA policies per customer, product, service or contact.
-- Email and WhatsApp notifications go out on creation and status change.
+- An email goes out when a ticket is raised and each time it changes.
 - A separate four-page Power BI report reads a key-authenticated feed. It is
   out of scope for app design work.
 

@@ -63,11 +63,15 @@ SUPPORT_ALLOWED_DOMAINS = [d.strip().lower() for d in env('SUPPORT_ALLOWED_DOMAI
 SUPPORT_REQUIRE_SENDER_AUTH = env.bool('SUPPORT_REQUIRE_SENDER_AUTH', default=True)
 SUPPORT_AUTHSERV_ID         = env('SUPPORT_AUTHSERV_ID', default='mx.google.com')
 
-# Twilio — read from .env (no longer hardcoded in models.py)
-TWILIO_ACCOUNT_SID = env('TWILIO_ACCOUNT_SID', default='')
-TWILIO_AUTH_TOKEN  = env('TWILIO_AUTH_TOKEN',  default='')
-TWILIO_FROM_NUMBER = env('TWILIO_FROM_NUMBER', default='')
-TWILIO_TO_NUMBER   = env('TWILIO_TO_NUMBER',   default='')
+# Twilio (WhatsApp messages) is switched off. See the note in Ticket.save(), vats/models.py.
+# TWILIO_ACCOUNT_SID = env('TWILIO_ACCOUNT_SID', default='')
+# TWILIO_AUTH_TOKEN  = env('TWILIO_AUTH_TOKEN',  default='')
+# TWILIO_FROM_NUMBER = env('TWILIO_FROM_NUMBER', default='')
+# TWILIO_TO_NUMBER   = env('TWILIO_TO_NUMBER',   default='')
+
+# Phone numbers are saved without a country code. This one goes in front of them
+# in the WhatsApp button on a ticket: 1 is Canada and the United States.
+PHONE_COUNTRY_CODE = env('PHONE_COUNTRY_CODE', default='1')
 
 POWERBI_API_KEY = env('POWERBI_API_KEY', default='')
 

@@ -30,7 +30,6 @@ from decimal import Decimal
 from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand
 from django.db import transaction
-from django.test.utils import override_settings
 from django.utils import timezone
 
 from registration.models import User
@@ -316,7 +315,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         self.stdout.write('\n🏢  Vats Financial Services — IT HelpDesk — Seeding demo data...\n')
-        with transaction.atomic(), override_settings(TWILIO_ACCOUNT_SID=''):
+        with transaction.atomic():
             self.create_categories()
             self.create_users()
             if options['reset']:

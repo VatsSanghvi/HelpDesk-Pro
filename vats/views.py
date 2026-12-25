@@ -289,10 +289,7 @@ def ticket_detail(request, id):
                 kind="Comment", ticket=ticket, actor=request.user,
             )
         
-    user = ticket.created_by
-    my_string = "https://wa.me/91" + str(ticket.created_by.phone_number)
-    context = {'ticket' : ticket , 'user' : user, "my_string" : my_string}
-    return render(request, 'vats/ticket_detail.html', context)
+    return render(request, 'vats/ticket_detail.html', {'ticket': ticket})
 
 @login_required
 @admin_required
