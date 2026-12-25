@@ -295,6 +295,9 @@ Shown for every open, triaged ticket. A 0.875rem track spanning the SLA window p
 ### Chips, tables, inputs, navigation, alerts
 As in the first design, recoloured: count chips are stone; table heads are 600 labels in Ink 3 over a 2px ink rule; fields are paper with a Field Edge border and an ink border plus vermilion ring on focus; tabs underline the current one in ink; alerts are washed in stone (success), vermilion wash (warning and error).
 
+### Ticket history
+Newest first: a round icon, who and when, then a sentence for a change or a Ground box for a note. A note only IT can see has the lock icon, the words "Only IT" and a Room box with a Room Edge border. It never uses the signal, because nothing is wrong or urgent.
+
 ### Emails
 Every email shares one frame (`templates/emails/layout.html`): an ink band with the help desk's name and the ticket number, then a paper sheet up to 600px wide. The heading says what happened ("Your ticket is now In Progress"), the ticket's title follows, then the change itself.
 

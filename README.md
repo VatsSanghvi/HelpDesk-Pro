@@ -16,8 +16,9 @@ A full-stack IT helpdesk and ticket management system built with **Django**, wit
 - **Role-Based Access Control** — Admin, Manager, Viewer, each with a different queryset and different permissions
 - **Ticket Lifecycle Management** — 7 stages: Pending → Assigned → Scoping → In Progress → Completed (plus Cancelled, Rejected)
 - **Work Notes & Audit Trail** — every status change and field update logged with actor and timestamp
+- **Notes only IT can see** — tick one box and a note stays inside the IT team: the person who raised the ticket does not get it on the page, by email or through the API. The reason for a transfer is always kept this way
 - **Automated SLA Tracking** — response and resolution deadlines per priority (P1 to P4) from configurable SLA policies per customer, product, service or contact; breach flagged automatically
-- **Email for every change** — the person who raised a ticket hears about each step until it is closed: status, priority, assignment, transfer and every note. What changed stands first, highlighted, with the old value struck through, so nobody has to open the ticket to find out
+- **Email for every change** — the person who raised a ticket hears about each step until it is closed: status, priority, assignment, transfer and every note. What changed stands first, highlighted, with the old value beside it, so nobody has to open the ticket to find out
 - **Tickets by email** — an email to the support mailbox becomes a ticket; a reply with the ticket number in its subject is added to that ticket; unknown senders wait for an Admin to accept or dismiss
 - **Transfer** — the owner of a ticket (or an Admin) hands it to another Manager with an optional reason; the handover is recorded and emailed
 - **Three category levels** — Category, Subcategory and an optional Detail, with counts at every level on the dashboard
@@ -144,7 +145,7 @@ Visit http://localhost:8000
 ```bash
 python manage.py seed_data
 ```
-Creates a fictional company with 23 users, 5 business areas, 7 SLA policies and a year of about 2,500 tickets, so every report has a trend to show. Thirty of them are hand-written, each showing one case (untriaged, waiting on a response, responded late, nearly due, breached, completed on time or late, cancelled, rejected, transferred, raised by email). `ID_passwords.txt` lists the sign-ins.
+Creates a fictional company with 23 users, 5 business areas, 7 SLA policies and a year of over 2,500 tickets, so every report has a trend to show. Thirty of them are hand-written, each showing one case (untriaged, waiting on a response, responded late, nearly due, breached, completed on time or late, cancelled, rejected, transferred, raised by email). `ID_passwords.txt` lists the sign-ins.
 
 Dates are relative to now, so rebuild the tickets shortly before a demo. This deletes the tickets that are there:
 ```bash
@@ -193,7 +194,7 @@ python manage.py test
 | Role | Permissions |
 |---|---|
 | Admin | Create and edit users, switch off access, assign or reject tickets, manage categories and SLA policies, view all data |
-| Manager | Handle assigned tickets (Scoping → In Progress → Completed), add work notes |
+| Manager | Handle assigned tickets (Scoping → In Progress → Completed), add work notes, including ones only IT can see |
 | Viewer | Raise tickets, track own tickets, comment on own tickets |
 
 ---

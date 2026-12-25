@@ -45,4 +45,4 @@
           {% if link %}{% include 'emails/button.html' with text=link_text %}{% endif %}
 {% endblock %}
 
-{% block foot %}You get this email because {{ why }}.{% if reply_works %} Reply to this email to add a note to it.{% elif link %} To add something, open the ticket and post a note.{% endif %}{% endblock %}
+{% block foot %}You get this email because {{ why }}.{% if answer %} {{ answer }}{% elif link %} To add something, open the ticket and post a note.{% endif %}{% endblock %}

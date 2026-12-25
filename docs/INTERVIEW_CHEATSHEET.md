@@ -68,7 +68,7 @@ whole project — have it ready:
 
 ## ⚠️ The honesty trap — read this every time
 
-**The data is made up.** The company, the people and all 2,500 tickets come from
+**The data is made up.** The company, the people and all of the 2,500-plus tickets come from
 a script (`seed_data`). The trends in the report are ones that script put there
 on purpose. So never say "I found that hardware was late at a real company."
 
@@ -232,8 +232,9 @@ been working on lately.
   on-time figure (90% reported, 75% true), rebuilt the Power BI report as six
   question-led pages in three colours, and generated a year of demo tickets.
   Redesigned the ticket emails so the field that changed stands out, and made
-  every change send one. Moved every ticket step into one shared module, closed
-  the security gaps an audit found, and took the test count from 112 to 219.
+  every change send one. Added notes that only the IT team can see. Moved every
+  ticket step into one shared module, closed the security gaps an audit found,
+  and took the test count from 112 to 230.
   Full list in `docs/CHANGELOG.md`.
 
 - **2026-09-11** — Rebuilt the Power BI report end to end. Went from three

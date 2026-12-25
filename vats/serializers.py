@@ -60,7 +60,7 @@ class WorknoteSerializer(serializers.ModelSerializer):
     class Meta:
         model  = Worknote
         fields = [
-            'id', 'ticket', 'type', 'comment',
+            'id', 'ticket', 'type', 'comment', 'only_it',
             'commented_by', 'created_at',
             'field_name', 'old_value', 'new_value',
         ]

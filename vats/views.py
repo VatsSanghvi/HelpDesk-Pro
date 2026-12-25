@@ -238,9 +238,12 @@ def ticket_detail(request, id):
 
     note = request.POST.get('work_note', '').strip()
     if request.method == 'POST' and note:
-        workflow.add_note(ticket, request.user, note)
+        workflow.add_note(ticket, request.user, note, only_it='only_it' in request.POST)
         return redirect('ticket_detail', id)        # so refreshing the page does not post it again
-    return render(request, 'vats/ticket_detail.html', {'ticket': ticket})
+    return render(request, 'vats/ticket_detail.html', {
+        'ticket': ticket,
+        'history': ticket.Worknotes.visible_to(request.user).select_related('commented_by').order_by('-created_at', '-id'),
+    })
 
 
 @login_required

@@ -120,19 +120,21 @@
           <textarea name="work_note" id="work-note" rows="3" required
                     placeholder="Add a note, comment, or update about this ticket"></textarea>
           <div class="composer-foot">
+            {% if request.user.is_it %}<label class="check"><input type="checkbox" name="only_it">Only IT can see this</label>{% endif %}
             <button type="submit" class="btn btn-primary">{% icon 'send' %}Post note</button>
           </div>
         </form>
 
         <ol class="feed">
-          {% for work_note in ticket.work_note_list %}
+          {% for work_note in history %}
             {% if work_note.type == "Comment" or work_note.field_name == "Note" %}
-            <li>
-              <span class="feed-dot">{% icon 'message-circle' %}</span>
+            <li{% if work_note.only_it %} class="is-only-it"{% endif %}>
+              <span class="feed-dot">{% if work_note.only_it %}{% icon 'lock' %}{% else %}{% icon 'message-circle' %}{% endif %}</span>
               <div>
                 <div class="feed-head">
                   <span class="feed-who">{{ work_note.commented_by|display_name }}</span>
                   <span class="feed-when">{{ work_note.created_at|date:"d M, H:i" }}</span>
+                  {% if work_note.only_it %}<span class="feed-tag">Only IT</span>{% endif %}
                 </div>
                 <p class="feed-note">{{ work_note.comment }}</p>
               </div>
@@ -181,7 +183,7 @@
           {% if ticket.detail %}<dt>Detail</dt><dd>{{ ticket.detail }}</dd>{% endif %}
           {% if request.user.role != "Viewer" %}
           <dt>Raised by</dt>
-          <dd>{{ ticket.created_by|display_name }}<span class="sub">{{ ticket.created_by.email }}{% if ticket.source == "Email" %} · raised by email{% endif %}</span></dd>
+          <dd>{{ ticket.created_by|display_name }}<span class="sub">{{ ticket.created_by.email|email_address }}{% if ticket.source == "Email" %} · raised by email{% endif %}</span></dd>
           {% endif %}
           <dt>Assigned to</dt>
           <dd>{% if ticket.assigned_to %}{{ ticket.assigned_to|display_name }}{% else %}<span class="muted">Unassigned</span>{% endif %}</dd>

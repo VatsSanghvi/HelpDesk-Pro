@@ -15,8 +15,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from registration.models import User
-from .mailer import send, ticket_mail
-from .models import Ticket, Worknote, notify
+from .mailer import ONLY_IT, send, ticket_mail
+from .models import Worknote, notify
 from .sla import start_sla
 
 
@@ -51,8 +51,11 @@ IN_WORDS = {
 }
 
 
-def _save_and_tell(ticket, actor, news, changes=(), note=''):
-    """Save the step and its history together, then tell each person in `news` except the one who did it."""
+def _save_and_tell(ticket, actor, news, changes=(), note='', only_it=False):
+    """
+    Save the step and its history together, then tell each person in `news`
+    except the one who did it. With `only_it`, nobody outside IT gets the note.
+    """
     with transaction.atomic():
         ticket.save()
         Worknote.objects.bulk_create([
@@ -61,11 +64,12 @@ def _save_and_tell(ticket, actor, news, changes=(), note=''):
             for change in changes
         ])
         if note:
-            Worknote.objects.create(ticket=ticket, type='Comment', commented_by=actor, comment=note)
+            Worknote.objects.create(ticket=ticket, type='Comment', commented_by=actor, comment=note, only_it=only_it)
         for item in news:
             notify(item.person, item.bell, kind=item.kind, ticket=ticket, actor=actor)
     send([
-        ticket_mail(ticket, item.person, item.subject, item.heading, item.message, changes, note)
+        ticket_mail(ticket, item.person, item.subject, item.heading, item.message, changes,
+                    note if item.person.is_it or not only_it else '')
         for item in news if item.person and item.person != actor and item.person.is_active
     ])
 
@@ -153,7 +157,7 @@ def update(ticket, person, priority, owner, reason=''):
     """
     A new priority, a new owner, or both. Transfers come through here too.
     A new priority restarts the deadline; a new owner takes the ticket out of
-    the previous person's queue.
+    the previous person's queue. The reason for a transfer stays inside IT.
     """
     if ticket.status not in NEXT_STATUS:
         raise NotPossible(f'{ticket.number} is {ticket.status}, so it cannot be changed.')
@@ -186,13 +190,25 @@ def update(ticket, person, priority, owner, reason=''):
                  f'{who} changed its priority, which also changes when it is due.'),
         ]
     if changes:
-        _save_and_tell(ticket, person, news, changes, f'Transfer reason: {reason}' if reason else '')
+        _save_and_tell(ticket, person, news, changes, f'Transfer reason: {reason}' if reason else '', only_it=True)
 
 
-def add_note(ticket, person, text):
-    """A note from anyone on the ticket. The other side of the conversation hears about it."""
+def add_note(ticket, person, text, only_it=False):
+    """
+    A note from anyone on the ticket. The other side of the conversation hears
+    about it. A note marked `only_it` goes to the Manager on the ticket and to the
+    Admins who wrote one before; nobody outside IT can write or read one.
+    """
     who = person.get_full_name()
     bell = f'{who} commented on {ticket.number}: {text[:60]}{"…" if len(text) > 60 else ""}'
+    if only_it and person.is_it:
+        admins = User.objects.admins().filter(worknote__ticket=ticket, worknote__only_it=True)
+        _save_and_tell(ticket, person, [
+            News(member, bell, f'{ONLY_IT}, from {who}', f'{who} wrote a note for IT',
+                 f'{ticket.created_by.get_full_name()} cannot see it.', kind='Comment')
+            for member in dict.fromkeys([ticket.assigned_to, *admins])
+        ], note=text, only_it=True)
+        return
     _save_and_tell(ticket, person, [
         News(ticket.created_by, bell, f'Note from {who}', f'{who} wrote on your ticket', '', kind='Comment'),
         News(ticket.assigned_to, bell, f'Note from {who}', f'{who} wrote on this ticket', '', kind='Comment'),

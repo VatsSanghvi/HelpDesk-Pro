@@ -18,7 +18,7 @@ import csv
 import io
 from datetime import datetime, time, timedelta
 
-from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Q
+from django.db.models import Avg, Count, DurationField, ExpressionWrapper, F, Prefetch, Q
 from django.db.models.functions import TruncDate
 from django.http import HttpResponse
 from django.utils import timezone
@@ -69,7 +69,7 @@ class TicketAccess(permissions.BasePermission):
 
 class IsAdminOrManager(permissions.BasePermission):
     def has_permission(self, request, view):
-        return request.user.is_authenticated and request.user.role in ('Admin', 'Manager')
+        return request.user.is_authenticated and request.user.is_it
 
 
 # ── Ticket ViewSet ────────────────────────────────────────────────────────────
@@ -86,7 +86,8 @@ class TicketViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         tickets = Ticket.objects.visible_to(self.request.user).with_names()
         if self.action == 'retrieve':
-            tickets = tickets.prefetch_related('Worknotes__commented_by')
+            history = Worknote.objects.visible_to(self.request.user).select_related('commented_by')
+            tickets = tickets.prefetch_related(Prefetch('Worknotes', history))
         return tickets
 
     def get_serializer_class(self):

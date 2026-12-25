@@ -302,7 +302,7 @@ from email.message import EmailMessage as RawEmail
 from django.core import mail
 
 from vats.inbound import guess_category, process_message
-from vats.models import Detail, InboundEmail
+from vats.models import Detail
 from vats.worktime import duration_text, working_seconds
 
 

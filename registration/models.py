@@ -106,6 +106,11 @@ class User(AbstractBaseUser, PermissionsMixin):
         return self.first_name
 
     @property
+    def is_it(self):
+        """On the IT team, as opposed to someone who only raises tickets."""
+        return self.role in ('Admin', 'Manager')
+
+    @property
     def whatsapp_url(self):
         """Opens a WhatsApp chat with this person, or None without a phone number."""
         digits = ''.join(c for c in self.phone_number or '' if c.isdigit())

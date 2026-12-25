@@ -23,6 +23,9 @@ from .models import Ticket
 log = logging.getLogger(__name__)
 
 SMTP = 'django.core.mail.backends.smtp.EmailBackend'
+# Starts the subject of an email that nobody outside IT gets. It is also how
+# vats/inbound.py knows that an answer to it must stay inside IT.
+ONLY_IT = 'Only for IT'
 _collected = ContextVar('collected_emails', default=None)
 
 
@@ -48,6 +51,17 @@ def _facts(ticket, person):
     return [(label, value) for label, value in facts if value]
 
 
+def _who_reads_an_answer(ticket, person, subject):
+    """Said at the end of each email. Empty when no mailbox turns answers into notes."""
+    if not settings.SUPPORT_IMAP_USER:
+        return ''
+    if subject.startswith(ONLY_IT):
+        return 'A reply stays inside IT.'
+    if person == ticket.created_by:
+        return 'Reply to this email to add a note to it.'
+    return f'A reply goes to {ticket.created_by.get_full_name()} as a note.'
+
+
 def _readable(field, value):
     """'P2' is written as 'P2 - High', the way the facts write it."""
     return dict(Ticket.priority_choice).get(value, value) if field == 'Priority' else value
@@ -68,7 +82,7 @@ def ticket_mail(ticket, person, subject, heading, message, changes=(), note=''):
         'description': '' if news and person == ticket.created_by else ticket.problem_descp,
         'link': f"{settings.SITE_URL}{reverse('ticket_detail', args=[ticket.pk])}" if settings.SITE_URL else '',
         'link_text': 'Rate how it went' if ticket.status == 'Completed' and person == ticket.created_by else 'Open the ticket',
-        'reply_works': bool(settings.SUPPORT_IMAP_USER),
+        'answer': _who_reads_an_answer(ticket, person, subject),
         'why': 'you raised this ticket' if person == ticket.created_by else 'you work on this ticket',
     }
     # A title can hold anything a person typed. On one line it cannot add a header.

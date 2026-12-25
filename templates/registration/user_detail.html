@@ -33,7 +33,7 @@
   <div class="panel-body">
     <dl class="facts">
       <dt>Full name</dt><dd>{{ user_details|display_name }}</dd>
-      <dt>Email</dt><dd>{{ user_details.email }}</dd>
+      <dt>Email</dt><dd>{{ user_details.email|email_address }}</dd>
       <dt>Phone number</dt><dd>{% if user_details.phone_number %}{{ user_details.phone_number }}{% else %}<span class="muted">Not provided</span>{% endif %}</dd>
       <dt>Role</dt><dd>{{ user_details.role }}</dd>
       <dt>Date joined</dt><dd>{{ user_details.date_joined|date:"d M Y" }}</dd>

@@ -61,6 +61,13 @@ def display_name(user):
 
 
 @register.filter
+def email_address(address):
+    """In a narrow column an address breaks after the @, never inside a word."""
+    name, at, domain = (address or "").partition("@")
+    return format_html("{}{}<wbr>{}", name, at, domain)
+
+
+@register.filter
 def priority_rank(priority):
     return PRIORITY_RANK.get(priority, "")
 

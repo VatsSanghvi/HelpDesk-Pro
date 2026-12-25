@@ -20,6 +20,13 @@ def _hours(gap):
     return None if gap is None else round(gap.total_seconds() / 3600, 1)
 
 
+class WorknoteQuerySet(QuerySet):
+
+    def visible_to(self, user):
+        """A note marked for IT is kept from everyone else, wherever a ticket's history is shown."""
+        return self if user.is_it else self.filter(only_it=False)
+
+
 class TicketQuerySet(QuerySet):
 
     def visible_to(self, user):

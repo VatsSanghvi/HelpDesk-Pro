@@ -21,9 +21,11 @@ from django.conf import settings
 
 from registration.models import User
 from . import workflow
+from .mailer import ONLY_IT
 from .models import Category, Detail, InboundEmail, Subcategory, Ticket, notify
 
 TICKET_NUMBER = re.compile(r'\bTKT\d{6,}\b', re.IGNORECASE)
+FOR_IT = re.compile(TICKET_NUMBER.pattern + r'\]\s*' + re.escape(ONLY_IT), re.IGNORECASE)
 REPLY_PREFIX = re.compile(r'^\s*((re|fw|fwd)\s*:\s*)+', re.IGNORECASE)
 # Where a quoted earlier message usually starts in a reply. Gmail breaks a long
 # "On (date), (name) wrote:" over two lines; Outlook draws a line first.
@@ -175,7 +177,7 @@ def process_message(raw):
         if ticket and (user in (ticket.created_by, ticket.assigned_to) or user.role == 'Admin'):
             words = _without_quote(body)
             if words:
-                workflow.add_note(ticket, user, words)
+                workflow.add_note(ticket, user, words, only_it=bool(FOR_IT.search(subject)))
             InboundEmail.objects.create(message_id=message_id[:255], sender=sender, sender_name=sender_name[:100],
                                         subject=subject[:255], body=body, status='Accepted', ticket=ticket,
                                         reason='Reply added to ticket')

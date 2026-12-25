@@ -28,13 +28,13 @@ trusting the rest, so the numbers came first, then everything a client sees.
 - Six pages, each answering one question and led by a sentence worked out from
   the data: Overview, Today, Deadlines, Demand, Team, Satisfaction.
 - Three colours. Orange appears only where something is late or under target.
-- The demo data went from 30 tickets over 24 days to about 2,500 over a year,
+- The demo data went from 30 tickets over 24 days to over 2,500 covering a year,
   with a real story in it, so trends have something to show.
 
 **Emails**
 
 - New design, and the field that changed stands first in a highlighted panel
-  with the old value struck through.
+  with the old value beside it.
 - Bulk actions, notes, priority changes and tickets raised through the API used
   to send nothing. Every change now sends an email until the ticket is closed.
 - Sending happens in the background. Approving a ticket used to wait for the
@@ -46,6 +46,15 @@ trusting the rest, so the numbers came first, then everything a client sees.
   actions, the API and the support mailbox call the same functions, which is
   what fixed the missing emails for good.
 - With 10,000 tickets the ticket list opens about 4 times faster.
+
+**Notes only IT can see**
+
+- Every note is emailed now, so the IT team needed a place to talk that the
+  employee does not read. One tick box, "Only IT can see this", keeps a note off
+  the employee's page, bell, emails and API answers. Answering such an email
+  keeps the answer inside IT too.
+- The reason for a transfer is always kept inside IT. It used to be shown to the
+  person who raised the ticket.
 
 **Security and people**
 
@@ -62,7 +71,7 @@ trusting the rest, so the numbers came first, then everything a client sees.
 - The dashboard fits a 1280-pixel laptop screen without cutting off columns.
 - WhatsApp messages through Twilio are switched off and every trace of an
   account is gone. The code stays, commented, until a customer asks for it.
-- 219 tests, up from 112.
+- 230 tests, up from 112.
 
 ---
 

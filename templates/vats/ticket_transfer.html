@@ -18,7 +18,7 @@
   <div class="panel-body panel-body-top">
     <form method="POST" class="form">
       {% csrf_token %}
-      <p class="aside-note">Currently with {{ ticket.assigned_to|display_name|default:"nobody" }}. After the transfer the ticket leaves their queue, and the new owner and the requester are emailed. The SLA deadline does not change.</p>
+      <p class="aside-note">Currently with {{ ticket.assigned_to|display_name|default:"nobody" }}. After the transfer the ticket leaves their queue, and the new owner and the requester are emailed. Only IT sees the reason. The SLA deadline does not change.</p>
       {% for field in form %}
       <div class="field{% if field.errors %} has-error{% endif %}">
         <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>

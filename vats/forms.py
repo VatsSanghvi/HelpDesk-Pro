@@ -1,6 +1,6 @@
 from django import forms
 from registration.models import User
-from .models import Ticket, Category, Subcategory, Detail, Customer, Product, Service, SlaPolicy
+from .models import Ticket, Category, Subcategory, Detail, Customer, SlaPolicy
 
 
 def _person_label(user):

@@ -38,7 +38,7 @@ from vats.models import (
     Subcategory, Ticket, Worknote,
 )
 from vats.sla import policy_for, ticket_keys
-from vats.worktime import counted_seconds, deadline, working_seconds
+from vats.worktime import add_working_hours, counted_seconds, deadline, working_seconds
 
 from ._demo_history import history
 
@@ -175,7 +175,8 @@ TICKETS = [
          sub='VPN & Remote Access', service='Standard IT Support', priority='P3', status='In Progress', resp=0.3, res=0.4,
          title='VPN disconnects every 30 minutes at home',
          descp='When I work from home the VPN drops roughly every 30 minutes and I lose my session in the core banking app.',
-         notes=[('mgr', 'Picking this up from Priya. Collecting the VPN client logs.')]),
+         notes=[('mgr', 'Picking this up from Priya. Collecting the VPN client logs.'),
+                ('it', 'Two other people at home had the same fault this week. If the logs show the old VPN client, we should update the whole department.')]),
 
     # ── Completed ─────────────────────────────────────────────────────────
     dict(case='On time, rated 5', viewer=0, manager=0, cat='Hardware', sub='Laptop & Desktop', priority='P2',
@@ -289,6 +290,11 @@ def counted_before(end, hours):
         else:
             late = middle
     return early
+
+
+def part_way(start, end, share):
+    """The moment `share` of the working time from `start` to `end` has passed. Nobody writes a note at 4 am."""
+    return min(end, add_working_hours(start, working_seconds(start, end) / 3600 * share))
 
 
 def morning(now, days, minutes):
@@ -613,9 +619,10 @@ class Command(BaseCommand):
                 (viewer, admin, 'Status', f'{number} was approved and assigned to {first_manager.get_full_name()}', a),
             ]
             if first_manager != manager:
-                t = a + (responded - a) * 0.5 if responded else a + timedelta(minutes=5)
+                t = part_way(a, responded, 0.5) if responded else a + timedelta(minutes=5)
                 changed(admin, t, 'Assigned to', first_manager.get_full_name(), manager.get_full_name())
-                notes.append((admin, t, dict(type='Comment', comment=f'Transfer reason: {first_manager.first_name} is on leave this week.')))
+                notes.append((admin, t, dict(type='Comment', only_it=True,
+                                             comment=f'Transfer reason: {first_manager.first_name} is on leave this week.')))
                 events += [(manager, admin, 'Assigned', f'{admin.get_full_name()} transferred {number} to you', t),
                            (first_manager, admin, 'Assigned', f'{number} was transferred to {manager.get_full_name()}', t)]
             if responded:
@@ -625,10 +632,10 @@ class Command(BaseCommand):
             texts = plan.get('notes', [])
             for i, (who, text) in enumerate(texts):
                 start = responded or a
-                when = start + (end - start) * ((i + 1) / (len(texts) + 1))
-                notes.append((viewer if who == 'viewer' else manager, when, dict(type='Comment', comment=text)))
+                when = part_way(start, end, (i + 1) / (len(texts) + 1))
+                notes.append((viewer if who == 'viewer' else manager, when, dict(type='Comment', comment=text, only_it=who == 'it')))
             if status in ('In Progress', 'Completed') and responded:
-                changed(manager, responded + (end - responded) * 0.2, 'Status', 'Scoping', 'In Progress')
+                changed(manager, part_way(responded, end, 0.2), 'Status', 'Scoping', 'In Progress')
             if status == 'Completed':
                 ticket.resolved_at, ticket.csat_rating, ticket.csat_feedback = plan['closed'], plan.get('csat'), plan.get('feedback')
                 changed(manager, plan['closed'], 'Status', 'In Progress', 'Completed')

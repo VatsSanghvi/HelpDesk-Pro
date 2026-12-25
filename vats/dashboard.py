@@ -188,14 +188,14 @@ def build_dashboard(user):
         'rated_count': ratings['rated'],
         'statuses': [{'status': name, 'count': by_status.get(name, 0)} for name in OPEN_STATUSES + CLOSED_STATUSES],
         'total_count': figures['total'],
-        'category_tree': _category_tree(scoped) if user.role in ('Admin', 'Manager') else [],
+        'category_tree': _category_tree(scoped) if user.is_it else [],
         'board': clocked[:BOARD_ROWS],
         'board_more': max(0, len(clocked) - BOARD_ROWS),
         'open_count': len(open_tickets),
         'late_count': len(late),
         'soon_count': len(soon),
         'untriaged_count': len(untriaged),
-        'runway': _runway(clocked, clocks) if user.role in ('Admin', 'Manager') else None,
+        'runway': _runway(clocked, clocks) if user.is_it else None,
     }
 
     if user.role == 'Admin':

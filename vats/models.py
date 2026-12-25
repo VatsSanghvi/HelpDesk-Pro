@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from .querysets import CLOSED_STATUSES, OPEN_STATUSES, TicketQuerySet
+from .querysets import CLOSED_STATUSES, OPEN_STATUSES, TicketQuerySet, WorknoteQuerySet
 from .worktime import counted_seconds, deadline, duration_text, working_seconds
 
 
@@ -385,9 +385,6 @@ class Ticket(models.Model):
             return None
         return counted_seconds(self.created_at, self.first_response_at)
 
-    def work_note_list(self):
-        return self.Worknotes.select_related('commented_by').order_by('-created_at', '-id')
-
     # ── On time or late (the same rules as TicketQuerySet.figures) ────────────
     @property
     def on_time(self):
@@ -592,8 +589,7 @@ class Ticket(models.Model):
 
 class Worknote(models.Model):
     """
-    UNCHANGED from original.
-    This already works as your audit trail:
+    A ticket's history, one line at a time:
       type = "Create"  → ticket was opened
       type = "Comment" → someone added a work note
       type = "Field"   → a field was changed (field_name, old_value, new_value)
@@ -611,11 +607,17 @@ class Worknote(models.Model):
         _("Type"), max_length=50, blank=True, null=True, choices=type_choice
     )
     comment      = models.TextField(_("Comments"))
+    only_it      = models.BooleanField(
+        _("Only IT can see this"), default=False,
+        help_text="Kept from the person who raised the ticket: on the page, in the bell, by email and in the API.",
+    )
     commented_by = models.ForeignKey("registration.User", on_delete=models.PROTECT)
     created_at   = models.DateTimeField(_("Created Date/Time"), auto_now_add=True)
     field_name   = models.CharField(_("Field name"), max_length=40, blank=True, null=True)
     old_value    = models.CharField(_("Old value"), max_length=40, blank=True, null=True)
     new_value    = models.CharField(_("new value"), max_length=40, blank=True, null=True)
+
+    objects = WorknoteQuerySet.as_manager()
 
     class Meta:
         verbose_name = _("Worknote")
