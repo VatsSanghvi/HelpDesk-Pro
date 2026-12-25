@@ -23,7 +23,15 @@ env = environ.Env(
 environ.Env.read_env(BASE_DIR / '.env')
 
 SECRET_KEY = env('SECRET_KEY')
+POWERBI_API_KEY = env('POWERBI_API_KEY', default='')
 DEBUG = env('DEBUG')
+# The example keys are public, so a live site refuses to start with them.
+for name, value, example in (('SECRET_KEY', SECRET_KEY, 'your-django-secret-key'),
+                             ('POWERBI_API_KEY', POWERBI_API_KEY, 'generate-a-long-random-string')):
+    if value == example and not DEBUG:
+        raise ImproperlyConfigured(
+            f'{name} in .env is still the example value. Make your own with: '
+            'python -c "import secrets; print(secrets.token_urlsafe(50))"')
 ALLOWED_HOSTS = env.list('ALLOWED_HOSTS', default=['localhost', '127.0.0.1'])
 
 # Default resolution hours per priority, used when no SLA policy matches a
@@ -74,8 +82,6 @@ SUPPORT_AUTHSERV_ID         = env('SUPPORT_AUTHSERV_ID', default='mx.google.com'
 # in the WhatsApp button on a ticket: 1 is Canada and the United States.
 PHONE_COUNTRY_CODE = env('PHONE_COUNTRY_CODE', default='1')
 
-POWERBI_API_KEY = env('POWERBI_API_KEY', default='')
-
 # ── Apps ───────────────────────────────────────────────────────────
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -100,6 +106,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'tickit.middleware.security_headers',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -171,6 +178,9 @@ REST_FRAMEWORK = {
     ],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 25,
+    # Django REST Framework's clickable pages are for development only.
+    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer']
+                                + (['rest_framework.renderers.BrowsableAPIRenderer'] if DEBUG else []),
 }
 
 # ── Email ──────────────────────────────────────────────────────────
@@ -196,11 +206,18 @@ STATIC_URL  = '/static/'
 STATICFILES_DIRS = [BASE_DIR / 'static']   # your static/ folder with css/main.css
 STATIC_ROOT = BASE_DIR / 'staticfiles'     # for collectstatic in production
 
-# ── Sign-in throttling ─────────────────────────────────────────────
-# Failed sign-ins and password-reset requests allowed per address (and per
-# client IP) in LOGIN_LOCKOUT_MINUTES before further tries are refused.
-LOGIN_MAX_ATTEMPTS    = env.int('LOGIN_MAX_ATTEMPTS', default=5)
-LOGIN_LOCKOUT_MINUTES = env.int('LOGIN_LOCKOUT_MINUTES', default=15)
+# ── Signing in ─────────────────────────────────────────────────────
+# Failed sign-ins and password-reset requests allowed in LOGIN_LOCKOUT_MINUTES
+# before further tries are refused. The limit per network address is far higher,
+# because everyone in one office usually shares the same one.
+LOGIN_MAX_ATTEMPTS        = env.int('LOGIN_MAX_ATTEMPTS', default=5)
+LOGIN_MAX_ATTEMPTS_PER_IP = env.int('LOGIN_MAX_ATTEMPTS_PER_IP', default=50)
+LOGIN_LOCKOUT_MINUTES     = env.int('LOGIN_LOCKOUT_MINUTES', default=15)
+# The attempts are counted in this cache. Several server processes need a
+# shared one, such as dbcache://helpdesk_cache.
+CACHES = {'default': env.cache('CACHE_URL', default='locmemcache://?max_entries=10000')}
+# A working day, then people sign in again.
+SESSION_COOKIE_AGE = env.int('SESSION_HOURS', default=12) * 3600
 
 # ── HTTPS hardening ────────────────────────────────────────────────
 # Set USE_HTTPS=True in .env wherever the site is served over HTTPS: cookies
@@ -210,14 +227,24 @@ SESSION_COOKIE_HTTPONLY = True
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = 'same-origin'
 X_FRAME_OPTIONS = 'DENY'
+# Added to every page by tickit/middleware.py. Scripts run only from this site's
+# own files, so a script smuggled into a ticket would do nothing.
+SECURITY_HEADERS = {
+    'Content-Security-Policy': (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"),
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+}
+# True only when a proxy in front of the app passes on the visitor's address and
+# whether they used HTTPS, and strips any copy the visitor sent (Heroku, Render,
+# nginx with the matching config).
+BEHIND_HTTPS_PROXY = env.bool('BEHIND_HTTPS_PROXY', default=False)
 if USE_HTTPS:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = True
     SECURE_HSTS_SECONDS = env.int('SECURE_HSTS_SECONDS', default=3600)
-    # Only when a proxy in front of the app sets this header and strips any
-    # copy the client sent (Heroku, Render, nginx with the matching config).
-    if env.bool('BEHIND_HTTPS_PROXY', default=False):
+    if BEHIND_HTTPS_PROXY:
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 # ── Misc ───────────────────────────────────────────────────────────

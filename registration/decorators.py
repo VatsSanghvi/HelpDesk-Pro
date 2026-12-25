@@ -14,7 +14,7 @@ from django.shortcuts import get_object_or_404, redirect
 from vats.models import Ticket
 
 
-def _refuse(request):
+def refuse(request):
     messages.warning(request, 'You are not allowed to access this page.')
     return redirect('home')
 
@@ -28,7 +28,7 @@ def _role_check(allowed):
                 return redirect_to_login(request.get_full_path())
             if allowed(request, kwargs):
                 return view(request, *args, **kwargs)
-            return _refuse(request)
+            return refuse(request)
         return wrapper
     return decorator
 

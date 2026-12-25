@@ -6,8 +6,14 @@ refused, and the legitimate use of the same route must still work.
 
 Run with:  python manage.py test
 """
+import os
+import subprocess
+import sys
+
+from django.conf import settings
+from django.contrib.staticfiles import finders
 from django.core.cache import cache
-from django.test import Client, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from registration.models import User
@@ -223,7 +229,8 @@ class ProfileEditTests(SecurityFixture):
         self.as_user(self.viewer).post(reverse("profile_update", args=[self.viewer.id]),
                                        {"first_name": "Jim", "last_name": "W"})
         self.as_user(self.admin).post(reverse("user_update", args=[self.manager.id]),
-                                      {"first_name": "Sara", "last_name": "C"})
+                                      {"first_name": "Sara", "last_name": "C", "email": self.manager.email,
+                                       "role": "Manager", "is_active": "on"})
         self.viewer.refresh_from_db()
         self.manager.refresh_from_db()
         self.assertEqual(self.viewer.first_name, "Jim")
@@ -276,8 +283,8 @@ class SignedOutTests(SecurityFixture):
 class LoginThrottleTests(SecurityFixture):
     """Finding 10: repeated failed sign-ins are refused for a while."""
 
-    def login(self, password):
-        return Client().post(reverse("login"), {"username": "viewer@example.com", "password": password})
+    def login(self, password, email="viewer@example.com", **extra):
+        return Client(**extra).post(reverse("login"), {"username": email, "password": password})
 
     def test_locks_after_too_many_failures(self):
         for _ in range(3):
@@ -289,6 +296,29 @@ class LoginThrottleTests(SecurityFixture):
     def test_correct_password_still_works_before_the_limit(self):
         self.login("wrong")
         self.assertEqual(self.login(PASSWORD).status_code, 302)
+
+    def test_typing_mistakes_do_not_lock_out_the_rest_of_the_office(self):
+        # A company's computers usually share one public address.
+        for number in range(6):
+            self.login("wrong", email=f"person{number}@example.com")
+        self.assertEqual(self.login(PASSWORD).status_code, 302)
+
+    @override_settings(LOGIN_MAX_ATTEMPTS_PER_IP=6)
+    def test_one_address_trying_many_accounts_is_stopped(self):
+        for number in range(6):
+            self.login("wrong", email=f"person{number}@example.com")
+        self.assertEqual(self.login(PASSWORD).status_code, 429)
+        self.assertEqual(self.login(PASSWORD, REMOTE_ADDR="198.51.100.7").status_code, 302)
+
+    @override_settings(LOGIN_MAX_ATTEMPTS_PER_IP=3, BEHIND_HTTPS_PROXY=True)
+    def test_behind_a_proxy_the_visitor_is_counted_not_the_proxy(self):
+        for number in range(3):     # the first address is whatever the visitor claims, the last is what the proxy saw
+            self.login("wrong", email=f"person{number}@example.com", HTTP_X_FORWARDED_FOR=f"10.0.0.{number}, 203.0.113.9")
+        self.assertEqual(self.login(PASSWORD, HTTP_X_FORWARDED_FOR="203.0.113.9").status_code, 429)
+        self.assertEqual(self.login(PASSWORD, HTTP_X_FORWARDED_FOR="203.0.113.10").status_code, 302)
+
+    def test_capitals_in_the_email_do_not_matter(self):
+        self.assertEqual(self.login(PASSWORD, email="Viewer@Example.com").status_code, 302)
 
     def test_password_reset_is_limited(self):
         for _ in range(3):
@@ -310,3 +340,114 @@ class PowerBiKeyTests(SecurityFixture):
 
     def test_wrong_key(self):
         self.assertEqual(Client().get("/api/v1/powerbi/tickets/", HTTP_X_API_KEY="nope").status_code, 403)
+
+
+class OneSignInPageTests(SecurityFixture):
+    """The limit on wrong passwords covers every way in, because there is only one."""
+
+    def test_django_admin_uses_the_same_page(self):
+        response = Client().post("/admin/login/?next=/admin/", {"username": "admin@example.com", "password": PASSWORD})
+        self.assertRedirects(response, f"{reverse('login')}?next=/admin/", fetch_redirect_response=False)
+
+    def test_the_api_has_no_sign_in_page_of_its_own(self):
+        self.assertEqual(Client().get("/api-auth/login/").status_code, 404)
+
+    def test_signed_in_but_not_allowed_ends_on_the_home_page(self):
+        response = self.as_user(self.viewer).get("/admin/", follow=True)
+        self.assertRedirects(response, reverse("home"), fetch_redirect_response=False, target_status_code=200)
+        self.assertContains(response, "You are not allowed to access this page.")
+
+    def test_staff_still_reach_django_admin(self):
+        User.objects.filter(pk=self.admin.pk).update(is_staff=True, is_superuser=True)
+        for page in ("/admin/", "/admin/registration/user/add/"):
+            self.assertEqual(self.as_user(self.admin).get(page).status_code, 200, page)
+
+    def test_the_api_answers_in_json_only(self):
+        response = self.as_user(self.viewer).get("/api/v1/tickets/", HTTP_ACCEPT="text/html")
+        self.assertIn("application/json", response["Content-Type"])
+
+
+class PeopleTests(SecurityFixture):
+    """An Admin runs the accounts: a new role, a new number, or switched off the day someone leaves."""
+
+    def edit(self, who, person, **changes):
+        person.refresh_from_db()
+        data = {"email": person.email, "first_name": person.first_name, "last_name": person.last_name,
+                "phone_number": "", "role": person.role, "customer": "", "is_active": "on", **changes}
+        return self.as_user(who).post(reverse("user_update", args=[person.pk]),
+                                      {name: value for name, value in data.items() if value is not None}, follow=True)
+
+    def test_switching_an_account_off_signs_the_person_out(self):
+        leaving = self.as_user(self.viewer)
+        self.assertEqual(leaving.get(reverse("home")).status_code, 200)
+        self.edit(self.admin, self.viewer, is_active=None)
+        self.assertRedirects(leaving.get(reverse("home")), f"{reverse('login')}?next=/")
+        self.assertEqual(Client().post(reverse("login"), {"username": self.viewer.email, "password": PASSWORD}).status_code, 200)
+
+    def test_the_admin_hears_about_tickets_left_behind(self):
+        response = self.edit(self.admin, self.manager, is_active=None)
+        self.assertContains(response, "Test Manager still has 1 open ticket.")
+
+    def test_an_admin_can_change_the_role_and_phone(self):
+        self.edit(self.admin, self.viewer, role="Manager", phone_number="4165550199")
+        self.viewer.refresh_from_db()
+        self.assertEqual((self.viewer.role, self.viewer.phone_number), ("Manager", "4165550199"))
+
+    def test_an_admin_cannot_lock_themselves_out(self):
+        for change in ({"is_active": None}, {"role": "Viewer"}):
+            self.assertContains(self.edit(self.admin, self.admin, **change), "Ask another Admin")
+            self.admin.refresh_from_db()
+            self.assertEqual((self.admin.role, self.admin.is_active), ("Admin", True))
+
+    def test_everybody_needs_a_role(self):
+        self.assertContains(self.edit(self.admin, self.viewer, role=""), "This field is required.")
+
+    def test_everyone_else_can_only_change_their_name(self):
+        self.edit(self.viewer, self.viewer, role="Admin", first_name="New", email="boss@example.com")
+        self.viewer.refresh_from_db()
+        self.assertEqual((self.viewer.role, self.viewer.first_name, self.viewer.email), ("Viewer", "New", "viewer@example.com"))
+
+    def test_two_accounts_cannot_share_an_email(self):
+        response = self.edit(self.admin, self.viewer, email="Manager@Example.com")
+        self.assertContains(response, "already has an account")
+
+
+class SecurityHeaderTests(SecurityFixture):
+    """The browser is told to run only this site's own scripts, so an injected one does nothing."""
+
+    def test_pages_carry_the_headers(self):
+        for client, name in ((Client(), "login"), (self.as_user(self.admin), "home")):
+            response = client.get(reverse(name))
+            self.assertIn("script-src 'self';", response["Content-Security-Policy"])
+            self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
+            self.assertIn("camera=()", response["Permissions-Policy"])
+
+    def test_no_page_has_a_script_written_into_it(self):
+        # The policy above would block it without a word.
+        for folder in settings.TEMPLATES[0]["DIRS"]:
+            for template in folder.rglob("*.html"):
+                self.assertNotRegex(template.read_text(encoding="utf-8"), r"<script>|\son(click|submit|change|load|input)=|javascript:",
+                                    template.name)
+        self.assertIsNotNone(finders.find("js/dashboard.js"))
+
+    def test_a_working_day_then_sign_in_again(self):
+        self.assertEqual(settings.SESSION_COOKIE_AGE, 12 * 3600)
+
+
+class ExampleKeyTests(SimpleTestCase):
+    """The keys printed in .env.example are public, so a live site refuses to start with them."""
+
+    def start(self, **changes):
+        env = {**os.environ, "DJANGO_SETTINGS_MODULE": "tickit.settings", "SECRET_KEY": "s" * 50, "POWERBI_API_KEY": "", "DEBUG": "False", **changes}
+        return subprocess.run([sys.executable, "-c", "import django; django.setup()"], cwd=settings.BASE_DIR, env=env, capture_output=True, text=True)
+
+    def test_a_live_site_needs_its_own_keys(self):
+        for name, value in (("SECRET_KEY", "your-django-secret-key"), ("POWERBI_API_KEY", "generate-a-long-random-string")):
+            result = self.start(**{name: value})
+            self.assertNotEqual(result.returncode, 0, name)
+            self.assertIn(f"{name} in .env is still the example value", result.stderr)
+
+    def test_real_keys_and_local_development_start(self):
+        for changes in ({}, {"SECRET_KEY": "your-django-secret-key", "DEBUG": "True"}):
+            result = self.start(**changes)
+            self.assertEqual(result.returncode, 0, result.stderr[-400:])

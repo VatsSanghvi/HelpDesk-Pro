@@ -65,11 +65,11 @@ def ticket_list_context(request, tickets, status=None, page_title=None, my_view=
     status counts for the filter pills, search, the stat strip, pagination.
     """
     search = (request.GET.get('q') or '').strip()
-    if search:
+    for word in search.split():
         tickets = tickets.filter(
-            Q(number__icontains=search)
-            | Q(title__icontains=search)
-            | Q(problem_descp__icontains=search)
+            Q(number__icontains=word) | Q(title__icontains=word) | Q(problem_descp__icontains=word)
+            | Q(assigned_to__first_name__icontains=word) | Q(assigned_to__last_name__icontains=word)
+            | Q(created_by__first_name__icontains=word) | Q(created_by__last_name__icontains=word)
         )
 
     # Counts come off the role-scoped set before status filtering, so the pills

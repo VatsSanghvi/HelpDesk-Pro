@@ -13,7 +13,7 @@ django-crispy-forms==2.3
 crispy-bootstrap4==2024.10
 
 # ── REST API
-djangorestframework==3.16.1
+djangorestframework==3.18.3
 django-filter==25.1
 
 # ── Environment config (keeps secrets out of code)

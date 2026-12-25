@@ -98,6 +98,21 @@ class StepTests(Fixture):
         self.assertEqual(self.client.get(reverse("notifications_mark_all_read")).status_code, 405)
 
 
+class SearchTests(Fixture):
+
+    def found(self, words):
+        self.client.force_login(self.admin)
+        return {t.title for t in self.client.get(reverse("ticket_list"), {"q": words}).context["tickets"]}
+
+    def test_words_and_names_find_a_ticket(self):
+        self.ticket("Printer jam")
+        self.ticket("Slow laptop")
+        self.assertEqual(self.found("jam printer"), {"Printer jam"})
+        self.assertEqual(self.found("sarah"), {"Printer jam", "Slow laptop"})
+        self.assertEqual(self.found("Sarah Chen printer"), {"Printer jam"})
+        self.assertEqual(self.found("sarah nobody"), set())
+
+
 class KeptRecordsTests(Fixture):
     """Tickets and their history are never lost or mixed up as a side effect."""
 

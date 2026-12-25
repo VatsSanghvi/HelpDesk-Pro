@@ -3,10 +3,12 @@ A limit on sign-in and password-reset attempts.
 
 Without one, anyone can try passwords against an account for as long as they
 like, or fill someone's inbox with reset emails. Attempts are counted in the
-cache per email address and per client IP; past LOGIN_MAX_ATTEMPTS in
-LOGIN_LOCKOUT_MINUTES, further tries are refused until the window passes.
-A successful sign-in clears the count for that address.
+cache for LOGIN_LOCKOUT_MINUTES: a few per email address (LOGIN_MAX_ATTEMPTS)
+and many more per network address (LOGIN_MAX_ATTEMPTS_PER_IP). A successful
+sign-in clears the count for that email address.
 """
+from hashlib import sha256
+
 from django.conf import settings
 from django.contrib.auth import views as auth_views
 from django.core.cache import cache
@@ -14,69 +16,64 @@ from django.core.cache import cache
 from .forms import ResetForm
 
 
-def _limit():
-    return getattr(settings, 'LOGIN_MAX_ATTEMPTS', 5)
+def _visitor(request):
+    """The visitor's network address. Of the ones a proxy passes on only the last is its own; the rest can be made up."""
+    if settings.BEHIND_HTTPS_PROXY:
+        passed_on = request.META.get('HTTP_X_FORWARDED_FOR', '').split(',')[-1].strip()
+        if passed_on:
+            return passed_on
+    return request.META.get('REMOTE_ADDR', '')
 
 
-def _window():
-    return getattr(settings, 'LOGIN_LOCKOUT_MINUTES', 15) * 60
+class Throttled:
+    """A form view that refuses to answer once there were too many attempts."""
+    counted = ''            # what the attempts are counted under
+    email_field = ''        # the form field that says whose account it is
 
+    def _email_key(self):
+        email = self.request.POST.get(self.email_field, '').strip().lower()
+        return f'attempts:{self.counted}:email:{sha256(email.encode()).hexdigest()}'
 
-def _keys(request, prefix, address):
-    ip = request.META.get('REMOTE_ADDR', '')
-    keys = [f'throttle:{prefix}:ip:{ip}']
-    if address:
-        keys.append(f'throttle:{prefix}:addr:{address.strip().lower()}')
-    return keys
+    def _limits(self):
+        return {self._email_key(): settings.LOGIN_MAX_ATTEMPTS,
+                f'attempts:{self.counted}:ip:{_visitor(self.request)}': settings.LOGIN_MAX_ATTEMPTS_PER_IP}
 
+    def count_attempt(self):
+        for key in self._limits():
+            if not cache.add(key, 1, settings.LOGIN_LOCKOUT_MINUTES * 60):
+                try:
+                    cache.incr(key)
+                except ValueError:          # it ran out between add and incr
+                    cache.set(key, 1, settings.LOGIN_LOCKOUT_MINUTES * 60)
 
-def is_locked(request, prefix, address):
-    return any(cache.get(key, 0) >= _limit() for key in _keys(request, prefix, address))
-
-
-def record_attempt(request, prefix, address):
-    for key in _keys(request, prefix, address):
-        cache.add(key, 0, _window())
-        try:
-            cache.incr(key)
-        except ValueError:          # expired between add and incr
-            cache.set(key, 1, _window())
-
-
-def clear(request, prefix, address):
-    cache.delete_many(_keys(request, prefix, address)[1:])
-
-
-LOCKED_MESSAGE = 'Too many attempts. Wait {minutes} minutes, then try again.'
-
-
-class ThrottledLoginView(auth_views.LoginView):
     def post(self, request, *args, **kwargs):
-        address = request.POST.get('username', '')
-        if is_locked(request, 'login', address):
-            return self.render_to_response(
-                self.get_context_data(locked=LOCKED_MESSAGE.format(minutes=_window() // 60)), status=429)
+        if any(cache.get(key, 0) >= limit for key, limit in self._limits().items()):
+            locked = f'Too many attempts. Wait {settings.LOGIN_LOCKOUT_MINUTES} minutes, then try again.'
+            return self.render_to_response(self.get_context_data(locked=locked), status=429)
         return super().post(request, *args, **kwargs)
 
+
+class ThrottledLoginView(Throttled, auth_views.LoginView):
+    counted, email_field = 'login', 'username'
+
     def form_invalid(self, form):
-        record_attempt(self.request, 'login', self.request.POST.get('username', ''))
+        self.count_attempt()
         return super().form_invalid(form)
 
     def form_valid(self, form):
-        clear(self.request, 'login', self.request.POST.get('username', ''))
+        cache.delete(self._email_key())
         return super().form_valid(form)
 
 
-class ThrottledPasswordResetView(auth_views.PasswordResetView):
+class ThrottledPasswordResetView(Throttled, auth_views.PasswordResetView):
+    counted, email_field = 'reset', 'email'
     form_class = ResetForm
     subject_template_name = 'emails/password_reset_subject.txt'
     email_template_name = 'emails/password_reset.txt'
     html_email_template_name = 'emails/password_reset.html'
 
     def post(self, request, *args, **kwargs):
-        address = request.POST.get('email', '')
-        if is_locked(request, 'reset', address):
-            return self.render_to_response(
-                self.get_context_data(locked=LOCKED_MESSAGE.format(minutes=_window() // 60)), status=429)
-        record_attempt(request, 'reset', address)
-        return super().post(request, *args, **kwargs)
+        response = super().post(request, *args, **kwargs)
+        if response.status_code != 429:
+            self.count_attempt()
+        return response

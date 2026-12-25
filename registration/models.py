@@ -44,6 +44,14 @@ class UserManager(BaseUserManager):
             raise ValueError(_('Superuser must have is_superuser=True.'))
         return self.create_user(first_name, last_name, email, password, **extra_fields)
 
+    def get_by_natural_key(self, email):
+        """Who is signing in. Sarah@Company.com is sarah@company.com, unless both have an account."""
+        matches = self.filter(email__iexact=email)
+        person = matches.filter(email=email).first() or matches.first()
+        if person is None:
+            raise self.model.DoesNotExist
+        return person
+
     def managers(self):
         """The people a ticket can be assigned to. Someone who has left keeps their past tickets but gets no new ones."""
         return self.filter(role='Manager', is_active=True)

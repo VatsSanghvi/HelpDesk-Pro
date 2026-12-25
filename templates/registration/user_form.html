@@ -30,8 +30,12 @@
 
       {% for field in form %}
       <div class="field{% if field.errors %} has-error{% endif %}">
+        {% if field.name == "is_active" %}
+        <label class="check" for="{{ field.id_for_label }}">{{ field }}{{ field.label }}</label>
+        {% else %}
         <label for="{{ field.id_for_label }}">{{ field.label }}{% if field.field.required %} <span class="req" aria-hidden="true">*</span>{% endif %}</label>
         {{ field }}
+        {% endif %}
         {% if field.errors %}<p class="field-error">{% icon 'circle-alert' 'i-sm' %}{{ field.errors.0 }}</p>{% endif %}
         {% if field.help_text %}<div class="field-help">{{ field.help_text }}</div>{% endif %}
       </div>
